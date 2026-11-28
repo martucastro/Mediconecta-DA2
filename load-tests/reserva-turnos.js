@@ -11,6 +11,12 @@
 // mismo turno. Los emails llevan el id de la corrida y setup() saltea los
 // horarios ya ocupados, asi que se puede correr varias veces contra la misma base.
 //
+// Carga objetivo (SCRUM-152, Criterios de Testing, eje C): 50 usuarios
+// concurrentes durante 5 minutos sobre estos 3 endpoints, con p95 < 500 ms y
+// menos de 1 % de errores. Es lo que corre sin variables. Con ITERACIONES, cada
+// VU hace una cantidad fija de reservas en vez de correr por tiempo: asi se
+// tomaron las mediciones de SCRUM-119.
+//
 // Ver load-tests/README.md para como correrlo y que anotar.
 
 import http from 'k6/http'
@@ -19,8 +25,10 @@ import { check, fail, group } from 'k6'
 import { Trend } from 'k6/metrics'
 import encoding from 'k6/encoding'
 
-const VUS = Number(__ENV.VUS || 10)
-const ITERACIONES = Number(__ENV.ITERACIONES || 20)
+const VUS = Number(__ENV.VUS || 50)
+const DURACION = __ENV.DURACION || '5m'
+const ITERACIONES = __ENV.ITERACIONES ? Number(__ENV.ITERACIONES) : null
+const UMBRAL_P95_MS = Number(__ENV.UMBRAL_P95_MS || 500)
 // Una o varias instancias separadas por coma. Con varias, cada VU usa siempre
 // la misma (VU n -> instancia n % cantidad): reparto del lado del cliente,
 // sin balanceador.
@@ -33,21 +41,30 @@ const CONTRASENA_PACIENTES = 'Carga-k6-2026'
 
 export const options = {
   scenarios: {
-    reserva: {
-      executor: 'per-vu-iterations',
-      vus: VUS,
-      iterations: ITERACIONES,
-      maxDuration: __ENV.DURACION_MAXIMA || '10m',
-    },
+    reserva: ITERACIONES
+      ? {
+          executor: 'per-vu-iterations',
+          vus: VUS,
+          iterations: ITERACIONES,
+          maxDuration: __ENV.DURACION_MAXIMA || '10m',
+        }
+      : {
+          // Los VUS usuarios a la vez durante toda la DURACION, sin pausas.
+          executor: 'constant-vus',
+          vus: VUS,
+          duration: DURACION,
+        },
   },
-  // Abrir VUS x ITERACIONES franjas lleva su tiempo con muchos datos.
+  // Registrar VUS pacientes y abrir VUS franjas lleva su tiempo.
   setupTimeout: '10m',
   thresholds: {
-    // Umbrales de referencia: si se rompen, k6 termina con codigo distinto de 0.
+    // Criterios de Testing (SCRUM-152): p95 < 500 ms en cada endpoint y menos
+    // de 1 % de errores. Si se rompen, k6 termina con codigo distinto de 0.
+    // UMBRAL_P95_MS permite comparar contra los umbrales viejos (800/1000).
     http_req_failed: ['rate<0.01'],
-    'http_req_duration{operacion:disponibilidad}': ['p(95)<800'],
-    'http_req_duration{operacion:reservar}': ['p(95)<1000'],
-    'http_req_duration{operacion:cancelar}': ['p(95)<800'],
+    'http_req_duration{operacion:disponibilidad}': [`p(95)<${UMBRAL_P95_MS}`],
+    'http_req_duration{operacion:reservar}': [`p(95)<${UMBRAL_P95_MS}`],
+    'http_req_duration{operacion:cancelar}': [`p(95)<${UMBRAL_P95_MS}`],
     checks: ['rate>0.99'],
     // Una submetrica por instancia (1, 2, ...): el resumen muestra cuantas
     // requests del flujo atendio cada una, y falla si alguna no recibio ninguna.

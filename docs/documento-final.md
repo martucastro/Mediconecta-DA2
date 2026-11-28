@@ -351,6 +351,11 @@ Un rol no permitido produce `EJBAccessException`, que se traduce en 403; sin cre
 - **Sin enumeración de cuentas.** Un email inexistente igual verifica PBKDF2 contra un hash de relleno. Los mensajes de error son genéricos, y en pagos un no administrador recibe el mismo 403 si el pago no existe o si es ajeno.
 - **Email y esquema.** El email se guarda en minúsculas y las consultas normalizan el parámetro. El esquema Basic no distingue mayúsculas (RFC 7235).
 - **JSON estricto.** `JsonEstricto` rechaza con 400 un número decimal donde va un entero, un desborde o un número donde va un texto.
+- **Caché de verificaciones (SCRUM-152).** `HashDeContrasena` recuerda durante 5 minutos las verificaciones PBKDF2 exitosas (`CacheDeVerificaciones`), así cada usuario paga PBKDF2 una vez cada 5 minutos y no en cada pedido: unos 38 ms contra unos 8 µs. Es una decisión de seguridad acotada:
+    - un intento fallido nunca se guarda, así que la fuerza bruta sigue pagando PBKDF2 completo y `LimitadorDeIntentos` sigue contando igual;
+    - no se guarda ni la contraseña ni el hash, sino un HMAC-SHA-256 de los dos con una clave aleatoria que vive solo en memoria y cambia en cada arranque;
+    - el hash guardado es parte de la clave, así que al cambiar la contraseña la entrada vieja deja de coincidir;
+    - el tope es de 10.000 entradas por instancia.
 
 **Formato de error.** Toda respuesta de error es `application/json` con `{"error": "..."}`, incluidos los 401 y 403 del contenedor, que antes eran HTML de Undertow y ahora pasan por `ErrorDeSeguridadServlet` (`error-page` en `web.xml`).
 
@@ -377,6 +382,8 @@ Un rol no permitido produce `EJBAccessException`, que se traduce en 403; sin cre
 **Revisión.** Los PR de código del sprint final pasaron una revisión automática antes del merge (§13). Los hallazgos que no bloqueaban quedaron registrados como trabajo futuro (§11).
 
 **Carga (PR #76).** `load-tests/reserva-turnos.js` (k6) mide el flujo disponibilidad → reservar → cancelar. El detalle, con todas las corridas, está en `load-tests/README.md`.
+
+**Carga objetivo (SCRUM-152).** Los Criterios de Testing piden 50 usuarios concurrentes durante 5 minutos sobre los 3 endpoints críticos, con p95 < 500 ms y menos de 1 % de errores. Es el escenario por defecto del script, y sus umbrales bajaron de 800 y 1000 ms a 500 ms. Para llegar, PBKDF2 dejó de correr en cada pedido (caché de verificaciones, §7): era lo que limitaba la medición 3, con un p95 de 1074 ms con 50 VUs en un nodo. **La medición de la carga objetivo con la caché está pendiente**, y se corre contra el `docker compose` de SCRUM-148.
 
 **Mediciones 1 y 2: sin mejora.** Se corrieron una y dos instancias en la misma máquina, sin repartir la CPU. La segunda instancia no sumó throughput: todas las corridas dieron entre 28 y 32 reservas/s. Cada pedido verifica PBKDF2, y Windows (EcoQoS) confinó las dos JVM a los 4 E-cores, así que se repartieron la misma CPU.
 
@@ -454,7 +461,7 @@ Así el efecto externo irreversible ocurre solo después del commit, y la peor f
 Estos son los límites conocidos, todos documentados en el código, en los ADR o en los PR:
 
 - **Temporizadores por instancia (ADR 0001).** El timer de un hold vive en la JVM que lo creó. Con un balanceador round-robin, la cancelación puede caer en la otra instancia, y el timer viejo sigue vivo: puede liberar antes de tiempo un hold nuevo del mismo turno. Solución: guardar `inicioHold` en el `info` del timer y compararlo al vencer. El estado del circuit breaker también es por instancia.
-- **PBKDF2 en cada pedido.** No hay sesión ni token: cada pedido con Basic verifica la contraseña con PBKDF2 de 120.000 iteraciones. Es el límite de escala que midió k6. Pagarlo solo en el login, con una sesión o un token, bajaría el costo por pedido.
+- **PBKDF2 sin sesión.** No hay sesión ni token: cada pedido con Basic manda la contraseña. Desde SCRUM-152 la verificación exitosa se recuerda 5 minutos por instancia (§7), así que PBKDF2 ya no corre en cada pedido. Una sesión o un token evitaría además que la contraseña viaje en cada pedido.
 - **Sin clave de idempotencia hacia la pasarela.** Un pago `INCIERTO` se concilia a mano, y un reintento del paciente hace un cobro nuevo aunque el anterior se haya hecho. Una clave por intento de cobro lo resolvería.
 - **Mensajería por instancia.** Artemis está embebido en cada WildFly, así que con dos instancias las colas y el tópico no se comparten. Haría falta un broker externo o un clúster.
 - **Suscripciones durables huérfanas.** Los dos MDB del tópico usan suscripciones durables (SCRUM-136). Si se cambia un `clientId` o un `subscriptionName`, la suscripción anterior queda en el broker acumulando mensajes que nadie consume, y hay que borrarla a mano con jboss-cli.
