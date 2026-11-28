@@ -822,17 +822,19 @@ Tres líneas. Le dice al servidor "todo lo REST cuelga de `/api`". Por eso las U
 ```java
 @Provider
 public class AccesoDenegadoMapper implements ExceptionMapper<EJBAccessException> {
+    static final String MENSAJE = "No tiene permisos para realizar esta operación.";
+
     @Override
     public Response toResponse(EJBAccessException excepcion) {
         return Response.status(Response.Status.FORBIDDEN)
-                .entity("No tiene permisos para realizar esta operación")
-                .type("text/plain")
+                .entity(Map.of("error", MENSAJE))
+                .type(MediaType.APPLICATION_JSON)
                 .build();
     }
 }
 ```
 
-Cuando `@RolesAllowed` rechaza una llamada, el contenedor tira `EJBAccessException`. Sin este mapper esa excepción llega cruda a la capa web y el cliente recibe un **500** — o sea, "el servidor se rompió" — cuando en realidad **la seguridad funcionó perfecto** y corresponde un 403.
+Cuando `@RolesAllowed` rechaza una llamada, el contenedor tira `EJBAccessException`. Sin este mapper esa excepción llega cruda a la capa web y el cliente recibe un **500** — o sea, "el servidor se rompió" — cuando en realidad **la seguridad funcionó perfecto** y corresponde un 403. El cuerpo va en JSON (`{"error": "..."}`), con el mismo formato que el resto de los errores de la API.
 
 ### `ErrorInesperadoMapper.java`
 
