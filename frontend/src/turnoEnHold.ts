@@ -23,6 +23,8 @@ export interface TurnoDTO {
   coberturaPorcentaje?: number | null
   copago?: number | null
   numeroAutorizacion?: string | null
+  // La misma version que el ETag (SCRUM-141): con ella se arma el If-Match.
+  version?: number | null
 }
 
 const CLAVE_TURNO_EN_HOLD = 'mediconecta_turno_en_hold'
