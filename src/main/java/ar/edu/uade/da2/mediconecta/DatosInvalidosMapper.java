@@ -1,10 +1,9 @@
 package ar.edu.uade.da2.mediconecta;
 
-import java.util.Map;
-
 import ar.edu.uade.da2.mediconecta.comun.negocio.DatosInvalidosException;
-import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 
@@ -18,11 +17,12 @@ import jakarta.ws.rs.ext.Provider;
 @Provider
 public class DatosInvalidosMapper implements ExceptionMapper<DatosInvalidosException> {
 
+    @Context
+    private UriInfo uriInfo;
+
     @Override
     public Response toResponse(DatosInvalidosException excepcion) {
-        return Response.status(Response.Status.BAD_REQUEST)
-                .entity(Map.of("error", excepcion.getMessage()))
-                .type(MediaType.APPLICATION_JSON)
-                .build();
+        return ProblemDetails.respuesta(Response.Status.BAD_REQUEST, excepcion.getMessage(),
+                ProblemDetails.instanciaDe(uriInfo));
     }
 }

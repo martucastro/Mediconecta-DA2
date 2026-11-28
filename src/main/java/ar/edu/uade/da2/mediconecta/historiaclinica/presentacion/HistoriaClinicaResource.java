@@ -1,5 +1,6 @@
 package ar.edu.uade.da2.mediconecta.historiaclinica.presentacion;
 
+import ar.edu.uade.da2.mediconecta.ProblemDetails;
 import ar.edu.uade.da2.mediconecta.historiaclinica.datos.EntradaClinica;
 import ar.edu.uade.da2.mediconecta.historiaclinica.datos.HistoriaClinica;
 import ar.edu.uade.da2.mediconecta.historiaclinica.negocio.NuevaEntradaDTO;
@@ -7,7 +8,6 @@ import ar.edu.uade.da2.mediconecta.historiaclinica.negocio.RegistrarConsultaDTO;
 import ar.edu.uade.da2.mediconecta.historiaclinica.negocio.ServicioDeHistoriaClinicaLocal;
 
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -18,8 +18,10 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
 
 /**
  * Capa de presentación del componente: recibe la petición HTTP, delega en la
@@ -41,6 +43,9 @@ public class HistoriaClinicaResource {
     @Inject
     private ServicioDeHistoriaClinicaLocal servicio;
 
+    @Context
+    private UriInfo uriInfo;
+
     @POST
     @Path("/paciente/{pacienteId}")
     @Produces(MediaType.APPLICATION_JSON)
@@ -57,10 +62,9 @@ public class HistoriaClinicaResource {
     public Response obtener(@PathParam("pacienteId") Long pacienteId) {
         HistoriaClinica historia = servicio.obtenerHistoriaDePaciente(pacienteId);
         if (historia == null) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .entity(Map.of("error", "El paciente no tiene una historia clínica abierta."))
-                    .type(MediaType.APPLICATION_JSON)
-                    .build();
+            return ProblemDetails.respuesta(Response.Status.NOT_FOUND,
+                    "El paciente no tiene una historia clínica abierta.",
+                    ProblemDetails.instanciaDe(uriInfo));
         }
         return Response.ok(new HistoriaClinicaDTO(historia)).build();
     }

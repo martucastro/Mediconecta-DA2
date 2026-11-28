@@ -12,9 +12,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.uade.da2.mediconecta.ProblemDetails;
 import ar.edu.uade.da2.mediconecta.comun.negocio.DatosInvalidosException;
 import ar.edu.uade.da2.mediconecta.usuarios.negocio.ServicioDeUsuarios;
-import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 /**
@@ -40,10 +40,10 @@ class UsuariosResourceTest {
         assertThrows(DatosInvalidosException.class, () -> recurso.login(null));
     }
 
-    // ---- Errores en JSON (SCRUM-132) ------------------------------------------
+    // ---- Errores en Problem Details (SCRUM-132 / SCRUM-137) -------------------
 
     @Test
-    void unLoginIncorrectoEs401EnJson() {
+    void unLoginIncorrectoEs401ComoProblemDetails() {
         LoginDTO credenciales = new LoginDTO();
         credenciales.setEmail("ana@test.com");
         credenciales.setContrasena("incorrecta");
@@ -52,18 +52,28 @@ class UsuariosResourceTest {
         Response respuesta = recurso.login(credenciales);
 
         assertEquals(401, respuesta.getStatus());
-        assertEquals(MediaType.APPLICATION_JSON, respuesta.getMediaType().toString());
-        assertEquals(Map.of("error", "Email o contraseña incorrectos."), respuesta.getEntity());
+        assertEquals(ProblemDetails.CONTENT_TYPE, respuesta.getMediaType().toString());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> cuerpo = (Map<String, Object>) respuesta.getEntity();
+        assertEquals("Unauthorized", cuerpo.get("title"));
+        assertEquals(401, cuerpo.get("status"));
+        assertEquals("Email o contraseña incorrectos.", cuerpo.get("detail"));
+        assertEquals("Email o contraseña incorrectos.", cuerpo.get("error"));
     }
 
     @Test
-    void unUsuarioInexistenteEs404EnJson() {
+    void unUsuarioInexistenteEs404ComoProblemDetails() {
         when(servicio.consultarUsuario(99L)).thenReturn(null);
 
         Response respuesta = recurso.obtener(99L);
 
         assertEquals(404, respuesta.getStatus());
-        assertEquals(MediaType.APPLICATION_JSON, respuesta.getMediaType().toString());
-        assertEquals(Map.of("error", "Usuario no encontrado."), respuesta.getEntity());
+        assertEquals(ProblemDetails.CONTENT_TYPE, respuesta.getMediaType().toString());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> cuerpo = (Map<String, Object>) respuesta.getEntity();
+        assertEquals("Not Found", cuerpo.get("title"));
+        assertEquals(404, cuerpo.get("status"));
+        assertEquals("Usuario no encontrado.", cuerpo.get("detail"));
+        assertEquals("Usuario no encontrado.", cuerpo.get("error"));
     }
 }
