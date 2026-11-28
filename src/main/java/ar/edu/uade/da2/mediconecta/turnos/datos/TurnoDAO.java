@@ -24,6 +24,18 @@ public class TurnoDAO {
         return em.merge(turno);
     }
 
+    /**
+     * Manda a la base los cambios pendientes del contexto de persistencia.
+     *
+     * JPA incrementa la @Version recien al hacer flush, que por defecto pasa en
+     * el commit. Quien devuelve el turno en la misma llamada (y arma su ETag con
+     * esa version) tiene que forzarlo antes: si no, el ETag sale con la version
+     * anterior y el If-Match siguiente del cliente falla con 412 siempre.
+     */
+    public void sincronizar() {
+        em.flush();
+    }
+
     public Turno buscarPorId(Long id) {
         return em.find(Turno.class, id);
     }
@@ -39,9 +51,11 @@ public class TurnoDAO {
      *
      * Despues del lock se relee la fila (refresh). Si el turno ya estaba en el
      * contexto de persistencia (el barrido de ExpiradorDeHolds lo cargo con su
-     * consulta), em.find toma el lock pero devuelve esa copia vieja, y Turno no
-     * tiene @Version que lo detecte: el barrido veia EN_HOLD un turno que otro
-     * pedido acababa de confirmar y lo devolvia a DISPONIBLE. Ningun llamador
+     * consulta), em.find toma el lock pero devuelve esa copia vieja: el barrido
+     * veia EN_HOLD un turno que otro pedido acababa de confirmar y lo devolvia a
+     * DISPONIBLE. Con @Version (SCRUM-141) esa copia vieja ya no pisaria al otro
+     * pedido, pero fallaria con OptimisticLockException; el refresh evita llegar
+     * a ese error y deja trabajar sobre la version vigente. Ningun llamador
      * tiene cambios sin guardar sobre el turno al pedir el lock, asi que el
      * refresh no pisa nada.
      *

@@ -5,9 +5,11 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Set;
 
 import ar.edu.uade.da2.mediconecta.comun.negocio.ConflictoDeNegocioException;
 import ar.edu.uade.da2.mediconecta.comun.negocio.DatosInvalidosException;
+import ar.edu.uade.da2.mediconecta.comun.negocio.VersionDesactualizadaException;
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.ModalidadTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
@@ -125,6 +127,34 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
     @TransactionAttribute(TransactionAttributeType.MANDATORY)
     public Turno obtenerTurnoParaActualizar(Long turnoId) {
         return turnoDAO.buscarParaActualizar(turnoId);
+    }
+
+    /**
+     * Lectura de un turno para la API (GET /api/turnos/{id}, SCRUM-141), a
+     * diferencia de obtenerTurno, que es para otros componentes y no mira quien
+     * pregunta.
+     *
+     * Solo su paciente, su profesional o un administrador. Un turno inexistente
+     * responde igual que uno ajeno (403), con el mismo criterio que
+     * ServicioDeTelemedicina: si respondiera distinto, cualquiera podria
+     * recorrer ids y averiguar cuales existen.
+     */
+    public Turno verTurno(Long turnoId) {
+        if (turnoId == null) {
+            throw new DatosInvalidosException("El id del turno es obligatorio");
+        }
+        Turno turno = turnoDAO.buscarPorId(turnoId);
+        if (turno != null && contexto.isCallerInRole(ServicioDeUsuarios.ROL_ADMINISTRADOR)) {
+            return turno;
+        }
+        Usuario caller = usuarioAutenticado();
+        boolean esParte = turno != null
+                && (esElUsuario(turno.getPaciente(), caller) || esElUsuario(turno.getProfesional(), caller));
+        if (!esParte) {
+            throw new EJBAccessException("Solo el paciente, el profesional del turno o un "
+                    + "administrador pueden verlo.");
+        }
+        return turno;
     }
 
     /**
@@ -263,6 +293,8 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
         turno.setEstado(EstadoTurno.EN_HOLD);
         turno.setInicioHold(LocalDateTime.now());
         turnoDAO.actualizar(turno);
+        // La respuesta lleva la version en el ETag: tiene que ser la nueva.
+        turnoDAO.sincronizar();
 
         this.turnoEnCursoId = turnoId;
         expirador.programar(turnoId, ExpiradorDeHolds.DURACION_HOLD_MS);
@@ -287,6 +319,16 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
     @RolesAllowed(ServicioDeUsuarios.ROL_PACIENTE)
     @TransactionAttribute(TransactionAttributeType.REQUIRED)
     public Turno confirmarTurno(Long turnoId, String tokenMedioDePago) {
+        return confirmarTurno(turnoId, tokenMedioDePago, null);
+    }
+
+    /**
+     * versionesAceptadas viene del If-Match (SCRUM-141); null es "sin
+     * precondicion". Ver verificarVersion.
+     */
+    @RolesAllowed(ServicioDeUsuarios.ROL_PACIENTE)
+    @TransactionAttribute(TransactionAttributeType.REQUIRED)
+    public Turno confirmarTurno(Long turnoId, String tokenMedioDePago, Set<Long> versionesAceptadas) {
         if (turnoId == null) {
             throw new DatosInvalidosException("El id del turno es obligatorio");
         }
@@ -295,6 +337,7 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
             throw new DatosInvalidosException("No existe el turno " + turnoId);
         }
         verificarQueElHoldEsDelCaller(turno);
+        verificarVersion(turno, versionesAceptadas);
         if (turno.getEstado() != EstadoTurno.EN_HOLD) {
             throw new ConflictoDeNegocioException(
                     "El turno no tiene una reserva vigente: está " + enPalabras(turno.getEstado()));
@@ -324,6 +367,7 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
         turno.setEstado(EstadoTurno.CONFIRMADO);
         expirador.cancelar(turnoId);
         Turno confirmado = turnoDAO.actualizar(turno);
+        turnoDAO.sincronizar();
         publicarTurnoConfirmado(confirmado);
         return confirmado;
     }
@@ -349,6 +393,13 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
     @RolesAllowed(ServicioDeUsuarios.ROL_PACIENTE)
     @TransactionAttribute(TransactionAttributeType.REQUIRED)
     public Turno cancelarTurno(Long turnoId) {
+        return cancelarTurno(turnoId, null);
+    }
+
+    /** versionesAceptadas viene del If-Match (SCRUM-141); ver verificarVersion. */
+    @RolesAllowed(ServicioDeUsuarios.ROL_PACIENTE)
+    @TransactionAttribute(TransactionAttributeType.REQUIRED)
+    public Turno cancelarTurno(Long turnoId, Set<Long> versionesAceptadas) {
         if (turnoId == null) {
             throw new DatosInvalidosException("El id del turno es obligatorio");
         }
@@ -357,6 +408,7 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
             throw new DatosInvalidosException("No existe el turno " + turnoId);
         }
         verificarQueElHoldEsDelCaller(turno);
+        verificarVersion(turno, versionesAceptadas);
         if (turno.getEstado() == EstadoTurno.DISPONIBLE
                 || turno.getEstado() == EstadoTurno.CANCELADO) {
             throw new ConflictoDeNegocioException(
@@ -383,7 +435,9 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
             eventoCancelacion.fire(new TurnoEnCancelacion(turno));
         }
         expirador.cancelar(turnoId);
-        return turnoDAO.actualizar(turno);
+        Turno cancelado = turnoDAO.actualizar(turno);
+        turnoDAO.sincronizar();
+        return cancelado;
     }
 
     // Expone el estado conversacional que mantiene esta instancia stateful:
@@ -466,6 +520,28 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
      * estado que sigue responde 409, que es lo que HoldPage muestra como
      * "reserva vencida".
      */
+    /**
+     * Precondicion del If-Match (SCRUM-141). Se evalua con el lock de la fila
+     * ya tomado (buscarParaActualizar): nadie puede cambiar el turno entre la
+     * comparacion y el cambio. Si se comparara en el recurso, antes de llamar
+     * al servicio, quedaba una ventana para que otro pedido lo cambiara en el
+     * medio.
+     *
+     * Va despues de verificar que el turno es del caller, por lo mismo que el
+     * chequeo de estado: un 412 le contaria a otro paciente que un turno ajeno
+     * cambio.
+     */
+    private static void verificarVersion(Turno turno, Set<Long> versionesAceptadas) {
+        if (versionesAceptadas != null && !versionesAceptadas.contains(turno.getVersion())) {
+            throw new VersionDesactualizadaException(
+                    "El turno cambió desde que lo consultaste: volvé a cargarlo antes de seguir.");
+        }
+    }
+
+    private static boolean esElUsuario(Usuario usuario, Usuario caller) {
+        return usuario != null && caller.getId().equals(usuario.getId());
+    }
+
     private void verificarQueElHoldEsDelCaller(Turno turno) {
         if (turno.getPaciente() == null
                 || contexto.isCallerInRole(ServicioDeUsuarios.ROL_ADMINISTRADOR)) {

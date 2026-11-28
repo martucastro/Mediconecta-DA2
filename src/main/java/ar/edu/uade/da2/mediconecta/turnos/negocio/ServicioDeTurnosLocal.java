@@ -3,6 +3,7 @@ package ar.edu.uade.da2.mediconecta.turnos.negocio;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 import ar.edu.uade.da2.mediconecta.turnos.datos.ModalidadTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
@@ -50,6 +51,19 @@ public interface ServicioDeTurnosLocal {
      * porque un lock fuera de una transacción no protege nada.
      */
     Turno obtenerTurnoParaActualizar(Long turnoId);
+
+    /**
+     * Un turno para quien tiene derecho a verlo: su paciente, su profesional o
+     * un administrador. Es la lectura de GET /api/turnos/{id}, la que lleva el
+     * ETag (SCRUM-141).
+     *
+     * Roles: cualquier usuario autenticado. Transacción: REQUIRED.
+     *
+     * Falla con DatosInvalidosException si el id es null, y con
+     * EJBAccessException si el turno no existe o el caller no es parte de él
+     * (las dos con el mismo 403, para que no se pueda averiguar qué ids existen).
+     */
+    Turno verTurno(Long turnoId);
 
     /**
      * Turnos del usuario autenticado: los del paciente, o la agenda del
@@ -112,6 +126,15 @@ public interface ServicioDeTurnosLocal {
     Turno confirmarTurno(Long turnoId, String tokenMedioDePago);
 
     /**
+     * Igual que confirmarTurno, con la precondición del If-Match (SCRUM-141):
+     * si versionesAceptadas no es null y la versión vigente del turno no está
+     * entre ellas, falla con VersionDesactualizadaException (412) sin cambiar
+     * nada. Se compara con el lock de la fila ya tomado. null significa "sin
+     * precondición".
+     */
+    Turno confirmarTurno(Long turnoId, String tokenMedioDePago, Set<Long> versionesAceptadas);
+
+    /**
      * Cancela el turno del paciente autenticado. Un hold vuelve a la agenda
      * como DISPONIBLE; un turno CONFIRMADO queda CANCELADO y después dispara el
      * punto de extensión TurnoEnCancelacion (anulación del reclamo, sala
@@ -125,4 +148,10 @@ public interface ServicioDeTurnosLocal {
      * ConflictoDeNegocioException si no está reservado.
      */
     Turno cancelarTurno(Long turnoId);
+
+    /**
+     * Igual que cancelarTurno, con la precondición del If-Match (ver
+     * confirmarTurno con versionesAceptadas).
+     */
+    Turno cancelarTurno(Long turnoId, Set<Long> versionesAceptadas);
 }

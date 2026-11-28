@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 
@@ -71,6 +72,20 @@ public class Turno {
     @Column(length = 40)
     private String numeroAutorizacion;
 
+    /**
+     * Version para el control de concurrencia optimista y el ETag de la API
+     * (SCRUM-141). JPA la incrementa sola en cada cambio del turno: un cliente
+     * que confirma o cancela con If-Match "<version>" recibe 412 si el turno
+     * cambio desde que lo leyo.
+     *
+     * NOT NULL DEFAULT 0 por el mismo motivo que modalidad: hbm2ddl.auto=update
+     * agrega la columna sobre una tabla con filas, y sin DEFAULT los turnos
+     * existentes quedarian con version null.
+     */
+    @Version
+    @Column(nullable = false, columnDefinition = "bigint not null default 0")
+    private Long version;
+
     // Constructor vacío (obligatorio para JPA)
     public Turno() {
     }
@@ -109,6 +124,11 @@ public class Turno {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    // Sin setter: la version la maneja JPA, nunca el codigo de la aplicacion.
+    public Long getVersion() {
+        return version;
     }
 
     public Usuario getPaciente() {

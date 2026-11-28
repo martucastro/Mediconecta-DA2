@@ -32,6 +32,9 @@ public class TurnoDTO {
     private BigDecimal coberturaPorcentaje;
     private BigDecimal copago;
     private String numeroAutorizacion;
+    // La misma version que va en el ETag (SCRUM-141): el frontend la usa para
+    // armar el If-Match de confirmar y cancelar sin leer encabezados.
+    private Long version;
 
     public TurnoDTO() {
     }
@@ -47,6 +50,7 @@ public class TurnoDTO {
         this.coberturaPorcentaje = turno.getCoberturaPorcentaje();
         this.copago = turno.getCopago();
         this.numeroAutorizacion = turno.getNumeroAutorizacion();
+        this.version = turno.getVersion();
 
         if (turno.getProfesional() != null) {
             this.profesionalId = turno.getProfesional().getId();
@@ -168,5 +172,13 @@ public class TurnoDTO {
 
     public void setNumeroAutorizacion(String numeroAutorizacion) {
         this.numeroAutorizacion = numeroAutorizacion;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
     }
 }
