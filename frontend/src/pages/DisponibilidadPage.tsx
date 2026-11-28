@@ -183,6 +183,10 @@ export default function DisponibilidadPage() {
 
       <main className="content avail">
         <Link className="muted" to="/home" style={{ fontSize: 14, fontWeight: 500 }}>← Volver al inicio</Link>
+        {/* Titulo fijo de la pantalla (SCRUM-154): antes el unico h1 era el
+            nombre del profesional, y hasta elegir uno la pantalla no tenia
+            titulo principal. */}
+        <h1 className="h1">Reservar un turno</h1>
 
         <section className="field" style={{ maxWidth: 360 }}>
           <label htmlFor="profesional">PROFESIONAL</label>
@@ -212,7 +216,7 @@ export default function DisponibilidadPage() {
           <article className="card person">
             <img className="avatar" src={ASSETS.avatar} alt="" />
             <div className="stack grow" style={{ gap: 5 }}>
-              <h1 className="person-name">{nombreProfesional}</h1>
+              <h2 className="person-name">{nombreProfesional}</h2>
             </div>
           </article>
         )}

@@ -1,0 +1,17 @@
+{
+  "name": "mediconecta-accesibilidad",
+  "private": true,
+  "description": "Mediciones de accesibilidad y responsive de la SPA (SCRUM-154): Lighthouse, axe-core y anchos de 360, 768 y 1280 px",
+  "type": "module",
+  "scripts": {
+    "api-simulada": "node api-simulada.mjs",
+    "lighthouse": "node lighthouse.mjs http://localhost:5173/mediconecta informes",
+    "axe": "node axe.mjs http://localhost:5173/mediconecta 360 && node axe.mjs http://localhost:5173/mediconecta 768 && node axe.mjs http://localhost:5173/mediconecta 1280",
+    "responsive": "node responsive.mjs http://localhost:5173/mediconecta capturas"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "lighthouse": "12.8.2",
+    "puppeteer-core": "23.11.1"
+  }
+}
