@@ -352,6 +352,8 @@ Un rol no permitido produce `EJBAccessException`, que se traduce en 403; sin cre
 - **Email y esquema.** El email se guarda en minúsculas y las consultas normalizan el parámetro. El esquema Basic no distingue mayúsculas (RFC 7235).
 - **JSON estricto.** `JsonEstricto` rechaza con 400 un número decimal donde va un entero, un desborde o un número donde va un texto.
 
+**XXE en la integración SOAP (SCRUM-140).** Ni el endpoint del legado ni el cliente que consume sus respuestas resuelven DTD ni entidades externas. No hay código propio para esto: el CXF 4.1.8 de WildFly 41 deshabilita DTD y entidades externas por defecto (`StaxUtils`), salvo que alguien active `org.apache.cxf.stax.allowInsecureParser`, y el repo no la activa. Además, el binding SOAP rechaza un `<!DOCTYPE>` antes de leer el cuerpo (`Received event DTD, instead of START_ELEMENT`), así que la protección no depende de esa sola propiedad. Un sobre con DOCTYPE vuelve como SOAP Fault de código Client y HTTP 500, sin leer el archivo ni pedir la URL. Hasta ahora ninguna prueba lo demostraba: `deploy/smoke-test.sh` envía sobres hostiles a `/legado/obrasocial` (entidad `file:///`, entidad por URL y entidad interna), y con `--resiliencia` apunta el cliente a `deploy/LegadoHostil.java`, que contesta con una entidad externa dirigida a sí mismo, y comprueba que nunca recibe ese pedido. La regla operativa es no definir `org.apache.cxf.stax.allowInsecureParser` en ningún entorno. `/legado/obrasocial` sigue sin `security-constraint`, a propósito: simula a un tercero.
+
 **Formato de error.** Toda respuesta de error es `application/json` con `{"error": "..."}`, incluidos los 401 y 403 del contenedor, que antes eran HTML de Undertow y ahora pasan por `ErrorDeSeguridadServlet` (`error-page` en `web.xml`).
 
 ## 8. Calidad y pruebas
@@ -370,6 +372,8 @@ Un rol no permitido produce `EJBAccessException`, que se traduce en 403; sin cre
 | `deploy/smoke-test.sh --resiliencia` | 140 correctas, 0 fallidas |
 | `newman run` (carpetas 00–03, 05–07, 08a y 09) | 74 pedidos, 121 aserciones, 0 fallidas |
 | `deploy/demo-circuit-breaker.sh` | 17 correctas, 0 fallidas |
+| XXE contra el legado (SCRUM-140), bloque "proteccion contra XXE" de `deploy/smoke-test.sh` | 7 correctas, 0 fallidas: Fault Client, entidad sin resolver (`file:///`, URL e interna) y el legado sigue atendiendo |
+| XXE del lado del cliente (SCRUM-140), paso 3b de `--resiliencia` con `deploy/LegadoHostil.java` | 5 correctas, 0 fallidas: la reserva falla y el legado hostil nunca recibe el pedido de la entidad |
 | Recorridos de la SPA en un navegador headless | 8 de 8 |
 
 **Integración real.** `deploy/smoke-test.sh` recorre la API desplegada. Cubre seguridad y roles, turnos y holds, SOAP, telemedicina, cobro al confirmar, mensajería (sondea, porque los MDB consumen después del commit), afiliaciones, el formato JSON de los errores y, con `--resiliencia`, las fallas controladas. La colección `postman/MediConecta-Demo.postman_collection.json` tiene 11 carpetas y 102 pedidos, del `00 - Setup` al `09 - ServicioDeObrasSociales`, con su entorno.
