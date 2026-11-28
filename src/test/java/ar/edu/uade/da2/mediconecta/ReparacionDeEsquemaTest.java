@@ -124,6 +124,47 @@ class ReparacionDeEsquemaTest {
         verify(transaccion).rollback();
     }
 
+    @Test
+    void creaElUnicoDeNotificacionesSiFalta() throws Exception {
+        Query falta = mock(Query.class);
+        when(falta.getSingleResult()).thenReturn(0);
+        when(em.createNativeQuery(contains("SELECT CASE"))).thenReturn(falta);
+        Query crear = mock(Query.class);
+        when(em.createNativeQuery(startsWith("CREATE UNIQUE INDEX uk_notificaciones_turnoid"))).thenReturn(crear);
+
+        reparacion.asegurarUnicoPorTurnoEnNotificaciones();
+
+        verify(crear).executeUpdate();
+        verify(transaccion).commit();
+    }
+
+    @Test
+    void noCreaElUnicoDeNotificacionesSiYaEsta() throws Exception {
+        Query falta = mock(Query.class);
+        when(falta.getSingleResult()).thenReturn(1);
+        when(em.createNativeQuery(contains("SELECT CASE"))).thenReturn(falta);
+
+        reparacion.asegurarUnicoPorTurnoEnNotificaciones();
+
+        verify(em, never()).createNativeQuery(startsWith("CREATE"));
+        verify(transaccion).commit();
+    }
+
+    @Test
+    void siHayNotificacionesDuplicadasElUnicoFallaPeroElDespliegueSigue() throws Exception {
+        Query falta = mock(Query.class);
+        when(falta.getSingleResult()).thenReturn(0);
+        when(em.createNativeQuery(contains("SELECT CASE"))).thenReturn(falta);
+        Query crear = mock(Query.class);
+        when(crear.executeUpdate()).thenThrow(new PersistenceException("could not create unique index"));
+        when(em.createNativeQuery(startsWith("CREATE UNIQUE INDEX"))).thenReturn(crear);
+
+        reparacion.asegurarUnicoPorTurnoEnNotificaciones();
+
+        verify(transaccion, never()).commit();
+        verify(transaccion).rollback();
+    }
+
     private void conRestricciones(String tabla, Object[]... filas) {
         Query consulta = mock(Query.class);
         when(consulta.getResultList()).thenReturn(List.of(filas));
