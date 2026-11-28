@@ -5001,6 +5001,783 @@
           }
         }
       ]
+    },
+    {
+      "name": "10 - Idempotency-Key y ETag (SCRUM-141)",
+      "description": "Reintentos seguros e If-Match / If-None-Match sobre los turnos. Usa un paciente propio, registrado al empezar: un paciente solo puede tener un hold vigente (SCRUM-132) y las carpetas anteriores dejan holds del Paciente A.",
+      "item": [
+        {
+          "name": "Registrar paciente de idempotencia (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Email nuevo en cada corrida: la coleccion se puede correr varias veces sobre la misma base.",
+                  "pm.collectionVariables.set('idem_email', 'idem-' + Date.now() + '@mediconecta.test');",
+                  "pm.collectionVariables.set('idem_password', 'Idem-2026');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Paciente idempotencia\",\n  \"email\": \"{{idem_email}}\",\n  \"rol\": \"PACIENTE\",\n  \"contrasena\": \"{{idem_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/usuarios",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "description": "Sin obra social: la reserva sale particular y el copago es el arancel entero."
+          }
+        },
+        {
+          "name": "PROFESIONAL abre una franja (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.collectionVariables.set('idem_turno', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{profesional_email}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{profesional_password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fechaHora\": \"{{franja}}\",\n  \"modalidad\": \"PRESENCIAL\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos/disponibilidad",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "disponibilidad"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Reservar con Idempotency-Key (200, EN_HOLD, ETag)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('idem_clave_reserva', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK y EN_HOLD', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().estado).to.eql('EN_HOLD');",
+                  "});",
+                  "pm.test('ETag = version del turno', function () {",
+                  "    pm.expect(pm.response.headers.get('ETag')).to.eql('\"' + pm.response.json().version + '\"');",
+                  "});",
+                  "pm.test('No es una respuesta repetida', function () {",
+                  "    pm.expect(pm.response.headers.has('Idempotent-Replayed')).to.be.false;",
+                  "});",
+                  "pm.collectionVariables.set('idem_etag_reserva', pm.response.headers.get('ETag'));",
+                  "pm.collectionVariables.set('idem_cuerpo_reserva', pm.response.text());"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idem_clave_reserva}}"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{idem_email}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{idem_password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"turnoId\": {{idem_turno}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos"
+              ]
+            },
+            "description": "La clave la genera el cliente, una por operacion logica."
+          }
+        },
+        {
+          "name": "Reintento con la misma clave (200, la misma respuesta, sin reservar de nuevo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Avisa que es una respuesta repetida', function () {",
+                  "    pm.expect(pm.response.headers.get('Idempotent-Replayed')).to.eql('true');",
+                  "});",
+                  "pm.test('El mismo cuerpo y el mismo ETag que la primera vez', function () {",
+                  "    pm.expect(pm.response.text()).to.eql(pm.collectionVariables.get('idem_cuerpo_reserva'));",
+                  "    pm.expect(pm.response.headers.get('ETag')).to.eql(pm.collectionVariables.get('idem_etag_reserva'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idem_clave_reserva}}"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{idem_email}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{idem_password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"turnoId\": {{idem_turno}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos"
+              ]
+            },
+            "description": "Sin la clave, este segundo POST responderia 409 (el turno ya esta EN_HOLD)."
+          }
+        },
+        {
+          "name": "Misma clave con otro turno (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 Unprocessable Content', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "    pm.expect(pm.response.json().error).to.include('Idempotency-Key');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idem_clave_reserva}}"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{idem_email}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{idem_password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"turnoId\": 999999999\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos"
+              ]
+            },
+            "description": "La clave ya identifica a otro pedido: no se ejecuta este ni se devuelve la respuesta del otro."
+          }
+        },
+        {
+          "name": "GET del turno con su ETag (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('El ETag es el de la reserva y hay que revalidarlo', function () {",
+                  "    pm.expect(pm.response.headers.get('ETag')).to.eql(pm.collectionVariables.get('idem_etag_reserva'));",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-cache');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{idem_email}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{idem_password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos/{{idem_turno}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{idem_turno}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET con If-None-Match (304, sin cuerpo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('304 Not Modified', function () {",
+                  "    pm.response.to.have.status(304);",
+                  "    pm.expect(pm.response.text()).to.eql('');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "If-None-Match",
+                "value": "{{idem_etag_reserva}}"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{idem_email}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{idem_password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos/{{idem_turno}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{idem_turno}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Confirmar con If-Match viejo (412)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('412 Precondition Failed', function () {",
+                  "    pm.response.to.have.status(412);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "\"0\""
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{idem_email}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{idem_password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos/{{idem_turno}}/confirmar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{idem_turno}}",
+                "confirmar"
+              ]
+            },
+            "description": "Despues de reservar la version es al menos 1. No se cobra nada: el 412 sale antes del cobro."
+          }
+        },
+        {
+          "name": "Confirmar con If-Match vigente e Idempotency-Key (200, CONFIRMADO)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('idem_clave_confirmar', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK y CONFIRMADO', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().estado).to.eql('CONFIRMADO');",
+                  "});",
+                  "pm.test('Confirmar cambia el ETag', function () {",
+                  "    pm.expect(pm.response.headers.get('ETag')).to.not.eql(pm.collectionVariables.get('idem_etag_reserva'));",
+                  "});",
+                  "pm.collectionVariables.set('idem_etag_confirmado', pm.response.headers.get('ETag'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{idem_etag_reserva}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idem_clave_confirmar}}"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{idem_email}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{idem_password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos/{{idem_turno}}/confirmar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{idem_turno}}",
+                "confirmar"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Reintento de la confirmacion (200, repetida)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK, respuesta repetida', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Idempotent-Replayed')).to.eql('true');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "If-Match",
+                "value": "{{idem_etag_reserva}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idem_clave_confirmar}}"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{idem_email}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{idem_password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos/{{idem_turno}}/confirmar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{idem_turno}}",
+                "confirmar"
+              ]
+            },
+            "description": "La respuesta guardada se devuelve antes de evaluar el If-Match: es el mismo pedido de antes."
+          }
+        },
+        {
+          "name": "El copago se cobro una sola vez",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Un solo pago APROBADO', function () {",
+                  "    var aprobados = pm.response.json().filter(function (p) { return p.estado === 'APROBADO'; });",
+                  "    pm.expect(aprobados.length).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{idem_email}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{idem_password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/pagos?turnoId={{idem_turno}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pagos"
+              ],
+              "query": [
+                {
+                  "key": "turnoId",
+                  "value": "{{idem_turno}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Cancelar con el ETag de la reserva (412)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('412 Precondition Failed', function () {",
+                  "    pm.response.to.have.status(412);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "{{idem_etag_reserva}}"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{idem_email}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{idem_password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos/{{idem_turno}}/cancelar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{idem_turno}}",
+                "cancelar"
+              ]
+            },
+            "description": "El turno se confirmo despues de leer ese ETag: sin If-Match, este PUT cancelaba un turno confirmado."
+          }
+        },
+        {
+          "name": "Cancelar con el ETag vigente (200, CANCELADO)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK y CANCELADO', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().estado).to.eql('CANCELADO');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "If-Match",
+                "value": "{{idem_etag_confirmado}}"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{idem_email}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{idem_password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos/{{idem_turno}}/cancelar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{idem_turno}}",
+                "cancelar"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
     }
   ]
 }

@@ -374,6 +374,52 @@ comprobar "presentarReclamo reconoce arancel x porcentaje del plan" "14000.00" \
 comprobar "autorizacion desconocida en presentarReclamo da SOAP Fault Client" "si" \
   "$(soapReclamo 30333444 OS-2002 AUT-FALSO | grep -Eq '<faultcode[^>]*>[^<]*Client</faultcode>' && echo si || echo no)"
 
+echo
+echo "Idempotency-Key y ETag (SCRUM-141)"
+# Paciente propio: un hold vigente por paciente (SCRUM-132), y los demas
+# bloques dejan holds y turnos del paciente semilla. Sin obra social: la
+# reserva sale particular y el copago es el arancel entero.
+IDEM_PACI="idem-$(date +%s)@mediconecta.com:cambiar123"
+curl -s -o /dev/null -H "Content-Type: application/json" \
+     -d "{\"nombre\":\"Paciente idempotencia\",\"email\":\"${IDEM_PACI%%:*}\",\"rol\":\"PACIENTE\",\"contrasena\":\"cambiar123\"}" \
+     "$BASE/usuarios"
+IDI=$(curl -s -u "$PROF" -H "Content-Type: application/json" \
+      -d '{"fechaHora":"2027-01-20T10:00:00"}' "$BASE/turnos/disponibilidad" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+# -D -: encabezados y cuerpo juntos. La primera linea trae el estado, la ultima el cuerpo.
+con_clave() { # metodo, clave, ruta, cuerpo, [If-Match]
+  curl -s -D - -u "$IDEM_PACI" -X "$1" -H "Content-Type: application/json" -H "Idempotency-Key: $2" \
+       ${5:+-H "If-Match: $5"} -d "$4" "$BASE$3"
+}
+estado_de() { printf '%s' "$1" | head -1 | awk '{print $2}'; }
+cuerpo_de() { printf '%s' "$1" | tail -1; }
+etag_de() { printf '%s' "$1" | grep -i '^ETag:' | tr -d '\r' | cut -d' ' -f2; }
+
+CLAVE_R="smoke-reserva-$(date +%s)"
+R1=$(con_clave POST "$CLAVE_R" /turnos "{\"turnoId\":$IDI}")
+R2=$(con_clave POST "$CLAVE_R" /turnos "{\"turnoId\":$IDI}")
+comprobar "reservar con Idempotency-Key"              200 "$(estado_de "$R1")"
+comprobar "reintento con la misma clave: 200"         200 "$(estado_de "$R2")"
+comprobar "el reintento avisa Idempotent-Replayed"    "si" "$(printf '%s' "$R2" | grep -qi '^Idempotent-Replayed: true' && echo si || echo no)"
+comprobar "y repite el mismo cuerpo"                  "si" "$([ "$(cuerpo_de "$R1")" = "$(cuerpo_de "$R2")" ] && echo si || echo no)"
+comprobar "la misma clave con otro turno: 422"        422 "$(estado_de "$(con_clave POST "$CLAVE_R" /turnos '{"turnoId":999999999}')")"
+ETAG_R=$(etag_de "$R1")
+comprobar "la reserva devuelve un ETag"               "si" "$([ -n "$ETAG_R" ] && echo si || echo no)"
+comprobar "GET del turno"                             200 "$(codigo -u "$IDEM_PACI" "$BASE/turnos/$IDI")"
+comprobar "If-None-Match con ese ETag: 304"           304 "$(codigo -u "$IDEM_PACI" -H "If-None-Match: $ETAG_R" "$BASE/turnos/$IDI")"
+comprobar "otro paciente NO lee el turno"             403 "$(codigo -u "$PACI" "$BASE/turnos/$IDI")"
+# Despues de reservar la version es al menos 1: "0" ya no es la vigente.
+comprobar "confirmar con un If-Match viejo: 412"      412 "$(estado_de "$(con_clave PUT "smoke-412-$(date +%s)" "/turnos/$IDI/confirmar" '{"tokenMedioDePago":"tok_visa_demo"}' '"0"')")"
+comprobar "el 412 deja el turno EN_HOLD"              "si" "$(curl -s -u "$IDEM_PACI" "$BASE/turnos/$IDI" | grep -q EN_HOLD && echo si || echo no)"
+CLAVE_C="smoke-confirmar-$(date +%s)"
+C1=$(con_clave PUT "$CLAVE_C" "/turnos/$IDI/confirmar" '{"tokenMedioDePago":"tok_visa_demo"}' "$ETAG_R")
+C2=$(con_clave PUT "$CLAVE_C" "/turnos/$IDI/confirmar" '{"tokenMedioDePago":"tok_visa_demo"}' "$ETAG_R")
+comprobar "confirmar con el If-Match vigente: 200"    200 "$(estado_de "$C1")"
+comprobar "reintento de la confirmacion: 200 repetida" "si" "$([ "$(estado_de "$C2")" = 200 ] && printf '%s' "$C2" | grep -qi '^Idempotent-Replayed: true' && echo si || echo no)"
+comprobar "el copago se cobro una sola vez"           1 "$(curl -s -u "$IDEM_PACI" "$BASE/pagos?turnoId=$IDI" | grep -o '"estado":"APROBADO"' | wc -l | tr -d ' ')"
+comprobar "confirmar cambia el ETag"                  "si" "$([ -n "$(etag_de "$C1")" ] && [ "$(etag_de "$C1")" != "$ETAG_R" ] && echo si || echo no)"
+comprobar "cancelar con el ETag de la reserva: 412"   412 "$(codigo -u "$IDEM_PACI" -X PUT -H "If-Match: $ETAG_R" "$BASE/turnos/$IDI/cancelar")"
+comprobar "el turno sigue CONFIRMADO"                 "si" "$(curl -s -u "$IDEM_PACI" "$BASE/turnos/$IDI" | grep -q CONFIRMADO && echo si || echo no)"
+
 if [ "$RAPIDO" != "si" ]; then
   echo
   echo "Expiracion del hold (el contenedor libera el turno a los 5 minutos)"
