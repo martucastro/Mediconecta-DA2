@@ -376,10 +376,13 @@ HTTP Basic.
 |---|---|---|---|
 | `GET` | `/turnos?profesionalId=` | cualquiera | Lista los turnos disponibles |
 | `POST` | `/turnos/disponibilidad` | PROFESIONAL | Abre una franja en su agenda |
-| `POST` | `/turnos` | PACIENTE | Reserva y retiene por 5 minutos |
-| `PUT` | `/turnos/{id}/confirmar` | PACIENTE | Confirma su propio hold |
-| `PUT` | `/turnos/{id}/cancelar` | PACIENTE | Cancela su propio turno: un hold vuelve a `DISPONIBLE`; uno confirmado queda `CANCELADO`, con reembolso del copago y anulación del reclamo |
+| `POST` | `/turnos` | PACIENTE | Reserva y retiene por 5 minutos. Acepta `Idempotency-Key` |
+| `PUT` | `/turnos/{id}/confirmar` | PACIENTE | Confirma su propio hold. Acepta `Idempotency-Key` e `If-Match` |
+| `PUT` | `/turnos/{id}/cancelar` | PACIENTE | Cancela su propio turno: un hold vuelve a `DISPONIBLE`; uno confirmado queda `CANCELADO`, con reembolso del copago y anulación del reclamo. Acepta `If-Match` |
+| `GET` | `/turnos/{id}` | su paciente, su profesional, ADMINISTRADOR | Un turno con su `ETag`; con `If-None-Match` responde `304` |
 | `GET` | `/turnos/mios?fecha=YYYY-MM-DD` | PACIENTE, PROFESIONAL | Turnos del usuario autenticado: el paciente ve sus `EN_HOLD` y `CONFIRMADO`; el profesional, toda su agenda (`fecha` opcional filtra un día) |
+
+**Reintentos y versiones (SCRUM-141).** Con `Idempotency-Key`, reintentar el mismo pedido devuelve la misma respuesta (con `Idempotent-Replayed: true`) sin volver a reservar ni a cobrar; la misma clave con otro pedido responde `422`. Las respuestas de turnos traen `ETag: "<versión>"`; confirmar y cancelar con un `If-Match` que ya no es la versión vigente responden `412` sin cambiar nada. El detalle está en el documento final, §6.
 
 `POST /turnos/disponibilidad` acepta `modalidad` (`PRESENCIAL` o
 `TELEMEDICINA`, por defecto `PRESENCIAL`) y, solo para las presenciales,
