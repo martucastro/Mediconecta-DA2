@@ -71,6 +71,16 @@ public class Turno {
     @Column(length = 40)
     private String numeroAutorizacion;
 
+    /**
+     * SCRUM-146: la obra social no respondio al reservar. La cobertura no se
+     * pudo validar y el copago es provisorio (igual al arancel). Un proceso en
+     * segundo plano la revalida cuando el legado vuelve y ajusta el copago.
+     * Mismo criterio de default doble que modalidad: hbm2ddl.auto=update agrega
+     * la columna sobre una tabla con filas.
+     */
+    @Column(nullable = false, columnDefinition = "boolean not null default false")
+    private boolean coberturaPendiente;
+
     // Constructor vacío (obligatorio para JPA)
     public Turno() {
     }
@@ -100,6 +110,7 @@ public class Turno {
         this.coberturaPorcentaje = null;
         this.copago = null;
         this.numeroAutorizacion = null;
+        this.coberturaPendiente = false;
     }
 
     // Getters y setters
@@ -197,5 +208,13 @@ public class Turno {
 
     public void setNumeroAutorizacion(String numeroAutorizacion) {
         this.numeroAutorizacion = numeroAutorizacion;
+    }
+
+    public boolean isCoberturaPendiente() {
+        return coberturaPendiente;
+    }
+
+    public void setCoberturaPendiente(boolean coberturaPendiente) {
+        this.coberturaPendiente = coberturaPendiente;
     }
 }

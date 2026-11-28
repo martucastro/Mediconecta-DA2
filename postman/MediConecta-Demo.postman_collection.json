@@ -2982,7 +2982,7 @@
                 "confirmar"
               ]
             },
-            "description": "SalaAlConfirmar observa TurnoEnConfirmacion y crea la sala dentro de la misma transaccion. Con el proveedor caido (-Dmediconecta.video.simular-caida=true) responde 503 y el turno sigue EN_HOLD."
+            "description": "SalaAlConfirmar observa TurnoEnConfirmacion y crea la sala dentro de la misma transaccion. Con el proveedor caido (-Dmediconecta.video.simular-caida=true) el turno se confirma igual y la sala queda PENDIENTE (SCRUM-146); un reintento programado la crea cuando el proveedor vuelve."
           }
         },
         {
@@ -3742,7 +3742,7 @@
         },
         {
           "name": "08b - Legado de la obra social caido (reserva)",
-          "description": "La reserva consulta la cobertura por SOAP. Con el legado caido el Adapter corta y la reserva responde 503 sin dejar nada a medias. Requiere provocar la falla desde la terminal (notas).",
+          "description": "La reserva consulta la cobertura por SOAP. Con el legado caido la reserva sigue, con la cobertura pendiente de validacion y el copago provisorio igual al arancel (SCRUM-146); un proceso en segundo plano la revalida cuando el legado vuelve. Requiere provocar la falla desde la terminal (notas).",
           "item": [
             {
               "name": "1 - Abrir franja PRESENCIAL (201)",
@@ -3830,15 +3830,24 @@
               }
             },
             {
-              "name": "3 - Reservar con el legado caido (503)",
+              "name": "3 - Reservar con el legado caido (200, cobertura pendiente)",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('503', function () {",
-                      "    pm.response.to.have.status(503);",
+                      "pm.test('200: la reserva sigue aunque el legado no responda', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "var t = pm.response.json();",
+                      "pm.test('EN_HOLD con la cobertura pendiente de validacion', function () {",
+                      "    pm.expect(t.estado).to.eql('EN_HOLD');",
+                      "    pm.expect(t.coberturaPendiente).to.eql(true);",
+                      "});",
+                      "pm.test('Copago provisorio igual al arancel de la consulta (20000.00)', function () {",
+                      "    pm.expect(Number(t.copago)).to.eql(20000);",
+                      "    pm.expect(t.numeroAutorizacion).to.not.be.ok;",
                       "});"
                     ]
                   }
@@ -3880,11 +3889,11 @@
                     "turnos"
                   ]
                 },
-                "description": "503: 'El sistema de la obra social no respondio. Intenta de nuevo en unos minutos.' En el log, un WARNING 'El legado de la obra social no respondio a autorizarPrestacion...'."
+                "description": "SCRUM-146, fallback: la obra social no responde (timeout o conexion rechazada) y la reserva NO falla. El turno queda EN_HOLD con coberturaPendiente=true y el copago provisorio igual al arancel (20000.00), sin numero de autorizacion. En el log, un WARNING 'Obra social no disponible al reservar'. Antes respondia 503 y la reserva se revertia entera."
               }
             },
             {
-              "name": "4 - La franja sigue DISPONIBLE",
+              "name": "4 - La franja ya no figura disponible (queda EN_HOLD)",
               "event": [
                 {
                   "listen": "test",
@@ -3895,7 +3904,7 @@
                       "    pm.response.to.have.status(200);",
                       "});",
                       "var t = pm.response.json().find(function (x) { return String(x.id) === String(pm.environment.get('turno_id_legado')); });",
-                      "pm.test('La franja sigue disponible (la reserva fallida no dejo nada)', function () { pm.expect(t, 'franja').to.exist; });"
+                      "pm.test('La franja ya no esta disponible: la reserva con cobertura pendiente la retuvo', function () { pm.expect(t, 'franja').to.not.exist; });"
                     ]
                   }
                 }
@@ -3918,7 +3927,7 @@
                     }
                   ]
                 },
-                "description": "El listado solo devuelve turnos DISPONIBLE: que aparezca prueba que la reserva fallida se revirtio."
+                "description": "El listado solo devuelve turnos DISPONIBLE: que no aparezca prueba que el turno quedo reservado (EN_HOLD) pese a que el legado esta caido."
               }
             },
             {
@@ -3953,7 +3962,7 @@
               }
             },
             {
-              "name": "6 - Reservar con el legado de vuelta (200)",
+              "name": "6 - Con el legado de vuelta, la cobertura se revalida sola (copago 6000)",
               "event": [
                 {
                   "listen": "test",
@@ -3962,23 +3971,18 @@
                     "exec": [
                       "pm.test('200', function () {",
                       "    pm.response.to.have.status(200);",
-                      "});"
+                      "});",
+                      "var t = pm.response.json().find(function (x) { return String(x.id) === String(pm.environment.get('turno_id_legado')); });",
+                      "pm.expect(t, 'turno').to.exist;",
+                      "pm.test('La cobertura ya no esta pendiente', function () { pm.expect(t.coberturaPendiente).to.eql(false); });",
+                      "pm.test('El copago real (70% de 20000) reemplazo al provisorio', function () { pm.expect(Number(t.copago)).to.eql(6000); });"
                     ]
                   }
                 }
               ],
               "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"turnoId\": {{turno_id_legado}}\n}"
-                },
+                "method": "GET",
+                "header": [],
                 "auth": {
                   "type": "basic",
                   "basic": [
@@ -3995,15 +3999,16 @@
                   ]
                 },
                 "url": {
-                  "raw": "{{base_url}}/turnos",
+                  "raw": "{{base_url}}/turnos/mios",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
-                    "turnos"
+                    "turnos",
+                    "mios"
                   ]
                 },
-                "description": "Con el legado restaurado la misma franja se reserva sin pasos adicionales."
+                "description": "SCRUM-146: un proceso en segundo plano (RevalidadorDeCoberturas, cada 10 s) vuelve a pedirle la autorizacion al legado y ajusta el copago. Correr este pedido unos 10-15 s despues de restaurar el legado. Hasta entonces confirmar da 503: no se cobra el copago provisorio."
               }
             },
             {
@@ -4390,7 +4395,7 @@
         },
         {
           "name": "08d - Proveedor de video caido (sala al confirmar)",
-          "description": "La sala de telemedicina se crea dentro de la confirmacion. Con el proveedor caido la confirmacion falla con 503 y el turno sigue EN_HOLD.",
+          "description": "La sala de telemedicina se crea dentro de la confirmacion. Con el proveedor caido el turno se confirma igual y la sala se crea despues, con un reintento programado (SCRUM-146).",
           "item": [
             {
               "name": "1 - Abrir franja de TELEMEDICINA (201)",
@@ -4531,17 +4536,17 @@
               }
             },
             {
-              "name": "4 - Confirmar con el video caido (503)",
+              "name": "4 - Confirmar con el video caido (200, sala pendiente)",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('503', function () {",
-                      "    pm.response.to.have.status(503);",
+                      "pm.test('200: el turno se confirma sin sala', function () {",
+                      "    pm.response.to.have.status(200);",
                       "});",
-                      "pm.test('Retry-After: 30', function () { pm.expect(pm.response.headers.get('Retry-After')).to.eql('30'); });"
+                      "pm.test('CONFIRMADO', function () { pm.expect(pm.response.json().estado).to.eql('CONFIRMADO'); });"
                     ]
                   }
                 }
@@ -4584,11 +4589,11 @@
                     "confirmar"
                   ]
                 },
-                "description": "503 con Retry-After: 30. En el log, 'Pasarela externa: solicitud de cobro...' aparece antes que 'Proveedor de video externo: solicitud de sala...': el cobro salio antes de que fallara la sala (cobro huerfano, ver el documento tecnico)."
+                "description": "SCRUM-146, fallback: el proveedor de video no responde y la confirmacion NO falla. El copago se cobra, el turno queda CONFIRMADO y la sala queda PENDIENTE; un reintento programado (cada 15 s) la crea cuando el proveedor vuelve. Antes respondia 503, hacia rollback y habia que reembolsar el cobro."
               }
             },
             {
-              "name": "5 - El turno sigue EN_HOLD",
+              "name": "5 - El turno quedo CONFIRMADO",
               "event": [
                 {
                   "listen": "test",
@@ -4598,12 +4603,9 @@
                       "pm.test('200', function () {",
                       "    pm.response.to.have.status(200);",
                       "});",
-                      "var turnoId = pm.environment.get('turno_id_tele_falla');",
-                      "var t = pm.response.json().find(function (x) { return String(x.id) === String(turnoId); });",
-                      "pm.test('El turno sigue EN_HOLD (la confirmacion se revirtio)', function () {",
-                      "    pm.expect(t, 'turno').to.exist;",
-                      "    pm.expect(t.estado).to.eql('EN_HOLD');",
-                      "});"
+                      "var t = pm.response.json().find(function (x) { return String(x.id) === String(pm.environment.get('turno_id_tele_falla')); });",
+                      "pm.expect(t, 'turno').to.exist;",
+                      "pm.test('CONFIRMADO', function () { pm.expect(t.estado).to.eql('CONFIRMADO'); });"
                     ]
                   }
                 }
@@ -4639,7 +4641,7 @@
               }
             },
             {
-              "name": "5b - El copago cobrado se reembolso solo (REEMBOLSADO)",
+              "name": "5b - La sala figura PENDIENTE, sin enlace",
               "event": [
                 {
                   "listen": "test",
@@ -4649,8 +4651,9 @@
                       "pm.test('200', function () {",
                       "    pm.response.to.have.status(200);",
                       "});",
-                      "pm.test('El cobro huerfano quedo REEMBOLSADO', function () {",
-                      "    pm.expect(pm.response.json().some(function (p) { return p.estado === 'REEMBOLSADO'; })).to.be.true;",
+                      "pm.test('Sala PENDIENTE y sin enlace todavia', function () {",
+                      "    pm.expect(pm.response.json().estado).to.eql('PENDIENTE');",
+                      "    pm.expect(pm.response.json().enlace).to.not.be.ok;",
                       "});"
                     ]
                   }
@@ -4675,21 +4678,17 @@
                   ]
                 },
                 "url": {
-                  "raw": "{{base_url}}/pagos?turnoId={{turno_id_tele_falla}}",
+                  "raw": "{{base_url}}/telemedicina/turno/{{turno_id_tele_falla}}",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
-                    "pagos"
-                  ],
-                  "query": [
-                    {
-                      "key": "turnoId",
-                      "value": "{{turno_id_tele_falla}}"
-                    }
+                    "telemedicina",
+                    "turno",
+                    "{{turno_id_tele_falla}}"
                   ]
                 },
-                "description": "La pasarela aprobo el copago antes de que fallara la sala. El rollback no alcanza a la pasarela: CompensacionDeCobro lo reembolsa despues del rollback, antes de que llegue el 503."
+                "description": "GET /telemedicina/turno/{id}: el turno esta confirmado pero la sala todavia no existe. El copago ya cobrado queda firme: no hay nada que compensar."
               }
             },
             {
@@ -4724,7 +4723,7 @@
               }
             },
             {
-              "name": "7 - Confirmar con el video de vuelta (200)",
+              "name": "7 - Con el video de vuelta, la sala se crea sola (CREADA)",
               "event": [
                 {
                   "listen": "test",
@@ -4733,23 +4732,18 @@
                     "exec": [
                       "pm.test('200', function () {",
                       "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Sala CREADA, con el enlace del paciente', function () {",
+                      "    pm.expect(pm.response.json().estado).to.eql('CREADA');",
+                      "    pm.expect(pm.response.json().enlace).to.be.a('string').and.to.match(/^http/);",
                       "});"
                     ]
                   }
                 }
               ],
               "request": {
-                "method": "PUT",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
-                },
+                "method": "GET",
+                "header": [],
                 "auth": {
                   "type": "basic",
                   "basic": [
@@ -4766,17 +4760,17 @@
                   ]
                 },
                 "url": {
-                  "raw": "{{base_url}}/turnos/{{turno_id_tele_falla}}/confirmar",
+                  "raw": "{{base_url}}/telemedicina/turno/{{turno_id_tele_falla}}",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
-                    "turnos",
-                    "{{turno_id_tele_falla}}",
-                    "confirmar"
+                    "telemedicina",
+                    "turno",
+                    "{{turno_id_tele_falla}}"
                   ]
                 },
-                "description": "Se recupera: la sala se crea y el turno queda CONFIRMADO."
+                "description": "SCRUM-146: ReintentoDeSalas (cada 15 s) crea la sala pendiente cuando el proveedor vuelve. Correr este pedido unos 15-30 s despues de restaurar el proveedor (el circuito se cierra solo a los 10 s)."
               }
             },
             {

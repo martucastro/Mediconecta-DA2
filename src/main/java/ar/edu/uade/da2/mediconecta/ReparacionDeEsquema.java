@@ -77,6 +77,33 @@ public class ReparacionDeEsquema {
     public void repararEsquema() {
         quitarRestriccionesDesactualizadas();
         asegurarUnicoPorTurnoEnNotificaciones();
+        permitirSesionesDeVideoSinSala();
+    }
+
+    /**
+     * SCRUM-146: una sesion de video PENDIENTE todavia no tiene sala ni enlaces,
+     * asi que salaid, enlaceprofesional y enlacepaciente pueden ser nulos.
+     * Hibernate crea esas columnas NOT NULL y hbm2ddl.auto=update nunca quita un
+     * NOT NULL de una tabla que ya existe; en una base nueva ya nacen nullables
+     * y el DROP NOT NULL no hace nada. Idempotente.
+     */
+    public void permitirSesionesDeVideoSinSala() {
+        try {
+            transaccion.begin();
+            for (String columna : new String[] { "salaid", "enlaceprofesional", "enlacepaciente" }) {
+                em.createNativeQuery("ALTER TABLE IF EXISTS sesiones_video ALTER COLUMN " + columna
+                        + " DROP NOT NULL").executeUpdate();
+            }
+            transaccion.commit();
+        } catch (Exception e) {
+            LOGGER.log(Level.WARNING, "Esquema: no se pudo permitir sesiones de video sin sala; "
+                    + "la aplicacion sigue arrancando.", e);
+            try {
+                transaccion.rollback();
+            } catch (Exception yaTerminada) {
+                // Fallo el begin o el commit: no queda transaccion que deshacer.
+            }
+        }
     }
 
     public void quitarRestriccionesDesactualizadas() {

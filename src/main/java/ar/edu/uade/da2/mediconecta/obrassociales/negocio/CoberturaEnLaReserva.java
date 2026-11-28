@@ -18,9 +18,11 @@ import jakarta.transaction.Transactional.TxType;
  * paciente y deja en el turno lo que corresponde pagar.
  *
  * Observa TurnoEnReserva, así que ServicioDeTurnos no conoce a este componente.
- * Corre en la transacción de la reserva y no atrapa nada: si la obra social no
- * responde, la excepción (con rollback) revierte la reserva completa y el turno
- * sigue disponible. Ver docs/documento-tecnico.md, sección 9.2.
+ * Corre en la transacción de la reserva. Si la obra social no responde la
+ * reserva no se revierte (SCRUM-146): cotizarReserva devuelve una cobertura
+ * pendiente de validación con el copago provisorio igual al arancel, y acá se
+ * deja marcada en el turno para que RevalidadorDeCoberturas la complete cuando
+ * el legado vuelva. Ver docs/adr/0005-fallbacks-ante-sistemas-externos-caidos.md.
  */
 @ApplicationScoped
 public class CoberturaEnLaReserva {
@@ -38,9 +40,10 @@ public class CoberturaEnLaReserva {
         turno.setCoberturaPorcentaje(BigDecimal.valueOf(cobertura.porcentaje()));
         turno.setCopago(cobertura.copago());
         turno.setNumeroAutorizacion(cobertura.numeroAutorizacion());
+        turno.setCoberturaPendiente(cobertura.pendienteDeValidacion());
     }
 
-    private static Prestacion prestacionDe(Turno turno) {
+    static Prestacion prestacionDe(Turno turno) {
         return turno.getModalidad() == ModalidadTurno.TELEMEDICINA
                 ? Prestacion.TELECONSULTA : Prestacion.CONSULTA;
     }

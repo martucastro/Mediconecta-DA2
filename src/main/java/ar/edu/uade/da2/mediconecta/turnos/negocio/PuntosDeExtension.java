@@ -31,6 +31,12 @@ public final class PuntosDeExtension {
     /** TurnoEnReserva: validacion de cobertura con la obra social (SCRUM-91). */
     public static final int COBERTURA = 100;
 
+    /**
+     * TurnoEnConfirmacion: revalida una cobertura que quedo pendiente al reservar
+     * (SCRUM-146). Va antes del cobro: no se cobra un copago provisorio.
+     */
+    public static final int REVALIDACION_COBERTURA = 50;
+
     /** TurnoEnConfirmacion: cobro del copago (SCRUM-93). Va antes que la sala. */
     public static final int COBRO_COPAGO = 100;
 

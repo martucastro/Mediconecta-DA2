@@ -1,5 +1,6 @@
 package ar.edu.uade.da2.mediconecta.turnos.negocio;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -125,6 +126,54 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
     @TransactionAttribute(TransactionAttributeType.MANDATORY)
     public Turno obtenerTurnoParaActualizar(Long turnoId) {
         return turnoDAO.buscarParaActualizar(turnoId);
+    }
+
+    /**
+     * Lectura de un turno para los procesos en segundo plano (SCRUM-146), que
+     * corren sin usuario autenticado: el reintento de salas de video no puede
+     * pasar por obtenerTurno, que exige un rol. @PermitAll solo se expone por
+     * la interfaz local: no hay endpoint REST sobre este metodo.
+     */
+    @PermitAll
+    @TransactionAttribute(TransactionAttributeType.SUPPORTS)
+    public Turno obtenerTurnoDelSistema(Long turnoId) {
+        return turnoDAO.buscarPorId(turnoId);
+    }
+
+    /**
+     * Los holds con la cobertura pendiente de validacion (SCRUM-146), para el
+     * proceso de segundo plano que los revalida. Sin usuario autenticado, igual
+     * que obtenerTurnoDelSistema.
+     */
+    @PermitAll
+    @TransactionAttribute(TransactionAttributeType.SUPPORTS)
+    public List<Turno> listarConCoberturaPendiente() {
+        return turnoDAO.listarConCoberturaPendiente();
+    }
+
+    /**
+     * Completa la cobertura de un turno que quedo pendiente (SCRUM-146) con lo
+     * que acaba de responder la obra social: copago real, porcentaje y numero de
+     * autorizacion. Solo actua sobre un turno que sigue EN_HOLD con la cobertura
+     * pendiente: si lo vencio el hold, lo cancelo el paciente o ya lo resolvio
+     * otro proceso, no hace nada y devuelve false. Toma el lock de la fila para
+     * no pisar a una confirmacion en curso.
+     */
+    @PermitAll
+    @TransactionAttribute(TransactionAttributeType.REQUIRED)
+    public boolean aplicarCoberturaRevalidada(Long turnoId, boolean autorizada, BigDecimal porcentaje,
+            BigDecimal copago, String numeroAutorizacion) {
+        Turno turno = turnoDAO.buscarParaActualizar(turnoId);
+        if (turno == null || !turno.isCoberturaPendiente() || turno.getEstado() != EstadoTurno.EN_HOLD) {
+            return false;
+        }
+        turno.setCoberturaAutorizada(autorizada);
+        turno.setCoberturaPorcentaje(porcentaje);
+        turno.setCopago(copago);
+        turno.setNumeroAutorizacion(numeroAutorizacion);
+        turno.setCoberturaPendiente(false);
+        turnoDAO.actualizar(turno);
+        return true;
     }
 
     /**

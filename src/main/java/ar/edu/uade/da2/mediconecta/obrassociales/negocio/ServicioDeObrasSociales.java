@@ -1,5 +1,6 @@
 package ar.edu.uade.da2.mediconecta.obrassociales.negocio;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.logging.Logger;
 
@@ -8,6 +9,7 @@ import ar.edu.uade.da2.mediconecta.obrassociales.datos.AfiliacionDAO;
 import ar.edu.uade.da2.mediconecta.obrassociales.datos.AfiliacionDePaciente;
 import ar.edu.uade.da2.mediconecta.obrassociales.datos.AutorizacionDAO;
 import ar.edu.uade.da2.mediconecta.obrassociales.datos.AutorizacionDePrestacion;
+import ar.edu.uade.da2.mediconecta.turnos.negocio.ServicioDeTurnosLocal;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 import ar.edu.uade.da2.mediconecta.usuarios.negocio.ServicioDeUsuariosLocal;
 import jakarta.annotation.Resource;
@@ -53,6 +55,10 @@ public class ServicioDeObrasSociales implements ServicioDeObrasSocialesLocal {
     // Dependencia hacia otro componente, siempre a través de su fachada.
     @Inject
     private ServicioDeUsuariosLocal servicioDeUsuarios;
+
+    // Para completar la cobertura de un turno que quedo pendiente (revalidarCobertura).
+    @Inject
+    private ServicioDeTurnosLocal servicioDeTurnos;
 
     // Identifica al paciente autenticado en obtenerMiAfiliacion.
     @Resource
@@ -134,9 +140,16 @@ public class ServicioDeObrasSociales implements ServicioDeObrasSocialesLocal {
      * autorización ya pedida, o, si no tiene obra social registrada, la
      * cobertura de un particular (nada cubierto, copago igual al arancel).
      *
-     * Participa de la transacción de la reserva. Si el legado no responde lanza
-     * ObraSocialNoDisponibleException, que hace rollback: la reserva falla
-     * entera en vez de quedar a medias o con un copago que no es el real.
+     * Participa de la transaccion de la reserva. Si el legado no responde
+     * (SCRUM-146, fallback) la reserva NO falla: se devuelve una cobertura
+     * pendiente de validacion con el copago provisorio igual al arancel, y el
+     * proceso RevalidadorDeCoberturas la completa cuando el legado vuelve. La
+     * excepcion se atrapa aca, antes de cruzar el limite del EJB, para que no
+     * marque la transaccion de la reserva para rollback; no se guarda ninguna
+     * autorizacion (autorizarPrestacion falla antes de persistir).
+     *
+     * Solo la caida del legado degrada: un dato invalido o un rechazo sigue
+     * siendo un error de quien pide.
      */
     @TransactionAttribute(TransactionAttributeType.REQUIRED)
     public Cobertura cotizarReserva(Long pacienteId, Prestacion prestacion) {
@@ -148,7 +161,38 @@ public class ServicioDeObrasSociales implements ServicioDeObrasSocialesLocal {
             return new Cobertura(false, 0, prestacion.getArancel(), null,
                     "El paciente no tiene obra social registrada: se reserva como particular.");
         }
-        return autorizarPrestacion(pacienteId, prestacion);
+        try {
+            return autorizarPrestacion(pacienteId, prestacion);
+        } catch (ObraSocialNoDisponibleException e) {
+            LOGGER.warning(() -> "Obra social no disponible al reservar (" + e.getMessage()
+                    + "): el paciente " + pacienteId + " reserva con la cobertura pendiente de validacion.");
+            return Cobertura.pendiente(prestacion.getArancel());
+        }
+    }
+
+    /**
+     * Revalida la cobertura de un turno que quedo pendiente y, si el legado
+     * responde, le completa copago, porcentaje y autorizacion (SCRUM-146).
+     *
+     * Lo llaman el proceso de segundo plano RevalidadorDeCoberturas y la
+     * confirmacion del turno (CoberturaAlConfirmar), que no cobra un copago
+     * provisorio. Si el legado sigue caido lanza ObraSocialNoDisponibleException
+     * (con rollback): no se guarda nada y el turno sigue pendiente.
+     *
+     * @return true si el turno se actualizo; false si ya no estaba pendiente
+     *         (vencio el hold, lo cancelaron o lo resolvio otro proceso).
+     */
+    @TransactionAttribute(TransactionAttributeType.REQUIRED)
+    public boolean revalidarCobertura(Long turnoId, Long pacienteId, Prestacion prestacion) {
+        Cobertura cobertura = autorizarPrestacion(pacienteId, prestacion);
+        boolean aplicada = servicioDeTurnos.aplicarCoberturaRevalidada(turnoId, cobertura.autorizada(),
+                BigDecimal.valueOf(cobertura.porcentaje()), cobertura.copago(),
+                cobertura.numeroAutorizacion());
+        if (aplicada) {
+            LOGGER.info("Cobertura del turno " + turnoId + " revalidada: copago " + cobertura.copago()
+                    + (cobertura.autorizada() ? ", autorizacion " + cobertura.numeroAutorizacion() : "") + ".");
+        }
+        return aplicada;
     }
 
     /**

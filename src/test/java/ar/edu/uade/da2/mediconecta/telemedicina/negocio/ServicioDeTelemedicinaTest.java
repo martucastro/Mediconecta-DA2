@@ -205,16 +205,115 @@ class ServicioDeTelemedicinaTest {
     }
 
     @Test
-    void siElProveedorNoRespondeNoSeGuardaNada() {
+    void siElProveedorNoRespondeLaSalaQuedaPendienteYNoFalla() {
+        // SCRUM-146: el turno se confirma igual y la sala se crea despues.
         Turno turno = turno(17L, ModalidadTurno.TELEMEDICINA, EstadoTurno.CONFIRMADO, paciente);
         autenticadoComo(paciente);
         when(servicioDeTurnos.obtenerTurnoParaActualizar(17L)).thenReturn(turno);
         when(proveedor.crearSala(anyLong(), any()))
                 .thenThrow(new ProveedorDeVideoNoDisponibleException("timeout"));
 
-        assertThrows(ProveedorDeVideoNoDisponibleException.class, () -> servicio.crearSesion(17L));
+        SesionCreada resultado = servicio.crearSesion(17L);
+
+        assertTrue(resultado.nueva());
+        assertEquals(EstadoSesionVideo.PENDIENTE, resultado.enlace().estado());
+        assertNull(resultado.enlace().enlace());
+        assertEquals("PACIENTE", resultado.enlace().rol());
+        ArgumentCaptor<SesionVideo> guardada = ArgumentCaptor.forClass(SesionVideo.class);
+        verify(sesionDAO).guardar(guardada.capture());
+        SesionVideo sesion = guardada.getValue();
+        assertEquals(EstadoSesionVideo.PENDIENTE, sesion.getEstado());
+        assertEquals(17L, sesion.getTurnoId());
+        assertEquals(paciente.getId(), sesion.getPacienteId());
+        assertNull(sesion.getSalaId());
+        assertNull(sesion.getEnlaceProfesional());
+        assertNull(sesion.getEnlacePaciente());
+    }
+
+    @Test
+    void unaSalaPendienteSeCompletaSiElProveedorVuelveAlPedirlaOtraVez() {
+        Turno turno = turno(18L, ModalidadTurno.TELEMEDICINA, EstadoTurno.CONFIRMADO, paciente);
+        SesionVideo pendiente = SesionVideo.pendiente(18L, paciente.getId(), profesional.getId());
+        autenticadoComo(paciente);
+        when(servicioDeTurnos.obtenerTurnoParaActualizar(18L)).thenReturn(turno);
+        when(sesionDAO.buscarPorTurno(18L)).thenReturn(pendiente);
+        when(sesionDAO.actualizar(pendiente)).thenReturn(pendiente);
+        when(proveedor.crearSala(18L, turno.getFechaHora())).thenReturn(SALA);
+
+        SesionCreada resultado = servicio.crearSesion(18L);
+
+        assertEquals(EstadoSesionVideo.CREADA, pendiente.getEstado());
+        assertEquals("sala-1", pendiente.getSalaId());
+        assertEquals("https://video/sala-1#guest", resultado.enlace().enlace());
+        assertFalse(resultado.nueva());
+        verify(sesionDAO, never()).guardar(any());
+    }
+
+    @Test
+    void unaSalaPendienteConElProveedorTodaviaCaidoSigueEnPendiente() {
+        Turno turno = turno(19L, ModalidadTurno.TELEMEDICINA, EstadoTurno.CONFIRMADO, paciente);
+        SesionVideo pendiente = SesionVideo.pendiente(19L, paciente.getId(), profesional.getId());
+        autenticadoComo(paciente);
+        when(servicioDeTurnos.obtenerTurnoParaActualizar(19L)).thenReturn(turno);
+        when(sesionDAO.buscarPorTurno(19L)).thenReturn(pendiente);
+        when(sesionDAO.actualizar(pendiente)).thenReturn(pendiente);
+        when(proveedor.crearSala(anyLong(), any()))
+                .thenThrow(new ProveedorDeVideoNoDisponibleException("sigue caido"));
+
+        SesionCreada resultado = servicio.crearSesion(19L);
+
+        assertEquals(EstadoSesionVideo.PENDIENTE, resultado.enlace().estado());
+        assertFalse(resultado.nueva());
+        verify(sesionDAO, never()).guardar(any());
+    }
+
+    @Test
+    void siElProveedorCaeLaSalaViejaDeOtroPacienteSeDescartaYQuedaPendiente() {
+        // El hold del primer paciente vencio y otro tomo el turno: su enlace no
+        // sirve, y menos mientras la sala nueva no existe.
+        Turno turno = turno(20L, ModalidadTurno.TELEMEDICINA, EstadoTurno.CONFIRMADO, paciente);
+        SesionVideo vieja = sesion(20L, otroPaciente);
+        autenticadoComo(paciente);
+        when(servicioDeTurnos.obtenerTurnoParaActualizar(20L)).thenReturn(turno);
+        when(sesionDAO.buscarPorTurno(20L)).thenReturn(vieja);
+        when(sesionDAO.actualizar(vieja)).thenReturn(vieja);
+        when(proveedor.crearSala(anyLong(), any()))
+                .thenThrow(new ProveedorDeVideoNoDisponibleException("timeout"));
+
+        servicio.crearSesion(20L);
+
+        assertEquals(EstadoSesionVideo.PENDIENTE, vieja.getEstado());
+        assertEquals(paciente.getId(), vieja.getPacienteId());
+        assertNull(vieja.getSalaId());
+        assertNull(vieja.getEnlacePaciente());
+    }
+
+    @Test
+    void unaSalaRechazadaPorElProveedorNoQuedaPendiente() {
+        // Un 4xx del proveedor (409) no es una caida: reintentar no lo arregla.
+        Turno turno = turno(21L, ModalidadTurno.TELEMEDICINA, EstadoTurno.CONFIRMADO, paciente);
+        autenticadoComo(paciente);
+        when(servicioDeTurnos.obtenerTurnoParaActualizar(21L)).thenReturn(turno);
+        when(proveedor.crearSala(anyLong(), any())).thenThrow(new ConflictoDeNegocioException("rechazada"));
+
+        assertThrows(ConflictoDeNegocioException.class, () -> servicio.crearSesion(21L));
 
         verify(sesionDAO, never()).guardar(any());
+    }
+
+    @Test
+    void elEnlaceDeUnaSalaPendienteEsNuloPeroLaSesionEstaPendiente() {
+        Turno turno = turno(22L, ModalidadTurno.TELEMEDICINA, EstadoTurno.CONFIRMADO, paciente);
+        autenticadoComo(profesional);
+        when(servicioDeTurnos.obtenerTurno(22L)).thenReturn(turno);
+        when(sesionDAO.buscarPorTurno(22L))
+                .thenReturn(SesionVideo.pendiente(22L, paciente.getId(), profesional.getId()));
+
+        EnlaceDeSesion enlace = servicio.obtenerEnlace(22L);
+
+        assertEquals(EstadoSesionVideo.PENDIENTE, enlace.estado());
+        assertEquals("PROFESIONAL", enlace.rol());
+        assertNull(enlace.enlace());
     }
 
     @Test
