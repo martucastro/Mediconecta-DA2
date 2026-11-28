@@ -18,6 +18,12 @@
 #
 #   JBOSS_CLI=/ruta/a/wildfly/bin/jboss-cli.sh bash deploy/smoke-test.sh --rapido --resiliencia
 #
+# --reinicio      Agrega la prueba de que no se pierden mensajes si el servidor
+#                 se reinicia (SCRUM-136): corta la entrega de los MDB, confirma
+#                 un turno, hace un reload de WildFly y comprueba que despues
+#                 aparecen la notificacion y el reclamo. Tambien necesita
+#                 JBOSS_CLI. Usarlo con --rapido (un hold vigente por paciente).
+#
 # Corre una sola vez por base: usa franjas con fecha fija (enero de 2027).
 
 set -u
@@ -30,17 +36,18 @@ PACI="paciente@mediconecta.com:${MEDICONECTA_PACIENTE_PASSWORD:-cambiar123}"
 # aprueba cualquier token salvo los que empiezan con "rechazar" o "caer".
 PAGO=(-H "Content-Type: application/json" -d '{"tokenMedioDePago":"tok_visa_demo"}')
 
-RAPIDO=no; RESILIENCIA=no
+RAPIDO=no; RESILIENCIA=no; REINICIO=no
 for arg in "$@"; do
   case "$arg" in
     --rapido) RAPIDO=si ;;
     --resiliencia) RESILIENCIA=si ;;
-    *) echo "Opcion desconocida: $arg (usar --rapido y/o --resiliencia)"; exit 2 ;;
+    --reinicio) REINICIO=si ;;
+    *) echo "Opcion desconocida: $arg (usar --rapido, --resiliencia y/o --reinicio)"; exit 2 ;;
   esac
 done
 
-if [ "$RESILIENCIA" = "si" ] && { [ -z "${JBOSS_CLI:-}" ] || [ ! -f "$JBOSS_CLI" ]; }; then
-  echo "--resiliencia necesita JBOSS_CLI con la ruta a jboss-cli.sh o jboss-cli.bat"
+if { [ "$RESILIENCIA" = "si" ] || [ "$REINICIO" = "si" ]; } && { [ -z "${JBOSS_CLI:-}" ] || [ ! -f "$JBOSS_CLI" ]; }; then
+  echo "--resiliencia y --reinicio necesitan JBOSS_CLI con la ruta a jboss-cli.sh o jboss-cli.bat"
   exit 2
 fi
 
@@ -497,6 +504,49 @@ if [ "$RESILIENCIA" = "si" ]; then
   comprobar "vencido, la llamada de prueba confirma"   200 "$(confirmar_con "$PACI" "$IDP" tok_visa_demo)"
   quedan=$(activas)
   comprobar "no queda ninguna falla en el servidor"   ninguna "${quedan:-ninguna}"
+fi
+
+if [ "$REINICIO" = "si" ]; then
+  echo
+  echo "Reinicio del servidor sin perder mensajes (SCRUM-136: suscripciones durables)"
+  # Los dos MDB del topico TurnoConfirmado tienen suscripcion durable: lo que se
+  # publica mientras no estan conectados queda en el journal de Artemis y se les
+  # entrega al volver. Para que el mensaje seguro no se consuma antes del
+  # reinicio, se corta la entrega de los dos MDB (stop-delivery) justo antes de
+  # confirmar; con una suscripcion no durable eso solo ya perdia el mensaje.
+  MDB=/deployment=mediconecta.war/subsystem=ejb3/message-driven-bean
+  cli_r() {
+    local salida
+    salida=$("$JBOSS_CLI" --connect "$@" 2>&1) && return 0
+    echo "  ATENCION: jboss-cli fallo en $*: $(printf '%s' "$salida" | grep -m1 -E 'WFLY|[Ff]ailed' || printf '%s' "$salida" | tail -n 1)"
+    return 1
+  }
+  cli_r "$MDB=NotificacionMDB:stop-delivery"
+  cli_r "$MDB=TurnoConfirmadoFacturacionMDB:stop-delivery"
+
+  NUEVO_R=$(curl -s -u "$PROF" -H "Content-Type: application/json" \
+            -d '{"fechaHora":"2027-01-19T10:00:00"}' "$BASE/turnos/disponibilidad")
+  IDK=$(printf '%s' "$NUEVO_R" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+  comprobar "se reserva el turno del reinicio"       200 "$(codigo -u "$PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDK}" "$BASE/turnos")"
+  comprobar "se confirma con los consumidores cortados" 200 "$(confirmar_con "$PACI" "$IDK" tok_visa_demo)"
+  sleep 3
+  comprobar "todavia no hay notificacion"            "si" "$(curl -s -u "$PACI" "$BASE/notificaciones/mias" | grep -q "\"turnoId\":$IDK[,}]" && echo no || echo si)"
+  comprobar "ni reclamo"                             "si" "$(curl -s -u "$ADMIN" "$BASE/reclamos" | grep -q "\"turnoId\":$IDK[,}]" && echo no || echo si)"
+
+  echo "  reiniciando WildFly (reload: se apaga y se vuelve a levantar el broker)..."
+  cli_r ":reload"
+  sleep 5
+  volvio=no
+  for i in $(seq 1 60); do
+    if [ "$(codigo "$BASE/usuarios/profesionales")" = "200" ]; then volvio=si; break; fi
+    sleep 2
+  done
+  comprobar "el servidor vuelve a responder"         "si" "$volvio"
+  comprobar "la notificacion aparece tras el reinicio" "si" "$(sondear "$PACI" /notificaciones/mias "\"turnoId\":$IDK[,}]" 60)"
+  comprobar "el reclamo aparece tras el reinicio"    "si" "$(sondear "$ADMIN" /reclamos "\"estado\":\"ENVIADO\".*\"turnoId\":$IDK[,}]" 60)"
+  # La entrega es "al menos una vez": una sola notificacion por turno, aunque el
+  # mensaje se reentregue (UNIQUE en notificaciones.turnoid).
+  comprobar "y es una sola notificacion"             1 "$(curl -s -u "$PACI" "$BASE/notificaciones/mias" | tr '{' '\n' | grep -c "\"turnoId\":$IDK[,}]")"
 fi
 
 echo

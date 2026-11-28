@@ -40,14 +40,29 @@ import jakarta.jms.MessageListener;
  * mensaje: falla con EJBAccessException "Invocation on method ... is not
  * allowed" sobre el propio onMessage, antes incluso de que @RunAs entre en
  * juego. Verificado en WildFly 41 (ver T3 en odd/tasks/scrum-97-facturacion.md).
+ *
+ * La suscripcion es durable (SCRUM-136): un reclamo a la obra social no puede
+ * perderse porque WildFly estuviera apagado o reiniciando cuando se confirmo
+ * el turno. Artemis guarda en su journal lo publicado mientras este consumidor
+ * no esta conectado y se lo entrega al volver. clientId y subscriptionName son
+ * propios de este MDB (distintos de los de NotificacionMDB); cambiarlos deja
+ * huerfana la suscripcion anterior, con sus mensajes pendientes.
+ * La entrega sigue siendo "al menos una vez": registrarReclamo es idempotente
+ * por turnoId (Reclamo.turnoId es UNIQUE).
  */
 @MessageDriven(activationConfig = {
         @ActivationConfigProperty(propertyName = "destinationType", propertyValue = "jakarta.jms.Topic"),
-        @ActivationConfigProperty(propertyName = "destinationLookup", propertyValue = "java:/jms/topic/TurnoConfirmado")
+        @ActivationConfigProperty(propertyName = "destinationLookup", propertyValue = "java:/jms/topic/TurnoConfirmado"),
+        @ActivationConfigProperty(propertyName = "subscriptionDurability", propertyValue = "Durable"),
+        @ActivationConfigProperty(propertyName = "clientId", propertyValue = TurnoConfirmadoFacturacionMDB.CLIENT_ID),
+        @ActivationConfigProperty(propertyName = "subscriptionName", propertyValue = TurnoConfirmadoFacturacionMDB.SUBSCRIPTION_NAME)
 })
 @RunAs(ServicioDeUsuarios.ROL_ADMINISTRADOR)
 @PermitAll
 public class TurnoConfirmadoFacturacionMDB implements MessageListener {
+
+    static final String CLIENT_ID = "mediconecta-facturacion";
+    static final String SUBSCRIPTION_NAME = "turno-confirmado-facturacion";
 
     private static final Logger LOG = Logger.getLogger(TurnoConfirmadoFacturacionMDB.class.getName());
 

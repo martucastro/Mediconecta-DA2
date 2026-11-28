@@ -17,6 +17,7 @@ import jakarta.annotation.Resource;
 import jakarta.annotation.security.PermitAll;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.EJBAccessException;
+import jakarta.ejb.EJBException;
 import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.inject.Inject;
@@ -64,7 +65,22 @@ public class ServicioDeNotificaciones implements ServicioDeNotificacionesLocal {
         // Se registra antes de enviar: si el guardado falla, no sale ningun
         // aviso, y si el mensaje se reentrega, el registro ya existe y no se
         // vuelve a enviar.
-        notificacionDAO.guardar(new Notificacion(turnoId, pacienteId, "LOG", mensaje));
+        try {
+            notificacionDAO.guardar(new Notificacion(turnoId, pacienteId, "LOG", mensaje));
+        } catch (EJBException e) {
+            // Dos entregas concurrentes del mismo mensaje: las dos vieron que no
+            // habia notificacion y la segunda choco con el UNIQUE de turnoId. Se
+            // distingue de una falla real (base caida) mirando si el turno ya
+            // quedo notificado: si es asi se descarta sin error y sin enviar de
+            // nuevo; si no, la excepcion sube y Artemis reintenta.
+            if (notificacionDAO.existePorTurno(turnoId)) {
+                LOG.log(Level.INFO,
+                        "El turno {0} ya fue notificado por otra entrega concurrente: se descarta el duplicado.",
+                        turnoId);
+                return;
+            }
+            throw e;
+        }
         enviar(pacienteId, mensaje);
     }
 

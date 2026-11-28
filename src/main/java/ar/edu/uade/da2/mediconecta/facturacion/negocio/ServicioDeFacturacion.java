@@ -70,10 +70,12 @@ public class ServicioDeFacturacion implements ServicioDeFacturacionLocal {
      * Se saltea si el turno no tiene cobertura autorizada (coberturaAutorizada
      * distinto de TRUE: null todavia no se consulto, false fue rechazada) o ya
      * no esta CONFIRMADO (el paciente lo cancelo antes de que llegara el
-     * mensaje), y es idempotente por turnoId: TurnoConfirmadoFacturacionMDB no
-     * es durable, pero una reentrega del topico (o cualquier otra forma de que
-     * esto se llame dos veces para el mismo turno) no tiene que crear un
-     * segundo reclamo.
+     * mensaje), y es idempotente por turnoId: TurnoConfirmadoFacturacionMDB es
+     * durable, y una reentrega del topico (o cualquier otra forma de que esto
+     * se llame dos veces para el mismo turno) no tiene que crear un segundo
+     * reclamo. Si dos entregas corren a la vez, el UNIQUE de Reclamo.turnoId
+     * hace fallar a la segunda; el contenedor la reintenta y ya encuentra el
+     * reclamo.
      */
     public void registrarReclamo(Long turnoId) {
         Turno turno = servicioDeTurnos.obtenerTurno(turnoId);

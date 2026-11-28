@@ -7,7 +7,7 @@ Duración objetivo: 25 minutos. Recorre el sistema de punta a punta con los tres
 1. PostgreSQL con la base `mediconecta`. Antes del primer arranque de WildFly: `MEDICONECTA_ADMIN_PASSWORD`, `MEDICONECTA_PROFESIONAL_PASSWORD` y `MEDICONECTA_PACIENTE_PASSWORD` en `cambiar123`, y `JAVA_TOOL_OPTIONS=-Duser.timezone=America/Argentina/Buenos_Aires` (README).
 2. Usuario de aplicación para el servicio de Node: `add-user.bat -a -u recordatorios -p recordatorios123 -g recordatorios`.
 3. WildFly con `standalone-full.xml` y, una vez, `jboss-cli --connect --file=deploy/mediconecta-setup.cli` (datasource, tópico, cola con su DLQ, acceptor AMQP 5672). Desplegar `target/mediconecta.war` y esperar `Deployed "mediconecta.war"`.
-4. Ensayo: `JBOSS_CLI=… bash deploy/smoke-test.sh --rapido --resiliencia` termina con `… correctas, 0 fallidas`. Después, limpiar la base (3 usuarios semilla, 0 turnos, la afiliación OS-2002).
+4. Ensayo: `JBOSS_CLI=… bash deploy/smoke-test.sh --rapido --resiliencia --reinicio` (el último paso reinicia WildFly y comprueba que no se pierden mensajes, SCRUM-136) termina con `… correctas, 0 fallidas`. Después, limpiar la base (3 usuarios semilla, 0 turnos, la afiliación OS-2002).
 5. `ServicioDeRecordatorios`: en `recordatorios/`, `npm ci`, `npm run build` y `ARTEMIS_CLAVE=recordatorios123 npm start`. Debe loguear `Suscripcion durable activa en jms.topic.TurnoConfirmadoTopic`.
 6. Pestañas: la SPA tres veces, una por rol (la sesión es por pestaña: abrir cada una escribiendo la URL), el WSDL (`/mediconecta/legado/obrasocial?wsdl`), Postman con `postman/MediConecta-Demo.postman_environment.json` y la carpeta `00 - Setup` ya corrida, la consola de WildFly y la de Node a la vista, y una sesión de `jboss-cli --connect` abierta.
 
@@ -70,6 +70,8 @@ JBOSS_CLI=…/bin/jboss-cli.sh SERVER_LOG=…/standalone/log/server.log bash dep
 3. Restaura el proveedor y, pasados 11 s, la misma teleconsulta se confirma (`…: CERRADO, el sistema externo volvio.`). El paciente paga una sola vez: cada intento fallido se reembolsó.
 
 Con la pasarela el contrato no cambia: con el circuito abierto, `--resiliencia` del smoke muestra que un token que aprueba también da 502, sin llamar a la pasarela.
+
+Si preguntan por la pérdida de mensajes: `demo/13-reinicio-sin-perdida.ps1` corta los consumidores, confirma un turno, reinicia WildFly y muestra que al volver están la notificación y el reclamo. Las suscripciones de los dos MDB son durables y los consumidores idempotentes (`UNIQUE` en `notificaciones.turnoid` y `reclamos.turnoid`; el duplicado se descarta sin error).
 
 ## 5. Cierre
 

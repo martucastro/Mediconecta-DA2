@@ -2,6 +2,7 @@ package ar.edu.uade.da2.mediconecta.notificaciones.datos;
 
 import java.time.LocalDateTime;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -22,6 +23,10 @@ public class Notificacion {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // UNIQUE (SCRUM-136): una notificacion por turno. Es la garantia real de
+    // idempotencia: existePorTurno no alcanza si dos entregas del mismo
+    // mensaje corren a la vez.
+    @Column(nullable = false, unique = true)
     private Long turnoId;
     private Long pacienteId;
     private String canal; // por ahora siempre "LOG", punto de extension para EMAIL/SMS
