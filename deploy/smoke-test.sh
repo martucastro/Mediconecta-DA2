@@ -381,6 +381,50 @@ comprobar "presentarReclamo reconoce arancel x porcentaje del plan" "14000.00" \
 comprobar "autorizacion desconocida en presentarReclamo da SOAP Fault Client" "si" \
   "$(soapReclamo 30333444 OS-2002 AUT-FALSO | grep -Eq '<faultcode[^>]*>[^<]*Client</faultcode>' && echo si || echo no)"
 
+# SCRUM-140: el endpoint del legado no resuelve DTD ni entidades externas (XXE).
+# CXF las deshabilita por defecto (StaxUtils, salvo org.apache.cxf.stax.allowInsecureParser);
+# aca se demuestra con un sobre hostil. El archivo canario tiene un texto unico: si el
+# servidor resolviera la entidad, ese texto volveria en la respuesta.
+echo
+echo "Sistema legado: proteccion contra XXE (SCRUM-140)"
+CANARIO_TXT="CANARIO-XXE-$(date +%s)-$$"
+CANARIO_ARCHIVO="$(mktemp)"
+printf '%s' "$CANARIO_TXT" > "$CANARIO_ARCHIVO"
+# En Windows (Git Bash) file:/// necesita una ruta con letra de unidad, no /tmp/...
+CANARIO_URI="file:///$(cygpath -m "$CANARIO_ARCHIVO" 2>/dev/null || printf '%s' "${CANARIO_ARCHIVO#/}")"
+
+soapXxe() { # entidad (declaracion completa), valor de dni
+  curl -s -w '\nHTTP=%{http_code}' -H "Content-Type: text/xml; charset=utf-8" -H "SOAPAction: \"\"" --data-binary @- "$SOAP" <<EOF
+<?xml version="1.0"?>
+<!DOCTYPE soapenv:Envelope [ $1 ]>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:os="http://legado.obrasocial.example/">
+  <soapenv:Body><os:validarCobertura><dni>$2</dni><numeroAfiliado>OS-2002</numeroAfiliado><codigoPrestacion>CONSULTA</codigoPrestacion></os:validarCobertura></soapenv:Body>
+</soapenv:Envelope>
+EOF
+}
+
+XXE_ARCHIVO=$(soapXxe "<!ENTITY xxe SYSTEM \"$CANARIO_URI\">" '&xxe;')
+comprobar "XXE con file:///: no se resuelve la entidad" "si" \
+  "$(printf '%s' "$XXE_ARCHIVO" | grep -q "$CANARIO_TXT" && echo no || echo si)"
+comprobar "XXE con file:///: la respuesta es un Fault" "si" \
+  "$(printf '%s' "$XXE_ARCHIVO" | grep -q 'Fault' && echo si || echo no)"
+comprobar "XXE con file:///: no es un 200" "si" \
+  "$(printf '%s' "$XXE_ARCHIVO" | grep -q 'HTTP=200' && echo no || echo si)"
+# Una URL: si se resolviera, el servidor haria un GET a este mismo servidor.
+XXE_URL=$(soapXxe "<!ENTITY xxe SYSTEM \"${SOAP}?wsdl\">" '&xxe;')
+comprobar "XXE con una URL: no se resuelve la entidad" "si" \
+  "$(printf '%s' "$XXE_URL" | grep -q 'ObraSocialLegadoService' && echo no || echo si)"
+comprobar "XXE con una URL: la respuesta es un Fault" "si" \
+  "$(printf '%s' "$XXE_URL" | grep -q 'Fault' && echo si || echo no)"
+# Ni siquiera una entidad interna: el DOCTYPE se rechaza entero.
+XXE_INTERNA=$(soapXxe '<!ENTITY interna "30333444">' '&interna;')
+comprobar "DOCTYPE con una entidad interna: Fault" "si" \
+  "$(printf '%s' "$XXE_INTERNA" | grep -q 'Fault' && echo si || echo no)"
+# Despues del ataque el legado sigue atendiendo pedidos normales.
+comprobar "tras el XXE el legado responde normal" "true" \
+  "$(soap autorizarPrestacion 30333444 OS-2002 CONSULTA | campo autorizado)"
+rm -f "$CANARIO_ARCHIVO"
+
 if [ "$RAPIDO" != "si" ]; then
   echo
   echo "Expiracion del hold (el contenedor libera el turno a los 5 minutos)"
@@ -486,6 +530,41 @@ if [ "$RESILIENCIA" = "si" ]; then
   cli "/system-property=$PROP_VIDEO:remove"
   comprobar "video de vuelta: se confirma y hay sala" 200 "$(confirmar_con "$PACI" "$IDV" tok_visa_demo)"
   comprobar "el paciente paga una sola vez"           1 "$(curl -s -u "$PACI" "$BASE/pagos?turnoId=$IDV" | grep -o '"estado":"APROBADO"' | wc -l | tr -d ' ')"
+
+  # 3b. XXE del lado del cliente (SCRUM-140): un legado hostil contesta con un
+  #     DOCTYPE cuya entidad externa apunta a si mismo (deploy/LegadoHostil.java).
+  #     Si el cliente CXF la resolviera, el legado vería el GET a /canario.
+  #     Un cliente seguro rechaza la respuesta (la reserva falla) y /canario no
+  #     se pide nunca.
+  if command -v java >/dev/null 2>&1; then
+    PUERTO_HOSTIL=18089
+    LOG_HOSTIL="$(mktemp)"
+    HOSTIL_JAVA="deploy/LegadoHostil.java"
+    [ -f "$HOSTIL_JAVA" ] || HOSTIL_JAVA="$(dirname "$0")/LegadoHostil.java"
+    java "$HOSTIL_JAVA" "$PUERTO_HOSTIL" "$(cygpath -m "$LOG_HOSTIL" 2>/dev/null || printf '%s' "$LOG_HOSTIL")" &
+    PID_HOSTIL=$!
+    for i in $(seq 1 30); do
+      curl -s -o /dev/null -X POST "http://127.0.0.1:$PUERTO_HOSTIL/legado" && break
+      sleep 0.5
+    done
+    : > "$LOG_HOSTIL"
+    IDX=$(abrir 2027-01-18T14:00:00 PRESENCIAL)
+    cli "/system-property=$PROP_LEGADO:add(value=\"http://127.0.0.1:$PUERTO_HOSTIL/legado\")"
+    # CXF rechaza el DOCTYPE con un SoapFault local de codigo Client: el Adapter lo
+    # traduce a 400 (no a 503). Lo que importa aca es que la reserva NO prospera.
+    RESERVA_HOSTIL=$(reservar "$IDX")
+    comprobar "legado hostil (DOCTYPE): la reserva falla (4xx/5xx)" "si" \
+      "$([ "$RESERVA_HOSTIL" -ge 400 ] 2>/dev/null && echo si || echo no)"
+    comprobar "el cliente SI llamo al legado hostil"        "si" "$(grep -q POST "$LOG_HOSTIL" && echo si || echo no)"
+    comprobar "el cliente NO resolvio la entidad externa"   "si" "$(grep -q CANARIO "$LOG_HOSTIL" && echo no || echo si)"
+    cli "/system-property=$PROP_LEGADO:remove"
+    kill "$PID_HOSTIL" 2>/dev/null; wait "$PID_HOSTIL" 2>/dev/null
+    rm -f "$LOG_HOSTIL"
+    comprobar "legado de vuelta tras el XXE: la reserva funciona" 200 "$(reservar "$IDX")"
+    comprobar "se suelta ese hold"                          200 "$(codigo -u "$PACI" -X PUT "$BASE/turnos/$IDX/cancelar")"
+  else
+    echo "  (sin java en el PATH: se omite la prueba de XXE del cliente)"
+  fi
 
   # 4. Circuit breaker de la pasarela (SCRUM-120), con los valores por defecto
   #    (mediconecta.pasarela.cb.umbral=3, cb.abiertoMs=10000): tras 3 fallas

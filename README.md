@@ -243,7 +243,7 @@ contenedor libere el hold vencido. Toma las contraseñas de las mismas variables
 | Opción | Qué hace |
 |---|---|
 | `--rapido` | Saltea la espera de cinco minutos del hold. |
-| `--resiliencia` | Agrega la demo de fallas del legado de la obra social (reserva 503 y reintentos del reclamo) y del proveedor de video (503). Las provoca con system properties de WildFly, así que necesita `JBOSS_CLI` con la ruta a `jboss-cli.sh` o `jboss-cli.bat`; las quita siempre al terminar, incluso si el script se interrumpe. |
+| `--resiliencia` | Agrega la demo de fallas del legado de la obra social (reserva 503 y reintentos del reclamo) y del proveedor de video (503), y la prueba de XXE del lado del cliente contra `deploy/LegadoHostil.java` (necesita `java` en el PATH). Las provoca con system properties de WildFly, así que necesita `JBOSS_CLI` con la ruta a `jboss-cli.sh` o `jboss-cli.bat`; las quita siempre al terminar, incluso si el script se interrumpe. |
 | `--reinicio` | Agrega la prueba de que no se pierden mensajes si el servidor se reinicia (SCRUM-136): corta la entrega de los dos consumidores del tópico `TurnoConfirmado`, confirma un turno, hace un `reload` de WildFly y comprueba que después aparecen la notificación (una sola) y el reclamo. También necesita `JBOSS_CLI`. Usarla con `--rapido`. |
 
 ```bash
