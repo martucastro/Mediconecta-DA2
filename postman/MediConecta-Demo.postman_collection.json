@@ -86,8 +86,9 @@
                   "pm.test('401 Unauthorized', function () {",
                   "    pm.response.to.have.status(401);",
                   "});",
-                  "pm.test('El error viene en JSON (SCRUM-132)', function () {",
-                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-132 / SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "    pm.expect(pm.response.json().error).to.be.a('string');",
                   "});"
                 ]
@@ -116,8 +117,9 @@
                   "pm.test('401 Unauthorized', function () {",
                   "    pm.response.to.have.status(401);",
                   "});",
-                  "pm.test('El error viene en JSON (SCRUM-132)', function () {",
-                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-132 / SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "    pm.expect(pm.response.json().error).to.be.a('string');",
                   "});"
                 ]
@@ -186,8 +188,9 @@
                   "pm.test('403 Forbidden', function () {",
                   "    pm.response.to.have.status(403);",
                   "});",
-                  "pm.test('El error viene en JSON (SCRUM-132)', function () {",
-                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-132 / SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "    pm.expect(pm.response.json().error).to.be.a('string');",
                   "});"
                 ]
@@ -309,6 +312,10 @@
                 "exec": [
                   "pm.test('401 Unauthorized', function () {",
                   "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -374,8 +381,9 @@
                   "pm.test('403 Forbidden', function () {",
                   "    pm.response.to.have.status(403);",
                   "});",
-                  "pm.test('El error viene en JSON (SCRUM-132)', function () {",
-                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-132 / SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "    pm.expect(pm.response.json().error).to.be.a('string');",
                   "});"
                 ]
@@ -444,8 +452,9 @@
                   "pm.test('404 Not Found', function () {",
                   "    pm.response.to.have.status(404);",
                   "});",
-                  "pm.test('El error viene en JSON (SCRUM-132)', function () {",
-                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-132 / SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "    pm.expect(pm.response.json().error).to.be.a('string');",
                   "});"
                 ]
@@ -517,6 +526,10 @@
                 "exec": [
                   "pm.test('403 Forbidden', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -781,6 +794,10 @@
                 "exec": [
                   "pm.test('403 Forbidden', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -859,6 +876,10 @@
                 "exec": [
                   "pm.test('403 Forbidden', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -892,6 +913,10 @@
                 "exec": [
                   "pm.test('401 Unauthorized', function () {",
                   "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -1117,6 +1142,10 @@
                 "exec": [
                   "pm.test('400 Bad Request', function () {",
                   "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -1228,6 +1257,10 @@
                 "exec": [
                   "pm.test('403 Forbidden', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -1605,6 +1638,10 @@
                   "});",
                   "pm.test('Pide cancelar el turno', function () {",
                   "    pm.expect(pm.response.json().error).to.include('confirmado');",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -2200,6 +2237,10 @@
                 "exec": [
                   "pm.test('404', function () {",
                   "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -2450,6 +2491,10 @@
                 "exec": [
                   "pm.test('401', function () {",
                   "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -2485,6 +2530,10 @@
                 "exec": [
                   "pm.test('403', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -2532,6 +2581,10 @@
                 "exec": [
                   "pm.test('403', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -2634,6 +2687,10 @@
                 "exec": [
                   "pm.test('409', function () {",
                   "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -2739,6 +2796,10 @@
                   "});",
                   "pm.test('Pide confirmar o cancelar el otro', function () {",
                   "    pm.expect(pm.response.json().error).to.include('otro turno reservado');",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -2892,6 +2953,10 @@
                 "exec": [
                   "pm.test('404', function () {",
                   "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -3198,6 +3263,10 @@
                 "exec": [
                   "pm.test('404', function () {",
                   "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -3363,6 +3432,10 @@
                     "exec": [
                       "pm.test('502', function () {",
                       "    pm.response.to.have.status(502);",
+                      "});",
+                      "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                      "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                      "    pm.expect(pm.response.json().detail).to.be.a('string');",
                       "});"
                     ]
                   }
@@ -3419,6 +3492,10 @@
                     "exec": [
                       "pm.test('409', function () {",
                       "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                      "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                      "    pm.expect(pm.response.json().detail).to.be.a('string');",
                       "});"
                     ]
                   }
@@ -3475,6 +3552,10 @@
                     "exec": [
                       "pm.test('400', function () {",
                       "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                      "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                      "    pm.expect(pm.response.json().detail).to.be.a('string');",
                       "});"
                     ]
                   }
@@ -3839,6 +3920,10 @@
                     "exec": [
                       "pm.test('503', function () {",
                       "    pm.response.to.have.status(503);",
+                      "});",
+                      "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                      "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                      "    pm.expect(pm.response.json().detail).to.be.a('string');",
                       "});"
                     ]
                   }
@@ -4541,7 +4626,11 @@
                       "pm.test('503', function () {",
                       "    pm.response.to.have.status(503);",
                       "});",
-                      "pm.test('Retry-After: 30', function () { pm.expect(pm.response.headers.get('Retry-After')).to.eql('30'); });"
+                      "pm.test('Retry-After: 30', function () { pm.expect(pm.response.headers.get('Retry-After')).to.eql('30'); });",
+                      "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                      "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                      "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                      "});"
                     ]
                   }
                 }
@@ -4943,7 +5032,7 @@
                 "mia"
               ]
             },
-            "description": "El paciente sale del usuario autenticado, nunca de un parametro. Sin obra social registrada responde 404 con {\"error\": ...}."
+            "description": "El paciente sale del usuario autenticado, nunca de un parametro. Sin obra social registrada responde 404 con Problem Details (RFC 9457)."
           }
         },
         {
@@ -4956,6 +5045,10 @@
                 "exec": [
                   "pm.test('403', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }

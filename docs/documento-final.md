@@ -95,7 +95,7 @@ Las cuatro decisiones de arquitectura con más consecuencias están registradas 
 | [0003](adr/0003-puntos-de-extension-con-eventos-cdi-sincronicos.md) | Los pasos que pueden vetar un turno son observadores CDI síncronos `MANDATORY` | JMS o `@ObservesAsync`: llegan después del commit y ya no pueden impedir la confirmación | El rollback no alcanza a la pasarela ni al video: cobro huérfano (§6) |
 | [0004](adr/0004-adapter-para-el-legado-soap.md) | Adapter propio para el legado SOAP, con timeouts y clasificación de faults | Usar el stub SOAP desde el negocio: los tipos SOAP se filtran y cada llamador clasificaría los faults a su manera | Una capa más; el código `Client` del fault depende de CXF |
 
-Otras decisiones, sin ADR propio: la SPA se sirve desde el mismo WAR (un origen, sin CORS) y el filtro `RutasDelFrontend` devuelve 200 en sus rutas; los componentes se referencian por id y no por entidad; todos los errores de la API responden `{"error": "..."}` en JSON (§7).
+Otras decisiones, sin ADR propio: la SPA se sirve desde el mismo WAR (un origen, sin CORS) y el filtro `RutasDelFrontend` devuelve 200 en sus rutas; los componentes se referencian por id y no por entidad; todos los errores de la API responden Problem Details, RFC 9457 (§7).
 
 ## 4. Patrones aplicados
 
@@ -354,7 +354,20 @@ Un rol no permitido produce `EJBAccessException`, que se traduce en 403; sin cre
 
 **XXE en la integración SOAP (SCRUM-140).** Ni el endpoint del legado ni el cliente que consume sus respuestas resuelven DTD ni entidades externas. No hay código propio para esto: el CXF 4.1.8 de WildFly 41 deshabilita DTD y entidades externas por defecto (`StaxUtils`), salvo que alguien active `org.apache.cxf.stax.allowInsecureParser`, y el repo no la activa. Además, el binding SOAP rechaza un `<!DOCTYPE>` antes de leer el cuerpo (`Received event DTD, instead of START_ELEMENT`), así que la protección no depende de esa sola propiedad. Un sobre con DOCTYPE vuelve como SOAP Fault de código Client y HTTP 500, sin leer el archivo ni pedir la URL. Hasta ahora ninguna prueba lo demostraba: `deploy/smoke-test.sh` envía sobres hostiles a `/legado/obrasocial` (entidad `file:///`, entidad por URL y entidad interna), y con `--resiliencia` apunta el cliente a `deploy/LegadoHostil.java`, que contesta con una entidad externa dirigida a sí mismo, y comprueba que nunca recibe ese pedido. La regla operativa es no definir `org.apache.cxf.stax.allowInsecureParser` en ningún entorno. `/legado/obrasocial` sigue sin `security-constraint`, a propósito: simula a un tercero.
 
-**Formato de error.** Toda respuesta de error es `application/json` con `{"error": "..."}`, incluidos los 401 y 403 del contenedor, que antes eran HTML de Undertow y ahora pasan por `ErrorDeSeguridadServlet` (`error-page` en `web.xml`).
+**Formato de error (SCRUM-132; Problem Details, RFC 9457, desde SCRUM-137).** Toda respuesta de error es `application/problem+json`, con `type` fijo en `about:blank`, `title` (el nombre estándar del código HTTP), `status`, `detail` (el mensaje, en español) e `instance` (el path del pedido, cuando se puede obtener). Se mantiene `error` como campo de extensión con el mismo mensaje que `detail`, para no romper a quien ya lo lee. Por ejemplo, un 403:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Forbidden",
+  "status": 403,
+  "detail": "No tiene permisos para realizar esta operación.",
+  "instance": "/api/pagos/1/reembolso",
+  "error": "No tiene permisos para realizar esta operación."
+}
+```
+
+Lo arma un único helper, `ProblemDetails`, que usan los mappers de excepción y los pocos lugares que construyen la respuesta a mano, incluidos los 401 y 403 del contenedor, que antes eran HTML de Undertow y ahora pasan por `ErrorDeSeguridadServlet` (`error-page` en `web.xml`).
 
 ## 8. Calidad y pruebas
 
@@ -376,7 +389,7 @@ Un rol no permitido produce `EJBAccessException`, que se traduce en 403; sin cre
 | XXE del lado del cliente (SCRUM-140), paso 3b de `--resiliencia` con `deploy/LegadoHostil.java` | 5 correctas, 0 fallidas: la reserva falla y el legado hostil nunca recibe el pedido de la entidad |
 | Recorridos de la SPA en un navegador headless | 8 de 8 |
 
-**Integración real.** `deploy/smoke-test.sh` recorre la API desplegada. Cubre seguridad y roles, turnos y holds, SOAP, telemedicina, cobro al confirmar, mensajería (sondea, porque los MDB consumen después del commit), afiliaciones, el formato JSON de los errores y, con `--resiliencia`, las fallas controladas. La colección `postman/MediConecta-Demo.postman_collection.json` tiene 11 carpetas y 102 pedidos, del `00 - Setup` al `09 - ServicioDeObrasSociales`, con su entorno.
+**Integración real.** `deploy/smoke-test.sh` recorre la API desplegada. Cubre seguridad y roles, turnos y holds, SOAP, telemedicina, cobro al confirmar, mensajería (sondea, porque los MDB consumen después del commit), afiliaciones, el formato Problem Details de los errores y, con `--resiliencia`, las fallas controladas. La colección `postman/MediConecta-Demo.postman_collection.json` tiene 11 carpetas y 102 pedidos, del `00 - Setup` al `09 - ServicioDeObrasSociales`, con su entorno.
 
 **Revisión.** Los PR de código del sprint final pasaron una revisión automática antes del merge (§13). Los hallazgos que no bloqueaban quedaron registrados como trabajo futuro (§11).
 

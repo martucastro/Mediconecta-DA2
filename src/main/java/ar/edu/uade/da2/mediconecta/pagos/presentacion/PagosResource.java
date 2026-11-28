@@ -2,8 +2,8 @@ package ar.edu.uade.da2.mediconecta.pagos.presentacion;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
+import ar.edu.uade.da2.mediconecta.ProblemDetails;
 import ar.edu.uade.da2.mediconecta.pagos.datos.Pago;
 import ar.edu.uade.da2.mediconecta.pagos.negocio.ServicioDePagosLocal;
 
@@ -15,8 +15,10 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
 
 /**
  * Capa de presentación del componente: recibe la petición HTTP, delega en la
@@ -32,6 +34,9 @@ public class PagosResource {
 
     @Inject
     private ServicioDePagosLocal servicio;
+
+    @Context
+    private UriInfo uriInfo;
 
     // No hay POST: el copago solo se cobra dentro de la confirmacion del turno
     // (CobroAlConfirmar). Un endpoint de cobro suelto dejaba cobrar cualquier
@@ -70,10 +75,8 @@ public class PagosResource {
         return Response.ok(new PagoDTO(servicio.reembolsar(id))).build();
     }
 
-    private static Response pagoInexistente(Long id) {
-        return Response.status(Response.Status.NOT_FOUND)
-                .entity(Map.of("error", "No existe un pago con id " + id + "."))
-                .type(MediaType.APPLICATION_JSON)
-                .build();
+    private Response pagoInexistente(Long id) {
+        return ProblemDetails.respuesta(Response.Status.NOT_FOUND, "No existe un pago con id " + id + ".",
+                ProblemDetails.instanciaDe(uriInfo));
     }
 }

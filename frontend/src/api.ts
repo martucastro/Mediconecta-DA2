@@ -161,16 +161,19 @@ async function errorDe(respuesta: Response, path: string, habiaSesion: boolean):
 }
 
 // El backend responde errores de dos formas segun el endpoint: texto plano
-// (por ejemplo el login) o {"error": "mensaje"} (por ejemplo turnos). Cualquier
-// otra cosa (HTML, JSON de otra forma) no se muestra cruda.
-function mensajeDelBackend(texto: string): string {
+// (por ejemplo el login) o Problem Details, RFC 9457 (por ejemplo turnos),
+// con el mensaje en "detail" y, por compatibilidad con clientes viejos
+// (SCRUM-132), tambien en "error". Cualquier otra cosa (HTML, JSON de otra
+// forma) no se muestra cruda.
+export function mensajeDelBackend(texto: string): string {
   const limpio = texto.trim()
   if (!limpio) return ''
   try {
     const json: unknown = JSON.parse(limpio)
-    if (typeof json === 'object' && json !== null && 'error' in json) {
-      const error = (json as { error: unknown }).error
-      return typeof error === 'string' ? error : ''
+    if (typeof json === 'object' && json !== null) {
+      const campos = json as { detail?: unknown; error?: unknown }
+      const campo = typeof campos.detail === 'string' ? campos.detail : campos.error
+      return typeof campo === 'string' ? campo : ''
     }
     return ''
   } catch {

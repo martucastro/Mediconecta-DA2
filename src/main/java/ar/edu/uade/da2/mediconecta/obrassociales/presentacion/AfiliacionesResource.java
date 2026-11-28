@@ -1,7 +1,6 @@
 package ar.edu.uade.da2.mediconecta.obrassociales.presentacion;
 
-import java.util.Map;
-
+import ar.edu.uade.da2.mediconecta.ProblemDetails;
 import ar.edu.uade.da2.mediconecta.comun.negocio.DatosInvalidosException;
 import ar.edu.uade.da2.mediconecta.obrassociales.datos.AfiliacionDePaciente;
 import ar.edu.uade.da2.mediconecta.obrassociales.negocio.ServicioDeObrasSocialesLocal;
@@ -13,8 +12,10 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
 
 /**
  * Capa de presentación del componente de obras sociales: recibe la petición
@@ -31,6 +32,9 @@ public class AfiliacionesResource {
 
     @Inject
     private ServicioDeObrasSocialesLocal servicio;
+
+    @Context
+    private UriInfo uriInfo;
 
     /**
      * Registra o corrige la afiliación de un paciente. Responde 200 en los dos
@@ -55,10 +59,9 @@ public class AfiliacionesResource {
     public Response miAfiliacion() {
         AfiliacionDePaciente afiliacion = servicio.obtenerMiAfiliacion();
         if (afiliacion == null) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .entity(Map.of("error", "El paciente no tiene una obra social registrada."))
-                    .type(MediaType.APPLICATION_JSON)
-                    .build();
+            return ProblemDetails.respuesta(Response.Status.NOT_FOUND,
+                    "El paciente no tiene una obra social registrada.",
+                    ProblemDetails.instanciaDe(uriInfo));
         }
         return Response.ok(new AfiliacionDTO(afiliacion)).build();
     }

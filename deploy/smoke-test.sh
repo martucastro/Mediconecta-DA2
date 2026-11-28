@@ -63,6 +63,7 @@ comprobar() { # descripcion, esperado, obtenido
 
 codigo() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 tipo() { curl -s -o /dev/null -w '%{content_type}' "$@" | cut -d';' -f1; }
+estado_del_cuerpo() { curl -s "$@" | grep -o '"status":[0-9]*' | grep -o '[0-9]*$'; } # el "status" del Problem Details
 
 # Los consumidores de JMS corren despues de la respuesta HTTP, en otros hilos:
 # lo que dejan (notificacion, reclamo) puede tardar unos milisegundos en verse.
@@ -91,12 +92,19 @@ comprobar "paciente NO lista usuarios"        403 "$(codigo -u "$PACI" "$BASE/us
 comprobar "profesional NO lista usuarios"     403 "$(codigo -u "$PROF" "$BASE/usuarios")"
 
 echo
-echo "Errores en JSON (SCRUM-132)"
-comprobar "401 del contenedor"                application/json "$(tipo "$BASE/turnos/mios")"
-comprobar "403 del contenedor (web.xml)"      application/json "$(tipo -u "$PACI" "$BASE/usuarios")"
-comprobar "403 del componente"                application/json "$(tipo -u "$PACI" "$BASE/usuarios/999999999")"
-comprobar "404 de un usuario inexistente"     application/json "$(tipo -u "$ADMIN" "$BASE/usuarios/999999999")"
-comprobar "401 del login"                     application/json "$(tipo -H "Content-Type: application/json" \
+echo "Errores en Problem Details, RFC 9457 (SCRUM-132 / SCRUM-137)"
+comprobar "400 modalidad desconocida: problem+json" application/problem+json "$(tipo -u "$PROF" -H "Content-Type: application/json" \
+                                                     -d '{"fechaHora":"2027-01-15T14:00:00","modalidad":"DOMICILIO"}' "$BASE/turnos/disponibilidad")"
+comprobar "400 modalidad desconocida: status 400"   400 "$(estado_del_cuerpo -u "$PROF" -H "Content-Type: application/json" \
+                                                     -d '{"fechaHora":"2027-01-15T14:00:00","modalidad":"DOMICILIO"}' "$BASE/turnos/disponibilidad")"
+comprobar "401 del contenedor"                application/problem+json "$(tipo "$BASE/turnos/mios")"
+comprobar "401 del contenedor: status 401"    401 "$(estado_del_cuerpo "$BASE/turnos/mios")"
+comprobar "403 del contenedor (web.xml)"      application/problem+json "$(tipo -u "$PACI" "$BASE/usuarios")"
+comprobar "403 del contenedor: status 403"    403 "$(estado_del_cuerpo -u "$PACI" "$BASE/usuarios")"
+comprobar "403 del componente"                application/problem+json "$(tipo -u "$PACI" "$BASE/usuarios/999999999")"
+comprobar "404 de un usuario inexistente"     application/problem+json "$(tipo -u "$ADMIN" "$BASE/usuarios/999999999")"
+comprobar "404 de un usuario inexistente: status 404" 404 "$(estado_del_cuerpo -u "$ADMIN" "$BASE/usuarios/999999999")"
+comprobar "401 del login"                     application/problem+json "$(tipo -H "Content-Type: application/json" \
                                                      -d '{"email":"nadie@mediconecta.com","contrasena":"mal"}' "$BASE/usuarios/login")"
 # AutenticacionBasica (SCRUM-103): sin X-Requested-With se pide Basic; con el
 # encabezado del SPA, no (si no, el navegador muestra su popup).
@@ -114,7 +122,7 @@ comprobar "un archivo inexistente sigue en 404" 404 "$(codigo "$APP/assets/no-ex
 # Con credenciales: asi el 404 lo da JAX-RS y no depende de que la ruta quede
 # fuera de los security-constraint (las protegidas responden 401 sin credencial).
 comprobar "una ruta de la API inexistente, 404" 404 "$(codigo -u "$ADMIN" "$BASE/no-existe")"
-comprobar "ese 404 es JSON, no el index.html"  application/json "$(tipo -u "$ADMIN" "$BASE/no-existe")"
+comprobar "ese 404 es Problem Details, no el index.html" application/problem+json "$(tipo -u "$ADMIN" "$BASE/no-existe")"
 
 
 echo
@@ -226,6 +234,8 @@ comprobar "pagos sin credenciales"            401 "$(codigo "$BASE/pagos?turnoId
 # SCRUM-132: devolver el copago de un turno que sigue confirmado lo dejaba sin pago.
 ID_PAGO=$(printf '%s' "$PAGOS" | tr '{' '\n' | grep '"estado":"APROBADO"' | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
 comprobar "admin NO reembolsa un turno confirmado" 409 "$(codigo -u "$ADMIN" -X PUT "$BASE/pagos/$ID_PAGO/reembolso")"
+comprobar "ese 409 es Problem Details"             application/problem+json "$(tipo -u "$ADMIN" -X PUT "$BASE/pagos/$ID_PAGO/reembolso")"
+comprobar "ese 409 trae status 409"                409 "$(estado_del_cuerpo -u "$ADMIN" -X PUT "$BASE/pagos/$ID_PAGO/reembolso")"
 
 echo
 echo "Mis turnos (resueltos desde el usuario autenticado)"
@@ -492,6 +502,8 @@ if [ "$RESILIENCIA" = "si" ]; then
   IDL=$(abrir 2027-01-18T10:00:00 PRESENCIAL)
   cli "/system-property=$PROP_LEGADO:add(value=\"http://127.0.0.1:1/x\")"
   comprobar "legado caido: la reserva da 503"          503 "$(reservar "$IDL")"
+  comprobar "legado caido: problem+json"               application/problem+json "$(tipo -u "$PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDL}" "$BASE/turnos")"
+  comprobar "legado caido: status 503"                 503 "$(estado_del_cuerpo -u "$PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDL}" "$BASE/turnos")"
   comprobar "la franja sigue DISPONIBLE"              "si" "$(curl -s -u "$PACI" "$BASE/turnos?profesionalId=$ID_PROF" | grep -q "\"id\":$IDL[,}]" && echo si || echo no)"
   cli "/system-property=$PROP_LEGADO:remove"
   comprobar "legado de vuelta: la reserva funciona"    200 "$(reservar "$IDL")"
