@@ -26,13 +26,14 @@ conocido (condición G9).
 
 | Estado | Bloqueante | Crítica | Mayor | Menor | Total |
 |---|---|---|---|---|---|
-| Cerrado | 1 | 2 | 8 | 6 | 17 |
-| Abierto | 0 | 0 | 4 | 3 | 7 |
+| Cerrado | 1 | 2 | 9 | 6 | 18 |
+| Abierto | 0 | 0 | 3 | 3 | 6 |
 | **Total** | **1** | **2** | **12** | **9** | **24** |
 
-**Frente a los criterios de salida:** 0 bloqueantes abiertos, 0 críticos abiertos, **4 mayores
-abiertos** (DEF-11, DEF-22, DEF-23 y DEF-24). **Hoy NO cumple**: el máximo admitido es 3. DEF-24 ya
-está corregido en la rama `refactor/calidad-sonar`; al mergearla vuelven a quedar 3. DEF-16, DEF-18 y DEF-21 se cerraron al
+**Frente a los criterios de salida:** 0 bloqueantes abiertos, 0 críticos abiertos, 3 mayores
+abiertos (DEF-11, DEF-23 y DEF-24), el máximo admitido. DEF-22 se cerró con el PR #103 y DEF-24 ya
+está corregido en la rama `refactor/calidad-sonar`. El objetivo del equipo es cerrar los tres antes
+de la entrega final. DEF-16, DEF-18 y DEF-21 se cerraron al
 mergear el PR #101.
 
 DEF-12 a DEF-24 se registraron el 29/11/2026. Salvo DEF-17 y DEF-19, se encontraron y corrigieron ese mismo
@@ -63,7 +64,7 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 | DEF-19 | Campo mutable `intentos` en el bean `@Stateless` `ServicioDeUsuarios` (SonarCloud `java:S8983`, Critical) | Menor | Abierto | sin Jira |
 | DEF-20 | SQL armado por concatenación en `ReparacionDeEsquema` (SonarCloud `java:S2077`, vulnerabilidad) | Menor | Cerrado | PR #85 (SCRUM-146), commit `35abe6e` |
 | DEF-21 | Dos tests sin aserciones (SonarCloud `java:S2699`): no cuentan según la cátedra | Menor | Cerrado | PR #101 |
-| DEF-22 | Un 412 por ETag al confirmar hace que la SPA descarte un hold vigente | Mayor | Abierto | SCRUM-386 |
+| DEF-22 | Un 412 por ETag al confirmar hace que la SPA descarte un hold vigente | Mayor | Cerrado | PR #103 (SCRUM-386) |
 | DEF-23 | Reintentar con la misma Idempotency-Key tras un pago incierto puede cobrar dos veces | Mayor | Abierto | SCRUM-387 |
 | DEF-24 | `TurnoDAO.buscarParaActualizar` lanza `OptimisticLockException` si el turno ya está cargado en la transacción | Mayor | Abierto (corregido en rama, sin mergear) | SCRUM-402 |
 
@@ -317,7 +318,7 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 - **Corrección:** en la rama `chore/condiciones-g1-g9`, los dos usan `assertDoesNotThrow`, que es lo que
   realmente prueban. Se cierra al mergear.
 
-### DEF-22 — Un 412 por ETag al confirmar hace que la SPA descarte un hold vigente · Mayor · Abierto
+### DEF-22 — Un 412 por ETag al confirmar hace que la SPA descarte un hold vigente · Mayor · Cerrado
 
 - **Reproducir:** reservar un turno cuya cobertura quedó pendiente (legado de la obra social caído al
   reservar, PR #85); esperar a que `RevalidadorDeCoberturas` (cada 10 s) la revalide; confirmar desde
@@ -330,7 +331,9 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
   el turno durante el hold.
 - **Workaround:** volver a la disponibilidad y reservar el mismo turno de nuevo (sigue a nombre del
   paciente hasta que vence el hold).
-- **Corrección propuesta:** ante un 412, recargar `GET /turnos/{id}` y mostrar el copago nuevo.
+- **Corrección:** PR #103 (SCRUM-386). Ante un 412, `HoldPage` relee el turno con `GET /turnos/{id}`; si
+  sigue siendo un hold vigente del paciente (`holdSigueVigente`), muestra los datos nuevos y permite
+  reintentar; si no, la reserva termina como antes.
 
 ### DEF-23 — Reintentar con la misma Idempotency-Key tras un pago incierto puede cobrar dos veces · Mayor · Abierto
 
