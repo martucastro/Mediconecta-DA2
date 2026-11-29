@@ -1,6 +1,7 @@
 package ar.edu.uade.da2.mediconecta.turnos.negocio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -40,6 +41,7 @@ import ar.edu.uade.da2.mediconecta.telemedicina.negocio.ProveedorDeVideoNoDispon
 import ar.edu.uade.da2.mediconecta.telemedicina.negocio.SalaAlConfirmar;
 import ar.edu.uade.da2.mediconecta.telemedicina.negocio.ServicioDeTelemedicinaLocal;
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
+import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoTestSupport;
 import ar.edu.uade.da2.mediconecta.turnos.datos.ModalidadTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoDAO;
@@ -182,7 +184,7 @@ class ServicioDeTurnosTest {
         autenticadoComo(profesional);
         LocalDateTime fechaHora = LocalDateTime.now().plusDays(1).withNano(0);
         Turno cancelado = new Turno(profesional, fechaHora);
-        cancelado.setEstado(EstadoTurno.CANCELADO);
+        TurnoTestSupport.forzarEstado(cancelado, EstadoTurno.CANCELADO);
         when(turnoDAO.listarPorProfesional(profesional.getId(), fechaHora.toLocalDate()))
                 .thenReturn(List.of(cancelado, new Turno(profesional, fechaHora.plusHours(1))));
 
@@ -266,7 +268,7 @@ class ServicioDeTurnosTest {
     }
 
     @Test
-    void conElLegadoCaidoLaReservaFallaEnteraYElTurnoSigueDisponible() throws Exception {
+    void siElObservadorDeCoberturaLanzaLaReservaFallaEnteraYElTurnoSigueDisponible() throws Exception {
         Turno turno = turnoDisponible(13L);
         prepararReserva(turno);
         ServicioDeObrasSocialesLocal obrasSociales = mock(ServicioDeObrasSocialesLocal.class);
@@ -304,7 +306,7 @@ class ServicioDeTurnosTest {
 
         ConflictoDeNegocioException e = assertThrows(ConflictoDeNegocioException.class,
                 () -> servicio.reservarTurno(14L));
-        assertEquals("El turno ya no está disponible: está reservado", e.getMessage());
+        assertEquals("No se puede reservar un turno que está reservado", e.getMessage());
     }
 
     // ---- Un hold vigente por paciente (SCRUM-132) -----------------------------
@@ -335,7 +337,7 @@ class ServicioDeTurnosTest {
         Turno vencido = turnoEnHold(18L, ModalidadTurno.PRESENCIAL);
         vencido.setInicioHold(LocalDateTime.now().minusMinutes(10));
         Turno confirmado = turnoEnHold(19L, ModalidadTurno.PRESENCIAL);
-        confirmado.setEstado(EstadoTurno.CONFIRMADO);
+        TurnoTestSupport.forzarEstado(confirmado, EstadoTurno.CONFIRMADO);
         when(turnoDAO.listarPorPaciente(paciente.getId())).thenReturn(List.of(vencido, confirmado));
 
         servicio.reservarTurno(17L);
@@ -395,7 +397,7 @@ class ServicioDeTurnosTest {
     @Test
     void otroPacienteRecibe403SinEnterarseDelEstadoDelTurno() {
         Turno turno = turnoEnHold(31L, ModalidadTurno.PRESENCIAL);
-        turno.setEstado(EstadoTurno.CONFIRMADO);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.CONFIRMADO);
         autenticadoComo(usuario(9L, "otro@mediconecta.com", ServicioDeUsuarios.ROL_PACIENTE));
         when(turnoDAO.buscarParaActualizar(31L)).thenReturn(turno);
 
@@ -414,7 +416,7 @@ class ServicioDeTurnosTest {
         ConflictoDeNegocioException e = assertThrows(ConflictoDeNegocioException.class,
                 () -> servicio.confirmarTurno(32L));
         // El estado se nombra con palabras, no con el enum.
-        assertEquals("El turno no tiene una reserva vigente: está disponible", e.getMessage());
+        assertEquals("No se puede confirmar un turno que está disponible", e.getMessage());
     }
 
     @Test
@@ -474,7 +476,7 @@ class ServicioDeTurnosTest {
     }
 
     @Test
-    void siElProveedorDeVideoNoRespondeFallaLaConfirmacionEntera() throws Exception {
+    void siElObservadorDeSalaLanzaFallaLaConfirmacionEntera() throws Exception {
         Turno turno = turnoEnHold(62L, ModalidadTurno.TELEMEDICINA);
         autenticadoComo(paciente);
         when(turnoDAO.buscarParaActualizar(62L)).thenReturn(turno);
@@ -563,7 +565,7 @@ class ServicioDeTurnosTest {
     @Test
     void cancelarUnTurnoConfirmadoLoDejaCancelado() {
         Turno turno = turnoEnHoldConCobertura(42L);
-        turno.setEstado(EstadoTurno.CONFIRMADO);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.CONFIRMADO);
         prepararReserva(turno);
         when(contexto.isCallerInRole(ServicioDeUsuarios.ROL_ADMINISTRADOR)).thenReturn(false);
         when(turnoDAO.actualizar(turno)).thenReturn(turno);
@@ -595,7 +597,7 @@ class ServicioDeTurnosTest {
     @Test
     void siLaCompensacionFallaLaCancelacionEnteraSeRevierte() {
         Turno turno = turnoEnHoldConCobertura(43L);
-        turno.setEstado(EstadoTurno.CONFIRMADO);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.CONFIRMADO);
         prepararReserva(turno);
         when(contexto.isCallerInRole(ServicioDeUsuarios.ROL_ADMINISTRADOR)).thenReturn(false);
         eventoCancelacion.observadoPor(e -> {
@@ -617,7 +619,7 @@ class ServicioDeTurnosTest {
     @Test
     void cancelarUnTurnoYaCanceladoEs409() {
         Turno turno = turnoDisponible(44L);
-        turno.setEstado(EstadoTurno.CANCELADO);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.CANCELADO);
         when(turnoDAO.buscarParaActualizar(44L)).thenReturn(turno);
         // lenient: con el arreglo ya no se consulta quien llama (el turno no tiene paciente).
         Principal principal = paciente::getEmail;
@@ -666,6 +668,82 @@ class ServicioDeTurnosTest {
                 List.of(roles.value()));
     }
 
+    // ---- Cobertura pendiente (SCRUM-146) ----------------------------------------
+
+    @Test
+    void aplicarCoberturaRevalidadaCompletaUnHoldPendiente() {
+        Turno turno = turnoEnHold(90L, ModalidadTurno.PRESENCIAL);
+        turno.setCoberturaPendiente(true);
+        turno.setCopago(new BigDecimal("20000.00"));
+        when(turnoDAO.buscarParaActualizar(90L)).thenReturn(turno);
+
+        boolean aplicada = servicio.aplicarCoberturaRevalidada(90L, true, new BigDecimal("70"),
+                new BigDecimal("6000.00"), "AUT-90");
+
+        assertTrue(aplicada);
+        assertEquals(new BigDecimal("6000.00"), turno.getCopago());
+        assertEquals(new BigDecimal("70"), turno.getCoberturaPorcentaje());
+        assertEquals(Boolean.TRUE, turno.getCoberturaAutorizada());
+        assertEquals("AUT-90", turno.getNumeroAutorizacion());
+        assertFalse(turno.isCoberturaPendiente());
+        verify(turnoDAO).actualizar(turno);
+    }
+
+    @Test
+    void aplicarCoberturaRevalidadaNoTocaUnTurnoQueYaNoEstaPendienteNiEnHold() {
+        Turno yaValidado = turnoEnHold(91L, ModalidadTurno.PRESENCIAL);
+        yaValidado.setCopago(new BigDecimal("1500.00"));
+        Turno liberado = turnoDisponible(92L);
+        liberado.setCoberturaPendiente(true);
+        Turno confirmado = turnoEnHold(93L, ModalidadTurno.PRESENCIAL);
+        confirmado.setCoberturaPendiente(true);
+        TurnoTestSupport.forzarEstado(confirmado, EstadoTurno.CONFIRMADO);
+        when(turnoDAO.buscarParaActualizar(91L)).thenReturn(yaValidado);
+        when(turnoDAO.buscarParaActualizar(92L)).thenReturn(liberado);
+        when(turnoDAO.buscarParaActualizar(93L)).thenReturn(confirmado);
+        when(turnoDAO.buscarParaActualizar(94L)).thenReturn(null);
+
+        assertFalse(servicio.aplicarCoberturaRevalidada(91L, true, BigDecimal.TEN, BigDecimal.ONE, "X"));
+        assertFalse(servicio.aplicarCoberturaRevalidada(92L, true, BigDecimal.TEN, BigDecimal.ONE, "X"));
+        assertFalse(servicio.aplicarCoberturaRevalidada(93L, true, BigDecimal.TEN, BigDecimal.ONE, "X"));
+        assertFalse(servicio.aplicarCoberturaRevalidada(94L, true, BigDecimal.TEN, BigDecimal.ONE, "X"));
+
+        assertEquals(new BigDecimal("1500.00"), yaValidado.getCopago());
+        verify(turnoDAO, never()).actualizar(any());
+    }
+
+    @Test
+    void listarConCoberturaPendienteYLecturaDelSistemaNoExigenUsuarioAutenticado() throws Exception {
+        List<Turno> pendientes = List.of(turnoEnHold(95L, ModalidadTurno.PRESENCIAL));
+        when(turnoDAO.listarConCoberturaPendiente()).thenReturn(pendientes);
+        when(turnoDAO.buscarPorId(95L)).thenReturn(pendientes.get(0));
+
+        assertSame(pendientes, servicio.listarConCoberturaPendiente());
+        assertSame(pendientes.get(0), servicio.obtenerTurnoDelSistema(95L));
+
+        // Los procesos en segundo plano corren sin principal: el @RolesAllowed de
+        // clase los rechazaria, asi que los tres metodos son @PermitAll.
+        for (String metodo : new String[] { "listarConCoberturaPendiente", "obtenerTurnoDelSistema",
+                "aplicarCoberturaRevalidada" }) {
+            boolean permitAll = java.util.Arrays.stream(ServicioDeTurnos.class.getMethods())
+                    .filter(m -> m.getName().equals(metodo))
+                    .allMatch(m -> m.isAnnotationPresent(jakarta.annotation.security.PermitAll.class));
+            assertTrue(permitAll, metodo + " debe ser @PermitAll");
+        }
+    }
+
+    @Test
+    void liberarUnHoldTambienSueltaLaMarcaDeCoberturaPendiente() {
+        // Si no, el proximo paciente que tome la franja heredaria una cobertura
+        // "pendiente" que no es suya y el revalidador la procesaria.
+        Turno turno = turnoEnHold(96L, ModalidadTurno.PRESENCIAL);
+        turno.setCoberturaPendiente(true);
+
+        turno.liberar();
+
+        assertFalse(turno.isCoberturaPendiente());
+    }
+
     // ---- helpers ---------------------------------------------------------------
 
     private Turno turnoEnHoldConCobertura(Long id) {
@@ -707,7 +785,7 @@ class ServicioDeTurnosTest {
         Turno turno = new Turno(profesional, LocalDateTime.now().plusDays(2), modalidad, null);
         turno.setId(id);
         turno.setPaciente(paciente);
-        turno.setEstado(EstadoTurno.EN_HOLD);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.EN_HOLD);
         turno.setInicioHold(LocalDateTime.now());
         return turno;
     }

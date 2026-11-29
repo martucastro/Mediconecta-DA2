@@ -11,7 +11,7 @@
   --primary: #10504a;
   --primary-soft: #e3edea;
   --ink: #17211e;
-  --muted: #6b7770;
+  --muted: #606b65;
   --border: #e4e1da;
   --success: #2f6b45;
   --accent: #b4461a;
@@ -49,9 +49,10 @@ button { cursor: pointer; background: none; border: 0; }
 /* ---------- Top bar ---------- */
 .topbar {
   display: flex;
+  flex-wrap: wrap; /* si algo no entra, baja una linea en vez de desbordar */
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px 16px;
   padding: 20px 40px;
   background: var(--surface);
 }
@@ -61,6 +62,13 @@ button { cursor: pointer; background: none; border: 0; }
 .nav a { color: var(--muted); white-space: nowrap; }
 .nav a[aria-current="page"] { color: var(--primary); font-weight: 600; }
 .avatar { width: 34px; height: 34px; flex: none; }
+
+/* Tablet (SCRUM-154): a 768 px el menu del paciente no entraba con el padding
+   y la separacion de escritorio, y "Cerrar sesion" quedaba cortado. */
+@media (min-width: 721px) and (max-width: 1024px) {
+  .topbar { padding: 20px 24px; }
+  .nav { gap: 20px; }
+}
 
 .content { flex: 1; display: flex; flex-direction: column; padding: 32px 40px 40px; }
 
@@ -254,7 +262,10 @@ button { cursor: pointer; background: none; border: 0; }
   .d { display: none !important; }
 
   .topbar { flex-wrap: wrap; padding: 18px 20px; row-gap: 14px; }
-  .nav { order: 3; width: 100%; gap: 20px; overflow-x: auto; }
+  /* El menu baja de linea en vez de scrollear: con overflow-x lo que no
+     entraba (Notificaciones, Cerrar sesion) quedaba escondido a la derecha,
+     sin ninguna señal de que habia mas opciones (WCAG 1.4.10, SCRUM-154). */
+  .nav { order: 3; width: 100%; flex-wrap: wrap; gap: 12px 20px; }
   .nav .avatar { display: none; }
   .content { padding: 22px 20px 24px; }
   .h1 { font-size: 28px; }
@@ -310,3 +321,17 @@ button { cursor: pointer; background: none; border: 0; }
   .entry-head { flex-wrap: wrap; gap: 8px; }
   .page-head { flex-wrap: wrap; gap: 14px; }
 }
+
+/* Especialidad por sintomas (SCRUM-144) */
+.ia-panel { gap: 14px; padding: 24px; max-width: 640px; }
+.ia-panel textarea { resize: vertical; font: inherit; }
+.ia-urgente {
+  padding: 12px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.ia-filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+@media (max-width: 720px) { .ia-panel { padding: 18px; } }

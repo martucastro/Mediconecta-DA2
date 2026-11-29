@@ -86,6 +86,16 @@ public class Turno {
     @Column(nullable = false, columnDefinition = "bigint not null default 0")
     private Long version;
 
+    /**
+     * SCRUM-146: la obra social no respondio al reservar. La cobertura no se
+     * pudo validar y el copago es provisorio (igual al arancel). Un proceso en
+     * segundo plano la revalida cuando el legado vuelve y ajusta el copago.
+     * Mismo criterio de default doble que modalidad: hbm2ddl.auto=update agrega
+     * la columna sobre una tabla con filas.
+     */
+    @Column(nullable = false, columnDefinition = "boolean not null default false")
+    private boolean coberturaPendiente;
+
     // Constructor vacío (obligatorio para JPA)
     public Turno() {
     }
@@ -115,6 +125,35 @@ public class Turno {
         this.coberturaPorcentaje = null;
         this.copago = null;
         this.numeroAutorizacion = null;
+        this.coberturaPendiente = false;
+    }
+
+    public void verificarReservable() {
+        estado.verificarReservable(this);
+    }
+
+    public void verificarConfirmable() {
+        estado.verificarConfirmable(this);
+    }
+
+    public void reservar() {
+        estado.reservar(this);
+    }
+
+    public void confirmar() {
+        estado.confirmar(this);
+    }
+
+    public void cancelar() {
+        estado.cancelar(this);
+    }
+
+    public void expirar() {
+        estado.expirar(this);
+    }
+
+    void pasarA(EstadoTurno nuevoEstado) {
+        this.estado = nuevoEstado;
     }
 
     // Getters y setters
@@ -157,10 +196,6 @@ public class Turno {
 
     public EstadoTurno getEstado() {
         return estado;
-    }
-
-    public void setEstado(EstadoTurno estado) {
-        this.estado = estado;
     }
 
     public LocalDateTime getInicioHold() {
@@ -217,5 +252,13 @@ public class Turno {
 
     public void setNumeroAutorizacion(String numeroAutorizacion) {
         this.numeroAutorizacion = numeroAutorizacion;
+    }
+
+    public boolean isCoberturaPendiente() {
+        return coberturaPendiente;
+    }
+
+    public void setCoberturaPendiente(boolean coberturaPendiente) {
+        this.coberturaPendiente = coberturaPendiente;
     }
 }

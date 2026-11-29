@@ -30,15 +30,29 @@ import jakarta.jms.MessageListener;
  * leer) es distinto: reintentarlo nunca lo va a arreglar, asi que se descarta
  * con un aviso en el log en vez de pasar por los 10 reintentos.
  *
- * La suscripcion es no durable a proposito: quien publica el evento
- * (ServicioDeTurnos) vive en el mismo WAR, asi que el consumidor nunca esta
- * apagado mientras el publicador funciona.
+ * La suscripcion es durable (SCRUM-136): Artemis guarda en su journal los
+ * mensajes que llegan mientras el consumidor no esta conectado (WildFly
+ * apagandose o reiniciando, redespliegue) y los entrega cuando vuelve. Con
+ * una suscripcion no durable esos mensajes se perdian, y con ellos la
+ * notificacion. clientId y subscriptionName identifican la suscripcion y
+ * tienen que ser unicos por consumidor (el otro suscriptor del topico,
+ * TurnoConfirmadoFacturacionMDB, usa los suyos); cambiarlos deja huerfana la
+ * suscripcion anterior, con sus mensajes pendientes.
+ *
+ * "Al menos una vez" tambien vale para la durable: el servicio descarta el
+ * duplicado (ver ServicioDeNotificaciones.notificarTurnoConfirmado).
  */
 @MessageDriven(activationConfig = {
         @ActivationConfigProperty(propertyName = "destinationType", propertyValue = "jakarta.jms.Topic"),
-        @ActivationConfigProperty(propertyName = "destinationLookup", propertyValue = "java:/jms/topic/TurnoConfirmado")
+        @ActivationConfigProperty(propertyName = "destinationLookup", propertyValue = "java:/jms/topic/TurnoConfirmado"),
+        @ActivationConfigProperty(propertyName = "subscriptionDurability", propertyValue = "Durable"),
+        @ActivationConfigProperty(propertyName = "clientId", propertyValue = NotificacionMDB.CLIENT_ID),
+        @ActivationConfigProperty(propertyName = "subscriptionName", propertyValue = NotificacionMDB.SUBSCRIPTION_NAME)
 })
 public class NotificacionMDB implements MessageListener {
+
+    static final String CLIENT_ID = "mediconecta-notificaciones";
+    static final String SUBSCRIPTION_NAME = "turno-confirmado-notificaciones";
 
     private static final Logger LOG = Logger.getLogger(NotificacionMDB.class.getName());
 

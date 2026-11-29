@@ -36,6 +36,14 @@ public interface ServicioDeUsuariosLocal {
     Usuario registrarUsuario(String nombre, String email, String rol, String contrasenaPlana);
 
     /**
+     * Igual que la anterior, con la especialidad opcional del profesional
+     * (SCRUM-144): null o vacía es "sin especialidad". Falla además con
+     * DatosInvalidosException si la especialidad no es una de Especialidad o
+     * si se indica para un rol distinto de PROFESIONAL.
+     */
+    Usuario registrarUsuario(String nombre, String email, String rol, String contrasenaPlana, String especialidad);
+
+    /**
      * Verifica email y contraseña. Devuelve el usuario si coinciden, o null si
      * no existe o la contraseña es incorrecta; no lanza excepciones de negocio.
      *
@@ -83,9 +91,14 @@ public interface ServicioDeUsuariosLocal {
 
     /**
      * Profesionales registrados, para que un paciente elija con quién sacar
-     * turno antes de iniciar sesión.
+     * turno antes de iniciar sesión. Sin especialidad (null o vacía) devuelve
+     * todos, ordenados por nombre; con una, solo los de esa especialidad
+     * (SCRUM-144).
      *
      * Roles: público. Transacción: REQUIRED.
+     *
+     * Falla con DatosInvalidosException si la especialidad no es una de
+     * Especialidad.
      */
-    List<Usuario> listarProfesionales();
+    List<Usuario> listarProfesionales(String especialidad);
 }

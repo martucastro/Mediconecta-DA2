@@ -1,11 +1,12 @@
 package ar.edu.uade.da2.mediconecta.usuarios.presentacion;
 
+import ar.edu.uade.da2.mediconecta.ProblemDetails;
 import ar.edu.uade.da2.mediconecta.comun.negocio.DatosInvalidosException;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 import ar.edu.uade.da2.mediconecta.usuarios.negocio.ServicioDeUsuariosLocal;
+import ar.edu.uade.da2.mediconecta.usuarios.negocio.TokenJwt;
 
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 import jakarta.annotation.security.RolesAllowed;
@@ -17,8 +18,11 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
 
 @Path("/usuarios")
 @ApplicationScoped
@@ -26,6 +30,12 @@ public class UsuariosResource {
 
     @Inject
     private ServicioDeUsuariosLocal servicio;
+
+    @Inject
+    private TokenJwt tokenJwt;
+
+    @Context
+    private UriInfo uriInfo;
 
     @RolesAllowed("ADMINISTRADOR")
     @GET
@@ -40,8 +50,8 @@ public class UsuariosResource {
     @GET
     @Path("/profesionales")
     @Produces(MediaType.APPLICATION_JSON)
-    public List<ProfesionalDTO> listarProfesionales() {
-        return servicio.listarProfesionales()
+    public List<ProfesionalDTO> listarProfesionales(@QueryParam("especialidad") String especialidad) {
+        return servicio.listarProfesionales(especialidad)
                 .stream()
                 .map(ProfesionalDTO::new)
                 .collect(Collectors.toList());
@@ -53,10 +63,8 @@ public class UsuariosResource {
     public Response obtener(@PathParam("id") Long id) {
         Usuario usuario = servicio.consultarUsuario(id);
         if (usuario == null) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .entity(Map.of("error", "Usuario no encontrado."))
-                    .type(MediaType.APPLICATION_JSON)
-                    .build();
+            return ProblemDetails.respuesta(Response.Status.NOT_FOUND, "Usuario no encontrado.",
+                    ProblemDetails.instanciaDe(uriInfo));
         }
         return Response.ok(new UsuarioDTO(usuario)).build();
     }
@@ -69,7 +77,8 @@ public class UsuariosResource {
             throw new DatosInvalidosException("Faltan los datos del usuario");
         }
         Usuario nuevoUsuario = servicio.registrarUsuario(
-                datos.getNombre(), datos.getEmail(), datos.getRol(), datos.getContrasena());
+                datos.getNombre(), datos.getEmail(), datos.getRol(), datos.getContrasena(),
+                datos.getEspecialidad());
         return Response.status(Response.Status.CREATED)
                 .entity(new UsuarioDTO(nuevoUsuario))
                 .build();
@@ -85,11 +94,10 @@ public class UsuariosResource {
         }
         Usuario usuario = servicio.autenticar(credenciales.getEmail(), credenciales.getContrasena());
         if (usuario == null) {
-            return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(Map.of("error", "Email o contraseña incorrectos."))
-                    .type(MediaType.APPLICATION_JSON)
-                    .build();
+            return ProblemDetails.respuesta(Response.Status.UNAUTHORIZED, "Email o contraseña incorrectos.",
+                    ProblemDetails.instanciaDe(uriInfo));
         }
-        return Response.ok(new UsuarioDTO(usuario)).build();
+        String token = tokenJwt.emitir(usuario.getEmail(), usuario.getRol());
+        return Response.ok(new SesionDTO(usuario, token, tokenJwt.expiraEn())).build();
     }
 }

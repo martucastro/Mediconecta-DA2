@@ -35,6 +35,7 @@ public class TurnoDTO {
     // La misma version que va en el ETag (SCRUM-141): el frontend la usa para
     // armar el If-Match de confirmar y cancelar sin leer encabezados.
     private Long version;
+    private boolean coberturaPendiente;
 
     public TurnoDTO() {
     }
@@ -51,6 +52,7 @@ public class TurnoDTO {
         this.copago = turno.getCopago();
         this.numeroAutorizacion = turno.getNumeroAutorizacion();
         this.version = turno.getVersion();
+        this.coberturaPendiente = turno.isCoberturaPendiente();
 
         if (turno.getProfesional() != null) {
             this.profesionalId = turno.getProfesional().getId();
@@ -180,5 +182,13 @@ public class TurnoDTO {
 
     public void setVersion(Long version) {
         this.version = version;
+    }
+
+    public boolean isCoberturaPendiente() {
+        return coberturaPendiente;
+    }
+
+    public void setCoberturaPendiente(boolean coberturaPendiente) {
+        this.coberturaPendiente = coberturaPendiente;
     }
 }

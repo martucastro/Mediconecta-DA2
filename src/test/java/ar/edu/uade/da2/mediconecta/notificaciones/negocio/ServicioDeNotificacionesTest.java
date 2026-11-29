@@ -1,10 +1,13 @@
 package ar.edu.uade.da2.mediconecta.notificaciones.negocio;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -17,6 +20,7 @@ import java.security.Principal;
 import java.util.List;
 
 import jakarta.ejb.EJBAccessException;
+import jakarta.ejb.EJBException;
 import jakarta.ejb.SessionContext;
 
 import org.junit.jupiter.api.Test;
@@ -67,6 +71,39 @@ class ServicioDeNotificacionesTest {
         servicio.notificarTurnoConfirmado(7L, 3L, "2026-10-20T10:00");
 
         verify(notificacionDAO, never()).guardar(any(Notificacion.class));
+    }
+
+    @Test
+    void elMismoMensajeEntregadoDosVecesGuardaUnaSolaNotificacion() {
+        // Primera entrega: no hay nada. Segunda: ya esta guardada.
+        when(notificacionDAO.existePorTurno(7L)).thenReturn(false, true);
+
+        servicio.notificarTurnoConfirmado(7L, 3L, "2026-10-20T10:00");
+        servicio.notificarTurnoConfirmado(7L, 3L, "2026-10-20T10:00");
+
+        verify(notificacionDAO, times(1)).guardar(any(Notificacion.class));
+    }
+
+    @Test
+    void siDosEntregasConcurrentesChocanConElUniqueSeDescartaElDuplicadoSinError() {
+        // Las dos entregas vieron "no existe"; la segunda pierde contra el UNIQUE
+        // de turnoId y, al revisar de nuevo, el turno ya esta notificado.
+        when(notificacionDAO.existePorTurno(7L)).thenReturn(false, true);
+        doThrow(new EJBException("duplicate key value violates unique constraint"))
+                .when(notificacionDAO).guardar(any(Notificacion.class));
+
+        assertDoesNotThrow(() -> servicio.notificarTurnoConfirmado(7L, 3L, "2026-10-20T10:00"));
+    }
+
+    @Test
+    void siElGuardadoFallaPorOtraCausaLaExcepcionSubeParaQueArtemisReintente() {
+        // La base no responde: el turno sigue sin notificacion, no es un duplicado.
+        when(notificacionDAO.existePorTurno(7L)).thenReturn(false, false);
+        doThrow(new EJBException("la base no responde"))
+                .when(notificacionDAO).guardar(any(Notificacion.class));
+
+        assertThrows(EJBException.class,
+                () -> servicio.notificarTurnoConfirmado(7L, 3L, "2026-10-20T10:00"));
     }
 
     @Test

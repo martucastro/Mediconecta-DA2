@@ -18,9 +18,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * depender de proxies ni de X-Forwarded-For. Un email inexistente se cuenta
  * igual que uno real, para que el bloqueo no delate que cuentas existen.
  *
- * Lo comparten el login (ServicioDeUsuarios) y el mecanismo Basic
- * (AutenticacionBasica): si solo lo usara el login, bastaria con probar
- * contraseñas en el encabezado Authorization de cualquier endpoint protegido.
+ * Lo usa el login (ServicioDeUsuarios.autenticar): con JWT (SCRUM-145) no hay
+ * otro endpoint donde probar contraseñas, porque AutenticacionJwt no valida
+ * credenciales, solo tokens ya firmados.
+ *
+ * Tambien limita las consultas a la IA por usuario (ServicioDeIA, SCRUM-144),
+ * con su propio maximo y su propia ventana: ahi cada consulta cuenta como un
+ * "fallo" y la clave es el email del caller.
  *
  * ponytail: memoria de un solo nodo. Con dos instancias detras de un balanceador
  * cada una cuenta por su lado, y un reinicio borra los contadores. Si hace
@@ -38,26 +42,39 @@ public class LimitadorDeIntentos {
     // contadores. Con un store compartido el tope deja de hacer falta.
     static final int MAXIMO_EMAILS = 10_000;
 
-    /** La instancia del proceso: la usan el login y AutenticacionBasica. */
+    /** La instancia del proceso: la comparten todas las instancias pooled de ServicioDeUsuarios. */
     public static final LimitadorDeIntentos COMPARTIDO = new LimitadorDeIntentos();
 
     private record Fallos(int cantidad, Instant desde) {
     }
 
     private final Map<String, Fallos> fallos = new ConcurrentHashMap<>();
+    private final int maximo;
+    private final Duration ventana;
     private final Clock reloj;
 
     public LimitadorDeIntentos() {
         this(Clock.systemUTC());
     }
 
+    /** Un limitador con otro maximo y otra ventana (por ejemplo, el de la IA). */
+    public LimitadorDeIntentos(int maximo, Duration ventana) {
+        this(maximo, ventana, Clock.systemUTC());
+    }
+
     LimitadorDeIntentos(Clock reloj) {
+        this(MAXIMO_FALLOS, VENTANA, reloj);
+    }
+
+    LimitadorDeIntentos(int maximo, Duration ventana, Clock reloj) {
+        this.maximo = maximo;
+        this.ventana = ventana;
         this.reloj = reloj;
     }
 
     public boolean estaBloqueado(String email) {
         Fallos actuales = fallos.get(clave(email));
-        return actuales != null && !vencido(actuales) && actuales.cantidad() >= MAXIMO_FALLOS;
+        return actuales != null && !vencido(actuales) && actuales.cantidad() >= maximo;
     }
 
     public void registrarFallo(String email) {
@@ -78,7 +95,7 @@ public class LimitadorDeIntentos {
     }
 
     private boolean vencido(Fallos registrados) {
-        return !reloj.instant().isBefore(registrados.desde().plus(VENTANA));
+        return !reloj.instant().isBefore(registrados.desde().plus(ventana));
     }
 
     private static String clave(String email) {

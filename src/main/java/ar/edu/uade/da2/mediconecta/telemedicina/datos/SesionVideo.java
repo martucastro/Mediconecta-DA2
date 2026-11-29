@@ -43,14 +43,15 @@ public class SesionVideo {
     @Column(nullable = false)
     private Long profesionalId;
 
-    // Identificador de la sala del lado del proveedor de video.
-    @Column(nullable = false, length = 120)
+    // Identificador de la sala del lado del proveedor de video. Los tres datos de
+    // la sala son nulos mientras la sesion esta PENDIENTE (SCRUM-146).
+    @Column(length = 120)
     private String salaId;
 
-    @Column(nullable = false, length = 500)
+    @Column(length = 500)
     private String enlaceProfesional;
 
-    @Column(nullable = false, length = 500)
+    @Column(length = 500)
     private String enlacePaciente;
 
     @Enumerated(EnumType.STRING)
@@ -68,6 +69,31 @@ public class SesionVideo {
         this.turnoId = turnoId;
         this.profesionalId = profesionalId;
         asignarSala(pacienteId, salaId, enlaceProfesional, enlacePaciente);
+    }
+
+    /**
+     * Una sesion sin sala todavia: el turno esta confirmado y el proveedor de
+     * video no respondio (SCRUM-146). ReintentoDeSalas completa la sala despues.
+     */
+    public static SesionVideo pendiente(Long turnoId, Long pacienteId, Long profesionalId) {
+        SesionVideo sesion = new SesionVideo();
+        sesion.turnoId = turnoId;
+        sesion.profesionalId = profesionalId;
+        sesion.dejarPendiente(pacienteId);
+        return sesion;
+    }
+
+    /**
+     * Descarta la sala (si habia una de otro paciente) y queda esperando una
+     * nueva: el enlace viejo no le sirve al paciente actual.
+     */
+    public void dejarPendiente(Long pacienteId) {
+        this.pacienteId = pacienteId;
+        this.salaId = null;
+        this.enlaceProfesional = null;
+        this.enlacePaciente = null;
+        this.estado = EstadoSesionVideo.PENDIENTE;
+        this.creadaEn = LocalDateTime.now();
     }
 
     /**

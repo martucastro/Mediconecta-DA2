@@ -28,6 +28,7 @@ import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.ModalidadTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoDAO;
+import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoTestSupport;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 import ar.edu.uade.da2.mediconecta.usuarios.negocio.ServicioDeUsuarios;
 import ar.edu.uade.da2.mediconecta.usuarios.negocio.ServicioDeUsuariosLocal;
@@ -270,7 +271,7 @@ class ServicioDeTurnosPrecondicionesTest {
         Turno turno = new Turno(profesional, LocalDateTime.now().plusDays(2), ModalidadTurno.PRESENCIAL, null);
         turno.setId(id);
         turno.setPaciente(paciente);
-        turno.setEstado(EstadoTurno.EN_HOLD);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.EN_HOLD);
         turno.setInicioHold(LocalDateTime.now());
         // Turno no tiene setVersion: la version la maneja JPA.
         inyectar(turno, "version", version);

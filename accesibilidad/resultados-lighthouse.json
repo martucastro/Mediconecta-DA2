@@ -1,0 +1,122 @@
+[
+  {
+    "pantalla": "login",
+    "factor": "mobile",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "mis-turnos",
+    "factor": "mobile",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "disponibilidad",
+    "factor": "mobile",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "hold",
+    "factor": "mobile",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "confirmacion",
+    "factor": "mobile",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "notificaciones",
+    "factor": "mobile",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "historia-paciente",
+    "factor": "mobile",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "agenda",
+    "factor": "mobile",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "historia-profesional",
+    "factor": "mobile",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "admin",
+    "factor": "mobile",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "login",
+    "factor": "desktop",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "mis-turnos",
+    "factor": "desktop",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "disponibilidad",
+    "factor": "desktop",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "hold",
+    "factor": "desktop",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "confirmacion",
+    "factor": "desktop",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "notificaciones",
+    "factor": "desktop",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "historia-paciente",
+    "factor": "desktop",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "agenda",
+    "factor": "desktop",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "historia-profesional",
+    "factor": "desktop",
+    "puntaje": 100,
+    "fallas": []
+  },
+  {
+    "pantalla": "admin",
+    "factor": "desktop",
+    "puntaje": 100,
+    "fallas": []
+  }
+]

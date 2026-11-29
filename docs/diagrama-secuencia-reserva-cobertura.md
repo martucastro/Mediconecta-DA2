@@ -61,7 +61,7 @@ sequenceDiagram
 ## Notas para el documento técnico
 
 - `CoberturaEnLaReserva` observa `TurnoEnReserva` (prioridad `PuntosDeExtension.COBERTURA`); `ServicioDeTurnos` no la conoce.
-- El observer corre dentro de la transacción de la reserva (`TxType.MANDATORY`) y no atrapa nada: cualquier excepción revierte la reserva entera.
+- El observer corre dentro de la transacción de la reserva (`TxType.MANDATORY`) y no atrapa nada: cualquier excepción revierte la reserva entera. **Desde SCRUM-146** la caída del legado ya no llega hasta ahí: `ServicioDeObrasSociales.cotizarReserva` la atrapa y devuelve `Cobertura.pendiente(arancel)`, así que el observer escribe `coberturaPendiente = true` y el copago provisorio, y la reserva sigue. Un proceso en segundo plano (`RevalidadorDeCoberturas`) completa el copago real cuando el legado vuelve.
 - `SistemaDeObraSocialSoap` es el único que conoce JAX-WS. Clasifica los faults por código: `Client` (SOAP 1.1) o `Sender` (1.2) -> `DatosInvalidosException`; cualquier otro fault o `WebServiceException` -> `ObraSocialNoDisponibleException`.
 - Para la demo del timeout: el afiliado `OS-5005` hace que el legado demore 30 s, más que el timeout de respuesta (5 s).
 - Para la demo de `soap:Client`: un número de afiliado inexistente o un DNI que no corresponde.

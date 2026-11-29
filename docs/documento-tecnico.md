@@ -232,7 +232,9 @@ El mensaje de la tercera está pensado para mostrarse tal cual ("El sistema de l
 
 Sin cobertura el paciente no queda bloqueado: el turno se reserva igual y `copago` es el valor total, que es lo que `CobroAlConfirmar` (SCRUM-93) cobra al confirmar.
 
-**Si el legado no responde, la reserva falla entera (`503`).** Se eligió esto y no reservar como particular con un aviso, por tres motivos:
+> **Actualización de SCRUM-146 (2026-11-28).** Lo que sigue es la decisión original. Con el legado caído, la reserva **ya no falla entera**: se reserva con la cobertura pendiente de validación y el copago provisorio igual al arancel, y un proceso en segundo plano la completa cuando el legado vuelve. Los motivos de abajo se resolvieron así: el copago provisorio **no se cobra** (`CoberturaAlConfirmar` revalida antes del cobro, y si el legado sigue caído la confirmación da 503), y la marca `coberturaPendiente` hace visible que el número no es el real. Ver [ADR 0012](adr/0012-fallbacks-ante-sistemas-externos-caidos.md).
+
+**Si el legado no responde, la reserva falla entera (`503`). Reemplazado por el fallback de SCRUM-146, ver arriba.** Se eligió esto y no reservar como particular con un aviso, por tres motivos:
 
 - La llamada es sincrónica porque el paciente necesita saber antes de confirmar si está cubierto. Reservar sin saberlo le mostraría un copago que puede no ser el real.
 - SCRUM-93 cobra `turno.getCopago()` al confirmar: con la opción del aviso, un afiliado podría pagar el valor total por una falla del legado.
@@ -452,20 +454,22 @@ Verificado en este WildFly 41 (sección 10), `@RunAs` solo no alcanzó: Artemis 
 
 **El canal real.** `CanalDeReclamos` tiene una única implementación, `CanalDeReclamosSoap` (bean CDI simple, `@ApplicationScoped`, no EJB: no necesita ninguna transacción propia porque `ServicioDeObrasSociales.presentarReclamo` ya es `NOT_SUPPORTED`), que presenta el reclamo llamando a esa fachada (sección 6.3) y traduce sus dos excepciones de negocio a las del puerto de facturación: `DatosInvalidosException` (la autorización no corresponde al afiliado, o es desconocida) se vuelve `ReclamoRechazadoException` (rechazo definitivo, directo a `EN_REVISION_MANUAL`), y `ObraSocialNoDisponibleException` (el legado no respondió) se vuelve `CanalDeReclamosNoDisponibleException` (transitorio, con reintentos). Reemplaza a `CanalDeReclamosPendiente`, que se eliminó: con una sola implementación del puerto no hay ambigüedad de CDI que resolver.
 
-### 9.4 Sala de video al confirmar: si el proveedor no responde, falla la confirmación
+### 9.4 Sala de video al confirmar: si el proveedor no responde, la sala queda pendiente
+
+> **Actualización de SCRUM-146 (2026-11-28).** Esta sección se escribió con la opción B (falla la confirmación entera). El equipo pasó a la opción **A**: con el proveedor caído el turno se confirma y la sala se crea después. `ServicioDeTelemedicina.crearSesion` atrapa `ProveedorDeVideoNoDisponibleException` y guarda la `SesionVideo` en `PENDIENTE` (sin sala ni enlaces); `ReintentoDeSalas`, un `@Schedule` cada 15 s, la crea cuando el proveedor vuelve. El invariante "turno de telemedicina confirmado ⇒ tiene enlace" pasa a ser "⇒ tiene enlace o una sala `PENDIENTE`", y el cobro huérfano por video caído desaparece. Ver [ADR 0012](adr/0012-fallbacks-ante-sistemas-externos-caidos.md). La comparación de abajo es la que llevó a elegir B en su momento.
 
 **El enganche.** `telemedicina.negocio.SalaAlConfirmar` observa `TurnoEnConfirmacion` con prioridad `SALA_DE_VIDEO` (200, después del cobro del copago), con el mismo estilo que `CoberturaEnLaReserva`: un bean `@ApplicationScoped` con `@Transactional(MANDATORY)`, así que corre dentro de la transacción de `confirmarTurno` o no corre. Si el turno es presencial sale en la primera línea, sin llamar al proveedor ni escribir nada. Si es de telemedicina llama a `ServicioDeTelemedicina.crearSesion`, que reconoce al paciente que confirma como participante, porque `confirmarTurno` ya verificó que el hold es suyo. La sala se crea al **confirmar** y nunca al reservar: un hold que vence no deja salas colgadas. `ServicioDeTurnos` no importa nada de telemedicina.
 
 **La decisión.** Había dos respuestas posibles ante un proveedor que no contesta:
 
-| | A: confirmar igual y crear la sala después | B: falla la confirmación entera (elegida) |
+| | A: confirmar igual y crear la sala después (elegida desde SCRUM-146) | B: falla la confirmación entera (elegida en la Entrega N.º 2) |
 |---|---|---|
 | Transaccionalidad | La creación de la sala sale de la transacción: hace falta una sesión `PENDIENTE` y un proceso (un `@Schedule`, como el barrido de `ExpiradorDeHolds`) que la reintente. | Una sola transacción JTA: el rollback deshace el cambio de estado, la `SesionVideo` y el mensaje `TurnoConfirmado`. |
 | Consistencia | Eventual: durante un tiempo existe un turno `CONFIRMADO` de telemedicina sin enlace, y hay que decidir qué pasa si la sala nunca se crea. | Fuerte: si el turno está `CONFIRMADO`, tiene sala. No hay estado intermedio que mostrar ni reconciliar. |
 | Experiencia del paciente | Confirma sin fricción, pero ve "sala en preparación" y depende de que el reintento funcione antes de la consulta. | Recibe `503` y reintenta. El turno sigue retenido a su nombre mientras dure el hold, así que no lo pierde por reintentar. |
 | Complejidad | Estado nuevo, proceso de reintento y alerta si se acerca la hora sin sala. | Ninguna pieza nueva: es el comportamiento que ya da el punto de extensión (sección 9.2). |
 
-Se eligió **B**. El invariante "un turno de telemedicina confirmado tiene su enlace" se sostiene por construcción, y el costo para el paciente queda acotado. Así se implementa:
+En la Entrega N.º 2 se eligió **B**; desde SCRUM-146, **A**. El invariante "un turno de telemedicina confirmado tiene su enlace" se sostiene por construcción, y el costo para el paciente queda acotado. Así se implementa:
 
 - `SalaAlConfirmar` no atrapa nada. `ProveedorDeVideoNoDisponibleException` es `@ApplicationException(rollback = true)`: atraviesa el `fire()` y sale de `confirmarTurno` sin envolverse en `EJBException`, y el contenedor revierte la transacción.
 - El evento se dispara antes de que `confirmarTurno` toque el estado o cancele el temporizador del hold, así que el turno no llega a quedar `CONFIRMADO` ni siquiera en memoria, y el hold sigue venciendo a su hora.
@@ -485,7 +489,8 @@ MediConecta depende de tres sistemas que no controla: el legado SOAP de la obra 
 |---|---|---|
 | **Timeouts** | Un sistema que acepta la conexión y no contesta no deja colgado al hilo, a la transacción ni al usuario. | Obra social: 2 s de conexión y 5 s de respuesta (`mediconecta.obrasocial.timeoutConexionMs` / `timeoutRespuestaMs`). Pasarela: 2 s y 5 s. Video: 3 s y 5 s. |
 | **Circuit breaker** | Un sistema que ya se sabe caído no se vuelve a llamar: se falla al instante, sin esperar el timeout en cada pedido. | `comun.resiliencia.CircuitBreaker`, usado por `SistemaDeObraSocialSoap`, `PasarelaDePagoRestClient` y `ProveedorDeVideoRestClient`. |
-| **Respuesta HTTP clara** | El cliente sabe que el problema es un sistema externo y no su pedido. | Obra social y video: `503` con `Retry-After: 30`. Pasarela: `502`, el contrato que usan la SPA, la colección de Postman (carpeta 08) y el smoke test. |
+| **Fallback por integración (SCRUM-146)** | El flujo afectado sigue funcionando de forma degradada con el sistema caído. | Cobertura pendiente y revalidación (`RevalidadorDeCoberturas`), sala diferida (`ReintentoDeSalas`) y pago sin cobrar con reintento ofrecido (`TurnoReservadoSinCobroException`). Ver [ADR 0012](adr/0012-fallbacks-ante-sistemas-externos-caidos.md). |
+| **Respuesta HTTP clara** | Cuando no hay fallback posible, el cliente sabe que el problema es un sistema externo y no su pedido. | Obra social al confirmar con la cobertura pendiente: `503` con `Retry-After: 30`. Pasarela: `502`, ahora con el turno reservado y el reintento ofrecido en el cuerpo, el contrato que usan la SPA, la colección de Postman (carpeta 08) y el smoke test. |
 | **Reintentos + DLQ de reclamos** | El reclamo a la obra social es asíncrono: no se pierde si el legado está caído. | `ReclamoMDB` + `ReclamosFacturacionQueue`: hasta 5 entregas con backoff de 2 s a 30 s, luego `ReclamosFacturacionDLQ` y el reclamo queda `EN_REVISION_MANUAL` (sección 9.3). |
 
 #### Circuit breaker
@@ -526,7 +531,7 @@ No se reembolsa solo porque no hay con qué: la pasarela no recibe una clave de 
 
 La primera versión de la demo dio lo esperado en todos los casos contra el WildFly 41 desplegado. Al llevar el breaker a los adaptadores actuales se ajustó al flujo de hoy (el token de pago al confirmar y un hold vigente por paciente); su corrida queda para la verificación integral. `bash deploy/smoke-test.sh --resiliencia` suma el caso de la pasarela: tres confirmaciones con `caer_demo` dan `502`, la cuarta, con un token que aprueba, también da `502` porque el circuito no llama a la pasarela, y pasados 11 s la llamada de prueba confirma el turno.
 
-El aislamiento sale de tres decisiones: la falla se convierte en una excepción de negocio específica de cada integración (nunca un `500`), el circuito evita ocupar hilos esperando timeouts de un sistema caído, y la única operación que falla es la que necesita ese sistema (la confirmación de telemedicina falla entera, sección 9.4; las demás no lo llaman). Los reclamos, que sí dependen del legado, no fallan hacia el usuario: se reintentan y, agotados los intentos, quedan para revisión manual.
+El aislamiento sale de cuatro decisiones: la falla se convierte en una excepción de negocio específica de cada integración (nunca un `500`), el circuito evita ocupar hilos esperando timeouts de un sistema caído, y cada integración tiene un fallback (SCRUM-146, [ADR 0012](adr/0012-fallbacks-ante-sistemas-externos-caidos.md)): la reserva sigue con la cobertura pendiente de validación, la confirmación de telemedicina sigue con la sala pendiente, y el cobro no se hace a ciegas pero el turno sigue reservado y se ofrece reintentar. Las demás operaciones no llaman a esos sistemas. Los reclamos, que sí dependen del legado, no fallan hacia el usuario: se reintentan y, agotados los intentos, quedan para revisión manual.
 
 Los tests de unidad cubren las transiciones y su log, la configuración en caliente, la llamada de prueba única con varios hilos (`CircuitBreakerTest`), que con el circuito abierto no se arma un puerto SOAP (`SistemaDeObraSocialSoapTest`) ni se llama a la pasarela, `408`/`429` y el cobro incierto (`PasarelaDePagoRestClientTest`, `ServicioDePagosTest`), y que la pasarela caída sigue siendo `502` (`PasarelaNoDisponibleMapperTest`).
 

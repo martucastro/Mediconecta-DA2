@@ -6,6 +6,9 @@ target/
 # driver JDBC, se descarga en el paso 2 del README
 deploy/postgresql.jar
 
+# Claves locales de docker compose (SCRUM-148). Se versiona .env.example.
+.env
+
 # Lo genera "mvn package" via frontend-maven-plugin (npm run build).
 # No se commitea: cada build cambia el hash del archivo, y commitear bundles
 # viejos los va acumulando sin que nadie los borre.

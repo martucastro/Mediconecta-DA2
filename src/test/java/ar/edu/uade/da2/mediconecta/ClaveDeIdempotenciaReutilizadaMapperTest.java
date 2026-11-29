@@ -7,18 +7,21 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import ar.edu.uade.da2.mediconecta.comun.idempotencia.negocio.ClaveDeIdempotenciaReutilizadaException;
-import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 class ClaveDeIdempotenciaReutilizadaMapperTest {
 
     @Test
-    void traduceA422ConElMensajeEnElCuerpo() {
+    void traduceA422EnProblemDetails() {
         Response respuesta = new ClaveDeIdempotenciaReutilizadaMapper().toResponse(
                 new ClaveDeIdempotenciaReutilizadaException("La Idempotency-Key ya se usó con otro pedido"));
 
         assertEquals(422, respuesta.getStatus());
-        assertEquals(MediaType.APPLICATION_JSON, respuesta.getMediaType().toString());
-        assertEquals(Map.of("error", "La Idempotency-Key ya se usó con otro pedido"), respuesta.getEntity());
+        assertEquals(ProblemDetails.CONTENT_TYPE, respuesta.getMediaType().toString());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> cuerpo = (Map<String, Object>) respuesta.getEntity();
+        assertEquals("Unprocessable Content", cuerpo.get("title"));
+        assertEquals(422, cuerpo.get("status"));
+        assertEquals("La Idempotency-Key ya se usó con otro pedido", cuerpo.get("detail"));
     }
 }

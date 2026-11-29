@@ -1,5 +1,6 @@
 package ar.edu.uade.da2.mediconecta.turnos.negocio;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -51,6 +52,13 @@ public interface ServicioDeTurnosLocal {
      * porque un lock fuera de una transacción no protege nada.
      */
     Turno obtenerTurnoParaActualizar(Long turnoId);
+
+    Turno obtenerTurnoDelSistema(Long turnoId);
+
+    List<Turno> listarConCoberturaPendiente();
+
+    boolean aplicarCoberturaRevalidada(Long turnoId, boolean autorizada, BigDecimal porcentaje,
+            BigDecimal copago, String numeroAutorizacion);
 
     /**
      * Un turno para quien tiene derecho a verlo: su paciente, su profesional o

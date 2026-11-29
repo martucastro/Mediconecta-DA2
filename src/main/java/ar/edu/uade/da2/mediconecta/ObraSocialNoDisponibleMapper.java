@@ -1,11 +1,10 @@
 package ar.edu.uade.da2.mediconecta;
 
-import java.util.Map;
-
 import ar.edu.uade.da2.mediconecta.obrassociales.negocio.ObraSocialNoDisponibleException;
 
-import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 
@@ -22,12 +21,14 @@ import jakarta.ws.rs.ext.Provider;
 @Provider
 public class ObraSocialNoDisponibleMapper implements ExceptionMapper<ObraSocialNoDisponibleException> {
 
+    @Context
+    private UriInfo uriInfo;
+
     @Override
     public Response toResponse(ObraSocialNoDisponibleException excepcion) {
-        return Response.status(Response.Status.SERVICE_UNAVAILABLE)
+        return ProblemDetails.builder(Response.Status.SERVICE_UNAVAILABLE, excepcion.getMessage(),
+                        ProblemDetails.instanciaDe(uriInfo))
                 .header("Retry-After", "30")
-                .entity(Map.of("error", excepcion.getMessage()))
-                .type(MediaType.APPLICATION_JSON)
                 .build();
     }
 }

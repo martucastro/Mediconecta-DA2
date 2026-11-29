@@ -85,6 +85,10 @@ public class ServicioDeTelemedicina implements ServicioDeTelemedicinaLocal {
      * transaccion de confirmarTurno.
      *
      * Devuelve el enlace de quien la pidio, nunca los dos.
+     *
+     * Si el proveedor de video no responde (SCRUM-146) no falla: guarda la sesion
+     * PENDIENTE, sin sala ni enlaces, y devuelve ese estado. El turno se
+     * confirma igual y ReintentoDeSalas crea la sala cuando el proveedor vuelve.
      */
     @TransactionAttribute(TransactionAttributeType.REQUIRED)
     public SesionCreada crearSesion(Long turnoId) {
@@ -103,22 +107,58 @@ public class ServicioDeTelemedicina implements ServicioDeTelemedicinaLocal {
 
         Long pacienteId = turno.getPaciente().getId();
         SesionVideo existente = sesionDAO.buscarPorTurno(turnoId);
-        if (existente != null && pacienteId.equals(existente.getPacienteId())) {
+        boolean pendienteDelMismoPaciente = existente != null
+                && pacienteId.equals(existente.getPacienteId())
+                && existente.getEstado() == EstadoSesionVideo.PENDIENTE;
+        if (existente != null && pacienteId.equals(existente.getPacienteId())
+                && !pendienteDelMismoPaciente) {
             return new SesionCreada(enlacePara(caller, turno, existente), false);
         }
 
-        SalaDeVideo sala = proveedor.crearSala(turnoId, turno.getFechaHora());
+        SalaDeVideo sala;
+        try {
+            sala = proveedor.crearSala(turnoId, turno.getFechaHora());
+        } catch (ProveedorDeVideoNoDisponibleException e) {
+            // Fallback (SCRUM-146): el turno se confirma igual y la sala queda
+            // PENDIENTE. Se atrapa aca, antes de cruzar el limite del EJB, para
+            // que no marque la transaccion de la confirmacion para rollback.
+            // ReintentoDeSalas la crea cuando el proveedor vuelve.
+            return new SesionCreada(enlacePara(caller, turno,
+                    dejarPendiente(turno, existente, pacienteId, e)), !pendienteDelMismoPaciente);
+        }
         LOGGER.info(() -> "Sala de video " + sala.salaId() + " creada para el turno " + turnoId);
 
         if (existente != null) {
             existente.asignarSala(pacienteId, sala.salaId(), sala.enlaceProfesional(),
                     sala.enlacePaciente());
-            return new SesionCreada(enlacePara(caller, turno, sesionDAO.actualizar(existente)), true);
+            return new SesionCreada(enlacePara(caller, turno, sesionDAO.actualizar(existente)),
+                    !pendienteDelMismoPaciente);
         }
         SesionVideo nueva = new SesionVideo(turnoId, pacienteId, turno.getProfesional().getId(),
                 sala.salaId(), sala.enlaceProfesional(), sala.enlacePaciente());
         sesionDAO.guardar(nueva);
         return new SesionCreada(enlacePara(caller, turno, nueva), true);
+    }
+
+    /**
+     * Deja registrada la sala pendiente: el turno ya esta tomado y no puede
+     * quedarse sin rastro de que le falta la sala. Reutiliza la fila del turno si
+     * ya la tiene (turnoId es unico).
+     */
+    private SesionVideo dejarPendiente(Turno turno, SesionVideo existente, Long pacienteId,
+            ProveedorDeVideoNoDisponibleException causa) {
+        LOGGER.warning(() -> "Proveedor de video no disponible (" + causa.getMessage() + "): el turno "
+                + turno.getId() + " queda con la sala pendiente; se reintenta en segundo plano.");
+        if (existente != null) {
+            if (existente.getEstado() != EstadoSesionVideo.PENDIENTE) {
+                existente.dejarPendiente(pacienteId);
+            }
+            return sesionDAO.actualizar(existente);
+        }
+        SesionVideo pendiente = SesionVideo.pendiente(turno.getId(), pacienteId,
+                turno.getProfesional().getId());
+        sesionDAO.guardar(pendiente);
+        return pendiente;
     }
 
     /**

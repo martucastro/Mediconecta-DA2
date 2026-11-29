@@ -124,9 +124,77 @@ class ReparacionDeEsquemaTest {
         verify(transaccion).rollback();
     }
 
+    @Test
+    void creaElUnicoDeNotificacionesSiFalta() throws Exception {
+        Query falta = mock(Query.class);
+        when(falta.getSingleResult()).thenReturn(0);
+        when(em.createNativeQuery(contains("SELECT CASE"))).thenReturn(falta);
+        Query crear = mock(Query.class);
+        when(em.createNativeQuery(startsWith("CREATE UNIQUE INDEX uk_notificaciones_turnoid"))).thenReturn(crear);
+
+        reparacion.asegurarUnicoPorTurnoEnNotificaciones();
+
+        verify(crear).executeUpdate();
+        verify(transaccion).commit();
+    }
+
+    @Test
+    void noCreaElUnicoDeNotificacionesSiYaEsta() throws Exception {
+        Query falta = mock(Query.class);
+        when(falta.getSingleResult()).thenReturn(1);
+        when(em.createNativeQuery(contains("SELECT CASE"))).thenReturn(falta);
+
+        reparacion.asegurarUnicoPorTurnoEnNotificaciones();
+
+        verify(em, never()).createNativeQuery(startsWith("CREATE"));
+        verify(transaccion).commit();
+    }
+
+    @Test
+    void siHayNotificacionesDuplicadasElUnicoFallaPeroElDespliegueSigue() throws Exception {
+        Query falta = mock(Query.class);
+        when(falta.getSingleResult()).thenReturn(0);
+        when(em.createNativeQuery(contains("SELECT CASE"))).thenReturn(falta);
+        Query crear = mock(Query.class);
+        when(crear.executeUpdate()).thenThrow(new PersistenceException("could not create unique index"));
+        when(em.createNativeQuery(startsWith("CREATE UNIQUE INDEX"))).thenReturn(crear);
+
+        reparacion.asegurarUnicoPorTurnoEnNotificaciones();
+
+        verify(transaccion, never()).commit();
+        verify(transaccion).rollback();
+    }
+
     private void conRestricciones(String tabla, Object[]... filas) {
         Query consulta = mock(Query.class);
         when(consulta.getResultList()).thenReturn(List.of(filas));
         when(em.createNativeQuery(contains("to_regclass('" + tabla + "')"))).thenReturn(consulta);
+    }
+
+    // ---- SCRUM-146: sesiones de video sin sala ---------------------------------
+
+    @Test
+    void permiteQueLasSesionesDeVideoPendientesNoTenganSalaNiEnlaces() throws Exception {
+        Query alter = mock(Query.class);
+        when(em.createNativeQuery(contains("ALTER TABLE IF EXISTS sesiones_video"))).thenReturn(alter);
+
+        reparacion.permitirSesionesDeVideoSinSala();
+
+        verify(em).createNativeQuery(contains("ALTER COLUMN salaid DROP NOT NULL"));
+        verify(em).createNativeQuery(contains("ALTER COLUMN enlaceprofesional DROP NOT NULL"));
+        verify(em).createNativeQuery(contains("ALTER COLUMN enlacepaciente DROP NOT NULL"));
+        verify(alter, org.mockito.Mockito.times(3)).executeUpdate();
+        verify(transaccion).commit();
+    }
+
+    @Test
+    void siElAlterFallaDeshaceYLaAplicacionSigueArrancando() throws Exception {
+        when(em.createNativeQuery(contains("ALTER TABLE IF EXISTS sesiones_video")))
+                .thenThrow(new PersistenceException("sin permisos"));
+
+        reparacion.permitirSesionesDeVideoSinSala();
+
+        verify(transaccion).rollback();
+        verify(transaccion, never()).commit();
     }
 }

@@ -18,9 +18,10 @@ const RUTA_LOGIN = '/usuarios/login'
 // '/mediconecta/'), asi que no se repite el contexto escrito a mano.
 const API = `${import.meta.env.BASE_URL}api`
 
-export function guardarSesion(sesion: Sesion, authHeader: string) {
+/** token es el JWT que devuelve el login (SCRUM-145); se manda como "Authorization: Bearer <token>". */
+export function guardarSesion(sesion: Sesion, token: string) {
   sessionStorage.setItem(CLAVE_SESION, JSON.stringify(sesion))
-  sessionStorage.setItem(CLAVE_AUTH, authHeader)
+  sessionStorage.setItem(CLAVE_AUTH, `Bearer ${token}`)
 }
 
 function esSesion(valor: unknown): valor is Sesion {
@@ -75,16 +76,6 @@ export function decidirAcceso(sesion: Sesion | null, roles?: Rol[]): string | nu
   return null
 }
 
-/** Header Authorization de HTTP Basic. UTF-8 para que una "ñ" no rompa btoa. */
-export function encabezadoBasic(email: string, contrasena: string): string {
-  const bytes = new TextEncoder().encode(`${email}:${contrasena}`)
-  let binario = ''
-  bytes.forEach((byte) => {
-    binario += String.fromCharCode(byte)
-  })
-  return 'Basic ' + btoa(binario)
-}
-
 export class ApiError extends Error {
   readonly estado: number
 
@@ -98,10 +89,10 @@ export async function api<T = unknown>(path: string, opciones: RequestInit = {})
   const auth = sessionStorage.getItem(CLAVE_AUTH)
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    // Le dice al backend que el pedido viene del SPA (AutenticacionBasica,
-    // SCRUM-103): sin esto, un 401 manda WWW-Authenticate y el navegador
-    // muestra su popup nativo de credenciales antes de que este fetch pueda
-    // manejar la respuesta.
+    // Le dice al backend que el pedido viene del SPA (AutenticacionJwt,
+    // SCRUM-103/SCRUM-145): sin esto, un 401 manda WWW-Authenticate y el
+    // navegador muestra su popup nativo de credenciales antes de que este
+    // fetch pueda manejar la respuesta.
     'X-Requested-With': 'XMLHttpRequest',
     ...(opciones.headers as Record<string, string> | undefined),
   }
@@ -161,16 +152,19 @@ async function errorDe(respuesta: Response, path: string, habiaSesion: boolean):
 }
 
 // El backend responde errores de dos formas segun el endpoint: texto plano
-// (por ejemplo el login) o {"error": "mensaje"} (por ejemplo turnos). Cualquier
-// otra cosa (HTML, JSON de otra forma) no se muestra cruda.
-function mensajeDelBackend(texto: string): string {
+// (por ejemplo el login) o Problem Details, RFC 9457 (por ejemplo turnos),
+// con el mensaje en "detail" y, por compatibilidad con clientes viejos
+// (SCRUM-132), tambien en "error". Cualquier otra cosa (HTML, JSON de otra
+// forma) no se muestra cruda.
+export function mensajeDelBackend(texto: string): string {
   const limpio = texto.trim()
   if (!limpio) return ''
   try {
     const json: unknown = JSON.parse(limpio)
-    if (typeof json === 'object' && json !== null && 'error' in json) {
-      const error = (json as { error: unknown }).error
-      return typeof error === 'string' ? error : ''
+    if (typeof json === 'object' && json !== null) {
+      const campos = json as { detail?: unknown; error?: unknown }
+      const campo = typeof campos.detail === 'string' ? campos.detail : campos.error
+      return typeof campo === 'string' ? campo : ''
     }
     return ''
   } catch {

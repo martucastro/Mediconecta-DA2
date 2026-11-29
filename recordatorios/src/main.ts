@@ -15,8 +15,9 @@ class RecordatoriosModule {}
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(RecordatoriosModule);
   app.enableShutdownHooks();
-  // ponytail: solo localhost, la API no tiene autenticacion (servicio interno de demo).
-  await app.listen(Number(process.env.PORT ?? 3000), '127.0.0.1');
+  // HOST por defecto 127.0.0.1: la API no tiene autenticacion. En Docker se
+  // define HOST=0.0.0.0 y el puerto se publica solo en la maquina local.
+  await app.listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? '127.0.0.1');
 }
 
 void bootstrap();

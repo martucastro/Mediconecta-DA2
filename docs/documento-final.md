@@ -15,7 +15,7 @@ Este documento consolida la arquitectura final de MediConecta: los componentes y
 
 **Dominio.** MediConecta conecta pacientes con profesionales de la salud para gestionar turnos presenciales y de telemedicina, con cobertura de obra social, cobro del copago y facturación a la obra social. Los actores son el **paciente** (busca, reserva, confirma y cancela turnos, ve su historia y sus notificaciones), el **profesional** (abre disponibilidad, atiende y registra consultas) y el **administrador** (afiliaciones, reembolsos y reclamos). Tres terceros, simulados en el paquete `externos` y alcanzados solo por la red: el **legado de la obra social** (SOAP), la **pasarela de pago** (REST) y el **proveedor de video** (REST).
 
-**Qué se entrega.** Ocho componentes de negocio en Jakarta EE más un noveno en Node.js; una SPA en React + TypeScript servida desde el mismo WAR (login, búsqueda, hold con copago, mis turnos, agenda del profesional, historia clínica, notificaciones y panel del administrador); el script de configuración del servidor (`deploy/mediconecta-setup.cli`), el smoke test (`deploy/smoke-test.sh`), la demo del circuit breaker (`deploy/demo-circuit-breaker.sh`), la colección de Postman (`postman/`), la prueba de carga (`load-tests/`), el guion de la demo (`docs/guion-demo-final.md`), cuatro ADR y este documento.
+**Qué se entrega.** Ocho componentes de negocio en Jakarta EE más un noveno en Node.js; una SPA en React + TypeScript servida desde el mismo WAR (login, búsqueda, hold con copago, mis turnos, agenda del profesional, historia clínica, notificaciones y panel del administrador); el script de configuración del servidor (`deploy/mediconecta-setup.cli`), el smoke test (`deploy/smoke-test.sh`), la demo del circuit breaker (`deploy/demo-circuit-breaker.sh`), la colección de Postman (`postman/`), la prueba de carga (`load-tests/`), el guion de la demo (`docs/guion-demo-final.md`), diez ADR y este documento.
 
 **Stack y por qué.** Jakarta EE 11 sobre WildFly 41 (perfil `standalone-full`), PostgreSQL, ActiveMQ Artemis embebido como broker JMS y Apache CXF para SOAP. El criterio fue cubrir de forma nativa lo que pide la cátedra: `@Stateful` y `@Stateless` gestionados por el contenedor, transacciones JTA declarativas, MDB, seguridad declarativa y JAX-WS sin infraestructura adicional. El desempate fue el componente stateful: ninguna otra opción permitida lo ofrece como parte de la especificación. SOAP es opcional en Jakarta EE desde la versión 9; es WildFly quien trae CXF listo. El componente `ServicioDeRecordatorios` está en Node.js + NestJS para el desafío de heterogeneidad (§9).
 
@@ -39,7 +39,7 @@ Cada componente vive en `ar.edu.uade.da2.mediconecta.<componente>` y publica una
 
 ```mermaid
 flowchart TB
-    spa["SPA React"] -->|"REST + HTTP Basic"| api["API JAX-RS /api<br/>un recurso por componente"]
+    spa["SPA React"] -->|"REST + JWT"| api["API JAX-RS /api<br/>un recurso por componente"]
     subgraph wf["WildFly 41: WAR mediconecta"]
         api --> tur["Turnos (stateful)"]
         api ~~~ usu["Usuarios"]
@@ -68,7 +68,7 @@ Cada componente tiene tres subpaquetes: `presentacion` (recursos JAX-RS, MDB y D
 
 | Componente | Presentación | Negocio | Datos |
 |---|---|---|---|
-| Usuarios | `UsuariosResource`, `AutenticacionBasica`, `ConfiguracionDeSeguridad` | `ServicioDeUsuarios`, `LimitadorDeIntentos` | `UsuarioDAO` |
+| Usuarios | `UsuariosResource`, `AutenticacionJwt` | `ServicioDeUsuarios`, `LimitadorDeIntentos`, `TokenJwt` | `UsuarioDAO` |
 | Turnos | `TurnosResource` | `ServicioDeTurnos`, `ExpiradorDeHolds`, `PuntosDeExtension` | `TurnoDAO` |
 | Historia clínica | `HistoriaClinicaResource` | `ServicioDeHistoriaClinica`, `EntradaClinicaFactory` | `HistoriaClinicaDAO`, `EntradaClinicaDAO` |
 | Obras sociales | `AfiliacionesResource` | `ServicioDeObrasSociales`, `CoberturaEnLaReserva`, `SistemaDeObraSocialSoap` | `AfiliacionDAO`, `AutorizacionDAO` |
@@ -93,9 +93,10 @@ Las cuatro decisiones de arquitectura con más consecuencias están registradas 
 | [0001](adr/0001-estado-del-hold-en-la-fila-del-turno.md) | El hold vive en la fila del turno; la expiración, en un `@Singleton` | El hold en la memoria del bean: invisible para los demás pedidos, perdido en un reinicio y ausente en la instancia que confirma | Un `@Stateful` que casi no usa su estado; dos mecanismos de expiración |
 | [0002](adr/0002-topico-para-avisar-cola-para-el-reclamo.md) | Tópico `TurnoConfirmado` para avisar; cola `ReclamosFacturacion` para el reclamo | Procesar el reclamo en el suscriptor del tópico: la política de reentrega se configura por dirección y rige para todas las suscripciones, así que el reclamo no tendría reintentos ni DLQ propios | Consistencia eventual; cada consumidor debe ser idempotente |
 | [0003](adr/0003-puntos-de-extension-con-eventos-cdi-sincronicos.md) | Los pasos que pueden vetar un turno son observadores CDI síncronos `MANDATORY` | JMS o `@ObservesAsync`: llegan después del commit y ya no pueden impedir la confirmación | El rollback no alcanza a la pasarela ni al video: cobro huérfano (§6) |
+| [0012](adr/0012-fallbacks-ante-sistemas-externos-caidos.md) | Un fallback por integración ante un sistema externo caído (SCRUM-146) | Dejar que todo falle con rollback: el flujo afectado deja de funcionar. Cobrar el copago provisorio: obliga a un reembolso parcial | Cobertura provisoria visible, sala diferida sin aviso al paciente, dos procesos `@Schedule` más |
 | [0004](adr/0004-adapter-para-el-legado-soap.md) | Adapter propio para el legado SOAP, con timeouts y clasificación de faults | Usar el stub SOAP desde el negocio: los tipos SOAP se filtran y cada llamador clasificaría los faults a su manera | Una capa más; el código `Client` del fault depende de CXF |
 
-Otras decisiones, sin ADR propio: la SPA se sirve desde el mismo WAR (un origen, sin CORS) y el filtro `RutasDelFrontend` devuelve 200 en sus rutas; los componentes se referencian por id y no por entidad; todos los errores de la API responden `{"error": "..."}` en JSON (§7).
+Otras decisiones, sin ADR propio: la SPA se sirve desde el mismo WAR (un origen, sin CORS) y el filtro `RutasDelFrontend` devuelve 200 en sus rutas; los componentes se referencian por id y no por entidad; todos los errores de la API responden Problem Details, RFC 9457 (§7).
 
 ## 4. Patrones aplicados
 
@@ -136,7 +137,7 @@ El canal sale de cuatro preguntas: si quien llama necesita la respuesta para dec
 | Sala de video → proveedor | REST / JSON | Síncrono | Todo turno de telemedicina confirmado tiene su enlace |
 | Turno confirmado → 3 suscriptores | Tópico JMS (AMQP para Node) | Asincrónico | Hecho consumado con varios interesados independientes |
 | Reclamo → legado | Cola JMS + SOAP | Asincrónico | Una vez, con reintentos y DLQ; el paciente no espera a la obra social |
-| SPA → API | REST + HTTP Basic | Síncrono | Cliente propio; JSON nativo |
+| SPA → API | REST + JWT | Síncrono | Cliente propio; JSON nativo |
 | Turnos → otros componentes | Evento CDI `@Observes` | Síncrono, misma transacción | Tienen que poder vetar el paso |
 
 Las tres integraciones síncronas con terceros comparten la misma defensa:
@@ -151,9 +152,9 @@ Las tres integraciones síncronas con terceros comparten la misma defensa:
 
 - Una respuesta, con o sin cobertura, se convierte en una `Cobertura`.
 - Un fault `Client` es `DatosInvalidosException`, que responde 400.
-- Cualquier otra falla (fault `Server`, conexión rechazada, timeout, respuesta vacía o el circuito abierto) es `ObraSocialNoDisponibleException`, que responde 503 con `Retry-After: 30` y revierte la reserva.
+- Cualquier otra falla (fault `Server`, conexión rechazada, timeout, respuesta vacía o el circuito abierto) es `ObraSocialNoDisponibleException`, que responde 503 con `Retry-After: 30`. Al reservar, `cotizarReserva` la atrapa y la reserva sigue con la cobertura pendiente de validación (fallback de SCRUM-146, [ADR 0012](adr/0012-fallbacks-ante-sistemas-externos-caidos.md)); al confirmar un turno pendiente, sigue siendo 503 y no se cobra.
 
-El afiliado de prueba OS-5005 tarda 30 s; la reserva responde 503 a los 5 s.
+El afiliado de prueba OS-5005 tarda 30 s; a los 5 s la reserva sigue con el turno `EN_HOLD`, `coberturaPendiente = true` y el copago provisorio igual al arancel. Antes respondía 503. `RevalidadorDeCoberturas` (cada 10 s) completa el copago real cuando el legado vuelve, y `CoberturaAlConfirmar` revalida antes de cobrar: no se cobra un copago provisorio.
 
 ### 5.3 REST: pasarela de pago y proveedor de video
 
@@ -161,12 +162,12 @@ Los dos clientes usan Jakarta REST, con timeouts y URL leídas en cada llamada (
 
 - **Pasarela de pago.** `POST /api/externo/pagos` cobra y `POST /api/externo/pagos/{transactionId}/reembolsos` reembolsa. Los timeouts son 2 s de conexión y 5 s de respuesta.
     - Un `rejected` o un 4xx son un rechazo: el `Pago` queda `RECHAZADO` y el paciente recibe 409. Las excepciones son 408 y 429, que cuentan como caída.
-    - Un 5xx, un 408 o 429, un error de red, un timeout o el circuito abierto son `PasarelaNoDisponibleException`: 502.
+    - Un 5xx, un 408 o 429, un error de red, un timeout o el circuito abierto son `PasarelaNoDisponibleException`: 502. Al confirmar, `CobroAlConfirmar` la cambia por `TurnoReservadoSinCobroException` (fallback de SCRUM-146): sigue siendo 502, pero el cuerpo dice que no se cobró nada, que el turno sigue reservado y hasta cuándo (`reservaVenceEn`), con `Retry-After: 30`. No se cobra a ciegas.
     - **El cobro incierto.** Si el pedido de cobro salió pero no hubo respuesta (timeout de lectura o conexión cortada), no se sabe si se cobró. El `Pago` queda `INCIERTO` (en `REQUIRES_NEW`, con un `WARNING`) y el paciente recibe 502. No hay id de transacción para reembolsar, así que el administrador no puede reembolsarlo (409) y debe conciliarlo con la pasarela.
     - Un cobro aprobado sin id de transacción se rechaza como respuesta inválida, porque no se podría reembolsar.
 - **Proveedor de video.** `POST /api/externo/salas` crea la sala, con 3 s de conexión y 5 s de lectura, porque corre con la fila del turno bloqueada.
     - Un 4xx es `ConflictoDeNegocioException`: 409.
-    - Un 5xx, un timeout o el circuito abierto son `ProveedorDeVideoNoDisponibleException`: 503 con `Retry-After: 30`.
+    - Un 5xx, un timeout o el circuito abierto son `ProveedorDeVideoNoDisponibleException`: 503 con `Retry-After: 30`. Al confirmar, `crearSesion` la atrapa (fallback de SCRUM-146): el turno se confirma, la `SesionVideo` queda `PENDIENTE` sin enlaces y `ReintentoDeSalas` (cada 15 s) crea la sala cuando el proveedor vuelve.
     - `crearSesion` es idempotente por turno.
 
 El diagrama muestra la confirmación de un turno de telemedicina con copago: las dos llamadas REST, la publicación en el tópico y la compensación si la transacción no llega a confirmarse.
@@ -189,14 +190,17 @@ sequenceDiagram
         GW-->>SP: rechazo
         SP--xP: Pago RECHAZADO (REQUIRES_NEW), rollback, 409
     else 5xx, red o timeout
-        SP--xP: rollback, 502, el Pago queda PENDIENTE, o INCIERTO si el pedido salió
+        SP--xP: rollback, 502 con el turno reservado y reintento ofrecido, el Pago queda PENDIENTE, o INCIERTO si el pedido salió
     else approved con transactionId
         GW-->>SP: approved
         Note over SP: fire CobroAprobado
         ST->>SA: mismo evento, prioridad 200
         SA->>PV: POST /api/externo/salas (3 s y 5 s)
-        alt proveedor caído, sala o commit fallan
-            SA--xP: rollback, 503: el turno sigue EN_HOLD
+        alt proveedor caído
+            Note over SA,PV: SesionVideo PENDIENTE, la confirmación sigue (SCRUM-146)
+            ST-->>P: 200, CONFIRMADO; ReintentoDeSalas crea la sala después
+        else sala o commit fallan
+            SA--xP: rollback, 500: el turno sigue EN_HOLD
             Note over PV,CC: AFTER_FAILURE, fuera de la TX
             CC->>GW: POST .../reembolsos
             Note over PV,CC: Pago REEMBOLSADO, o COMPENSACION_PENDIENTE con WARNING (REQUIRES_NEW)
@@ -216,7 +220,7 @@ sequenceDiagram
 - `TurnoConfirmadoFacturacionMDB` (`@RunAs(ADMINISTRADOR)`, porque un MDB no tiene un usuario autenticado) llama a `registrarReclamo`. El reclamo se crea solo si el turno sigue `CONFIRMADO`, tiene cobertura autorizada y todavía no tiene reclamo. En la misma transacción se encola en `ReclamosFacturacion`.
 - `ServicioDeRecordatorios` (NestJS) se suscribe por **AMQP 1.0** con `rhea`, en una suscripción **durable** autenticada con SASL PLAIN. Programa un recordatorio 24 h antes del turno y lo expone en `GET /recordatorios`.
 
-Los dos MDB del tópico usan suscripciones **no durables**: un mensaje publicado mientras uno no está conectado se pierde para ese suscriptor (§11). Facturación es un suscriptor del tópico, y no un observador de `TurnoEnConfirmacion`, por un motivo preciso. Encolar el reclamo desde un observador no lo dejaría salir antes del commit (el `JMSContext` está enlistado), así que no habría reclamos para turnos sin confirmar. El problema real es que ese observador correría dentro de la transacción del paciente: su falla revertiría la confirmación y su trabajo la demoraría.
+Los dos MDB del tópico usan suscripciones **durables** (`subscriptionDurability=Durable`, cada uno con su `clientId` y su `subscriptionName`): un mensaje publicado mientras uno no está conectado, por ejemplo con WildFly reiniciándose, queda en el journal de Artemis y se entrega al volver. La entrega es "al menos una vez", así que los consumidores son idempotentes: `Reclamo.turnoId` y `Notificacion.turnoId` son `UNIQUE`, y si dos entregas del mismo mensaje chocan, el duplicado se descarta sin error. `smoke-test.sh --reinicio` y `demo/13-reinicio-sin-perdida.ps1` lo demuestran. Facturación es un suscriptor del tópico, y no un observador de `TurnoEnConfirmacion`, por un motivo preciso. Encolar el reclamo desde un observador no lo dejaría salir antes del commit (el `JMSContext` está enlistado), así que no habría reclamos para turnos sin confirmar. El problema real es que ese observador correría dentro de la transacción del paciente: su falla revertiría la confirmación y su trabajo la demoraría.
 
 ```mermaid
 sequenceDiagram
@@ -291,12 +295,14 @@ El evento se dispara antes de cambiar el estado. Ante cualquier falla, el turno 
 
 | Punto de falla | Respuesta | Estado tras el rollback | Fuera de la transacción |
 |---|---|---|---|
-| Legado caído (o su circuito abierto) al reservar | 503 con `Retry-After` | Turno `DISPONIBLE` | Nada |
+| Legado caído (o su circuito abierto) al reservar | 200, con `coberturaPendiente` | `EN_HOLD`, copago provisorio igual al arancel | La cobertura se revalida en segundo plano |
+| Legado caído al confirmar un turno con la cobertura pendiente | 503 con `Retry-After` | `EN_HOLD`, sin cobro | Nada |
 | Hold vencido | 409 | Turno liberado por `ExpiradorDeHolds` | La autorización del legado queda emitida |
 | Pago rechazado o 4xx de la pasarela | 409 | `EN_HOLD`; `Pago` `RECHAZADO` | Sin cobro |
-| Pasarela caída, timeout de conexión o circuito abierto | 502 | `EN_HOLD`; `Pago` `PENDIENTE` | Sin cobro |
+| Pasarela caída, timeout de conexión o circuito abierto | 502, con el turno reservado y el reintento ofrecido | `EN_HOLD`; `Pago` `PENDIENTE` | Sin cobro |
 | Cobro enviado y sin respuesta | 502 | `EN_HOLD`; `Pago` `INCIERTO` | **Desconocido:** conciliación manual con la pasarela |
-| Video caído, sala o commit fallan **después** del cobro | 503 o 500 | `EN_HOLD`, sin sala | **Compensado:** `Pago` `REEMBOLSADO`, o `COMPENSACION_PENDIENTE` |
+| Video caído | 200 | `CONFIRMADO`, sala `PENDIENTE` | Nada: el copago queda firme y la sala se crea después |
+| La sala o el commit fallan **después** del cobro | 500 | `EN_HOLD`, sin sala | **Compensado:** `Pago` `REEMBOLSADO`, o `COMPENSACION_PENDIENTE` |
 | Falla de un suscriptor después del commit | Reentrega | `CONFIRMADO`, intacto | Nada sobre la confirmación |
 | Cancelar un `CONFIRMADO` con la pasarela caída | 502 | Sigue `CONFIRMADO`, reclamo sin cambios | Sin reembolso |
 | Reintento con la misma `Idempotency-Key` | La respuesta guardada, con `Idempotent-Replayed: true` | Sin cambios: no se vuelve a ejecutar | Sin un segundo cobro |
@@ -346,16 +352,16 @@ En el frontend, `concurrencia.ts` genera una clave por operación lógica (el tu
 
 **Demo de resiliencia (PR #60, #37 y #74).** `deploy/smoke-test.sh --resiliencia` y la carpeta `08` de Postman provocan cada falla con propiedades de sistema por `jboss-cli`, la muestran y la revierten:
 
-- pasarela caída: 502, con el turno `EN_HOLD`;
-- legado caído al reservar: 503;
+- pasarela caída: 502, con el turno `EN_HOLD`, y el cuerpo ofrece reintentar (SCRUM-146);
+- legado caído al reservar: 200, con la cobertura pendiente y el copago provisorio; confirmar da 503 hasta que el legado vuelve y se revalida solo (SCRUM-146);
 - legado caído al reclamar: la confirmación da 200 y el reclamo reintenta hasta `ENVIADO`;
-- video caído: 503, con el cobro compensado.
+- video caído: el turno se confirma con la sala `PENDIENTE` y la sala se crea sola cuando el proveedor vuelve, sin cobros que compensar (SCRUM-146).
 
-El smoke termina con el circuito de la pasarela. Tras tres cobros con la pasarela caída, una confirmación con una tarjeta válida también da 502, sin llamar a la pasarela. A los 11 s, la llamada de prueba confirma el turno. `deploy/demo-circuit-breaker.sh` hace lo mismo con el proveedor de video: con el circuito abierto, las confirmaciones de telemedicina responden 503 al instante, mientras los turnos presenciales y el resto de la API siguen respondiendo 200. En todos los casos, el resto de la plataforma sigue funcionando.
+El smoke termina con el circuito de la pasarela. Tras tres cobros con la pasarela caída, una confirmación con una tarjeta válida también da 502, sin llamar a la pasarela. A los 11 s, la llamada de prueba confirma el turno. `deploy/demo-circuit-breaker.sh` hace lo mismo con el proveedor de video: con el circuito abierto, las confirmaciones de telemedicina siguen respondiendo 200 al instante, con la sala pendiente, mientras los turnos presenciales y el resto de la API siguen respondiendo 200. En todos los casos, el resto de la plataforma sigue funcionando.
 
 ## 7. Seguridad
 
-**Autenticación.** `ConfiguracionDeSeguridad` declara un `@DatabaseIdentityStoreDefinition` sobre el datasource. Las contraseñas se guardan con PBKDF2 y HMAC-SHA256, con salt por usuario, y el rol se publica como grupo. El mecanismo es HTTP Basic (`AutenticacionBasica`), que omite `WWW-Authenticate` en los pedidos AJAX de la SPA para evitar el popup del navegador. El login es público.
+**Autenticación (SCRUM-145, ADR 0005).** El login (`POST /usuarios/login`, público) valida la contraseña con PBKDF2 y HMAC-SHA256, salt por usuario (`PasswordUtil`), y devuelve un JWT firmado HS256 (`TokenJwt`): `sub` el email, `groups` el rol, `iat`/`exp` con vencimiento de 60 minutos. `AutenticacionJwt` verifica ese token en cada pedido protegido (firma, algoritmo exactamente HS256, vencimiento) y notifica el login al contenedor sin consultar la base: la firma y el vencimiento ya certifican la identidad. Omite `WWW-Authenticate` en los pedidos AJAX de la SPA para evitar el popup del navegador; para el resto, ese encabezado dice `Bearer`.
 
 **Autorización en dos capas.** `web.xml` restringe por URL y método con `security-constraint`, y cada operación de negocio declara `@RolesAllowed`. Donde la regla depende del dato, se decide con el `SessionContext`:
 
@@ -374,12 +380,48 @@ Un rol no permitido produce `EJBAccessException`, que se traduce en 403; sin cre
 
 **Endurecimiento (PR #71, SCRUM-127 y SCRUM-132).**
 
-- **Límite de intentos.** `LimitadorDeIntentos`: 5 fallos en 15 minutos bloquean ese email con 429. Lo comparten el login y `AutenticacionBasica`, para que la fuerza bruta no pueda usar el encabezado `Authorization` de otro endpoint.
+- **Límite de intentos.** `LimitadorDeIntentos`: 5 fallos en 15 minutos bloquean ese email con 429. Lo aplica el login; con JWT no hay otro endpoint donde probar contraseñas, porque `AutenticacionJwt` no valida credenciales, solo tokens ya firmados.
 - **Sin enumeración de cuentas.** Un email inexistente igual verifica PBKDF2 contra un hash de relleno. Los mensajes de error son genéricos, y en pagos un no administrador recibe el mismo 403 si el pago no existe o si es ajeno.
-- **Email y esquema.** El email se guarda en minúsculas y las consultas normalizan el parámetro. El esquema Basic no distingue mayúsculas (RFC 7235).
+- **Email y mayúsculas.** El email se guarda en minúsculas y las consultas normalizan el parámetro, tanto al loguear como al verificar el `sub` del JWT.
 - **JSON estricto.** `JsonEstricto` rechaza con 400 un número decimal donde va un entero, un desborde o un número donde va un texto.
 
-**Formato de error.** Toda respuesta de error es `application/json` con `{"error": "..."}`, incluidos los 401 y 403 del contenedor, que antes eran HTML de Undertow y ahora pasan por `ErrorDeSeguridadServlet` (`error-page` en `web.xml`).
+**XXE en la integración SOAP (SCRUM-140).** Ni el endpoint del legado ni el cliente que consume sus respuestas resuelven DTD ni entidades externas. No hay código propio para esto: el CXF 4.1.8 de WildFly 41 deshabilita DTD y entidades externas por defecto (`StaxUtils`), salvo que alguien active `org.apache.cxf.stax.allowInsecureParser`, y el repo no la activa. Además, el binding SOAP rechaza un `<!DOCTYPE>` antes de leer el cuerpo (`Received event DTD, instead of START_ELEMENT`), así que la protección no depende de esa sola propiedad. Un sobre con DOCTYPE vuelve como SOAP Fault de código Client y HTTP 500, sin leer el archivo ni pedir la URL. Hasta ahora ninguna prueba lo demostraba: `deploy/smoke-test.sh` envía sobres hostiles a `/legado/obrasocial` (entidad `file:///`, entidad por URL y entidad interna), y con `--resiliencia` apunta el cliente a `deploy/LegadoHostil.java`, que contesta con una entidad externa dirigida a sí mismo, y comprueba que nunca recibe ese pedido. La regla operativa es no definir `org.apache.cxf.stax.allowInsecureParser` en ningún entorno. `/legado/obrasocial` sigue sin `security-constraint`, a propósito: simula a un tercero.
+
+**Formato de error (SCRUM-132; Problem Details, RFC 9457, desde SCRUM-137).** Toda respuesta de error es `application/problem+json`, con `type` fijo en `about:blank`, `title` (el nombre estándar del código HTTP), `status`, `detail` (el mensaje, en español) e `instance` (el path del pedido, cuando se puede obtener). Se mantiene `error` como campo de extensión con el mismo mensaje que `detail`, para no romper a quien ya lo lee. Por ejemplo, un 403:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Forbidden",
+  "status": 403,
+  "detail": "No tiene permisos para realizar esta operación.",
+  "instance": "/api/pagos/1/reembolso",
+  "error": "No tiene permisos para realizar esta operación."
+}
+```
+
+Lo arma un único helper, `ProblemDetails`, que usan los mappers de excepción y los pocos lugares que construyen la respuesta a mano, incluidos los 401 y 403 del contenedor, que antes eran HTML de Undertow y ahora pasan por `ErrorDeSeguridadServlet` (`error-page` en `web.xml`).
+
+**Encabezados de seguridad y CSP (SCRUM-153).** `EncabezadosDeSeguridad` (`@WebFilter("/*")`) agrega a toda respuesta `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()` y una Content-Security-Policy de mismo origen (`default-src 'self'`), sin dominios externos porque no hace falta: no hay CDN de fuentes ni scripts (Vite empaqueta todo del propio origen) y el enlace de Jitsi se abre con `<a target="_blank">`, nunca en un iframe (por eso `Permissions-Policy` niega los cuatro: este origen no necesita cámara, micrófono, geolocalización ni cobrar). `style-src` admite `'unsafe-inline'` porque varios componentes de React usan `style={{...}}`; `script-src` se mantiene estricto (`'self'` solo). No incluye HSTS porque el entorno local corre sobre HTTP plano. El filtro corre también en la dispatch `ERROR`, no solo `REQUEST`: los 401/403 que arma el contenedor (`AutenticacionJwt` sin token válido, o un `auth-constraint` de `web.xml` sin el rol del caller) se resuelven con una redirección interna a `ErrorDeSeguridadServlet`, que es una dispatch distinta a la del pedido original, y sin cubrirla esos dos códigos quedarían sin estos encabezados. Las respuestas de `/api/*` llevan además `Cache-Control: no-store`, porque pueden traer datos de un usuario autenticado. `EncabezadosDeSeguridad` no toca `Server` ni `X-Powered-By`: un `setHeader(..., "")` deja esa línea en la respuesta igual, vacía, y ZAP (regla 10037, "Server Leaks Information via...") marca estos dos encabezados por su sola presencia, no por su valor. Verificado en vivo con `curl -s -D - -o /dev/null`: la respuesta real traía `X-Powered-By: ` y `Server: ` vacíos, puestos por el propio filtro.
+
+**`X-Powered-By` y `Server` resueltos de raíz, no vaciados (SCRUM-153).** El primer escaneo de ZAP encontró `X-Powered-By` en `/mediconecta/` (index, los `.js`/`.css` del build de Vite, `logo.svg`), pero no en `/api/*`. No es un filtro propio: `jboss-cli --command="/subsystem=undertow/servlet-container=default/setting=jsp:read-resource"` mostró `x-powered-by => true`, el valor de fábrica de WildFly. Ese flag hace que Undertow agregue el encabezado a toda respuesta servida por el pipeline de servlets de un deployment con soporte JSP habilitado —al servlet por defecto que sirve los estáticos también, no solo a un `.jsp` real— en un punto posterior al `FilterChain`, por eso `EncabezadosDeSeguridad` no lo podía pisar ahí (sí podía en `/api`, porque JAX-RS no pasa por ese mismo pipeline). `deploy/mediconecta-setup.cli` ahora lo deshabilita (`write-attribute(name=x-powered-by, value=false)`, con guarda idempotente si el `setting` dejara de existir). `Server` nunca lo manda Undertow por defecto; no hace falta ningún cambio de configuración para que falte. Con el `setting` en `false` y el filtro sin tocar ninguno de los dos, ninguna línea llega a existir en la respuesta, en vez de existir vacía: así ZAP ya no tiene nada que marcar.
+
+**Pruebas de inyección, XSS, mass assignment y SOAP malicioso (SCRUM-153).** `deploy/security-test.sh` repite contra la API desplegada los mismos payloads de inyección SQL/JPQL (`' OR '1'='1`, `'; DROP TABLE usuarios;--`, `1 OR 1=1`) como query param, como segmento de path y como email o contraseña del login, y confirma en cada caso que la conversión de tipo de JAX-RS o el `setParameter` de los 10 DAO cortan el payload antes de tocar el negocio (400 en un `@QueryParam` mal tipado, 404 en un `@PathParam`, 401 en un login con el payload como credencial), sin stack traces ni SQL en el cuerpo de la respuesta. Para XSS, registra usuarios y una consulta de historia clínica (diagnóstico y receta) con `<script>alert(1)</script>` y `<img src=x onerror=alert(1)>`, y verifica que el backend los devuelve intactos pero siempre dentro de JSON (`application/json`), nunca interpretados como HTML; la mitigación real está en el frontend, que no usa `dangerouslySetInnerHTML` ni `innerHTML` en ningún componente. Para mass assignment, confirma que un `id` en el cuerpo del registro no pisa el que genera la base, y que un `rol` distinto de PACIENTE sin sesión de administrador no se ignora en silencio como se asumía al principio, sino que `ServicioDeUsuarios.registrarUsuario` lo rechaza entero con 403 (`EJBAccessException`): más estricto que "se ignora", no más débil. Para el legado SOAP, manda DNI y número de afiliado con comillas, SQL y una cadena de 10 000 caracteres a `validarCobertura`; como `PadronDeAfiliados` busca en un `Map` en memoria sin ninguna base de datos de por medio, un payload así simplemente no matchea ninguna clave y vuelve un SOAP Fault `Client`, sin stack trace, y el legado sigue atendiendo pedidos normales después.
+
+**Escaneo OWASP ZAP (SCRUM-153).** `deploy/security-test.sh --zap` corre el baseline de ZAP (`zap-baseline.py`, imagen `zaproxy/zap-stable`, con Ajax Spider) sin autenticarse, y deja el reporte HTML y JSON en `security/zap/` (se revisó que ninguno de los dos contenga tokens, contraseñas ni `Bearer`: la única coincidencia de "Authorization" es texto descriptivo de la regla de caché de ZAP, no un valor capturado). El baseline por diseño no descubre la SPA ni la API JSON como lo haría un usuario real: no sigue un `fetch` ni ejecuta rutas de React Router sin enlaces `<a href>` tradicionales. Esa cobertura la da `deploy/security-test.sh` contra los endpoints reales, no el spider.
+
+**Resultado real de la corrida (SCRUM-153), con el WAR recompilado (filtro corregido) y `mediconecta-setup.cli` ya aplicado.** Contra el WildFly 41 local: **0 alertas High, 9 WARN, 59 PASS**.
+
+| ID ZAP | Alerta | Dónde | Por qué |
+|---|---|---|---|
+| 10020, 10021, 10038, 10063 | Anti-clickjacking Header, X-Content-Type-Options Header Missing, CSP Header Not Set, Permissions Policy Header Not Set | Solo la página de bienvenida de WildFly (`/`, `/robots.txt`, `/sitemap.xml`, `wildfly.css`, `wildfly_logo.png`, `bkg.gif`, etc.) | No es la app: es el `ROOT.war` de fábrica de WildFly, fuera del alcance de `EncabezadosDeSeguridad` (mapeado a `/mediconecta/*`) |
+| 10055 | CSP: style-src unsafe-inline | `/mediconecta/` | Aceptado: varios componentes de React usan `style={{...}}` (§7) |
+| 90004 | Cross-Origin-Embedder-Policy Header Missing or Invalid | — | Informational/aceptado: la app no usa `SharedArrayBuffer` ni se embebe en un `iframe`; el aislamiento de origen cruzado no aplica |
+| 10027 | Information Disclosure - Suspicious Comments | `/mediconecta/assets/index-*.js` | Informational: comentarios de licencias de librerías en el bundle minificado de Vite, no secretos |
+| 10109 | Modern Web Application | `/mediconecta/` | Informational: ZAP detecta que es una SPA |
+| 10049 | Non-Storable Content | — | Informational: describe el cacheo esperado, no una falla |
+
+**`X-Powered-By` (10037) y `Server` ya no aparecen en ningún lado**, ni en `/mediconecta/` ni en la página de bienvenida: la regla 10037 desapareció del todo del reporte. **`Permissions-Policy` en `/mediconecta/` quedó corregido y verificado**: el único resabio de 10063 es en la página de bienvenida de WildFly (no la app, ver fila de arriba), fuera del alcance del filtro.
 
 ## 8. Calidad y pruebas
 
@@ -388,20 +430,24 @@ Un rol no permitido produce `EJBAccessException`, que se traduce en 403; sin cre
 | Backend: fachadas, adaptadores (con faults simulados), observadores, MDB, mappers y simuladores, sin contenedor ni red | JUnit 5 y Mockito (`mvn test`) | **497 pruebas, 0 fallas**, en 58 clases (rama de SCRUM-141; antes, 450 en 53 clases en `fe06185`) |
 | SPA: API, fechas, paginado, historia, reclamos y concurrencia | Vitest | **64 pruebas** en 7 archivos |
 | `ServicioDeRecordatorios` | Jest | **27 pruebas** en 3 suites |
+| Accesibilidad y responsive de la SPA (SCRUM-154): diez pantallas, en mobile y desktop | Lighthouse 12.8 y axe-core 4.14 (WCAG 2.2 AA) | **100** de accesibilidad en las diez pantallas; **0 violaciones** de axe y 0 elementos cortados a 360, 768 y 1280 px (`accesibilidad/README.md`) |
 
 **Verificación en ejecución** contra WildFly 41, con una base nueva y `main` en `fe1495e` (PR #74 y la verificación de integración):
 
 | Prueba | Resultado |
 |---|---|
 | `bash deploy/smoke-test.sh` | 120 correctas, 0 fallidas |
-| `deploy/smoke-test.sh --resiliencia` | 140 correctas, 0 fallidas |
+| `deploy/smoke-test.sh --resiliencia` | 162 correctas, 0 fallidas (corrida en vivo del 2026-11-28, con los pasos de fallback de SCRUM-146) |
 | `newman run` (carpetas 00–03, 05–07, 08a y 09) | 74 pedidos, 121 aserciones, 0 fallidas |
-| `deploy/demo-circuit-breaker.sh` | 17 correctas, 0 fallidas |
+| `deploy/demo-circuit-breaker.sh` | 17 correctas, 0 fallidas (corrida en vivo del 2026-11-28, reescrito para el fallback del video) |
+| XXE contra el legado (SCRUM-140), bloque "proteccion contra XXE" de `deploy/smoke-test.sh` | 7 correctas, 0 fallidas: Fault Client, entidad sin resolver (`file:///`, URL e interna) y el legado sigue atendiendo |
+| XXE del lado del cliente (SCRUM-140), paso 3b de `--resiliencia` con `deploy/LegadoHostil.java` | 5 correctas, 0 fallidas: la reserva falla y el legado hostil nunca recibe el pedido de la entidad |
 | Recorridos de la SPA en un navegador headless | 8 de 8 |
+| `deploy/security-test.sh --zap` (SCRUM-153: inyección, XSS, mass assignment, SOAP malicioso, encabezados, incluido en la misma corrida que el baseline) | **76 correctas, 0 fallidas**; ZAP: **0 High, 9 WARN, 59 PASS** (detalle en §7) |
 
 La sección "Idempotency-Key y ETag" del smoke y la carpeta `10` de Postman (SCRUM-141) se agregaron después de esta verificación y todavía no se corrieron contra el servidor.
 
-**Integración real.** `deploy/smoke-test.sh` recorre la API desplegada. Cubre seguridad y roles, turnos y holds, SOAP, telemedicina, cobro al confirmar, mensajería (sondea, porque los MDB consumen después del commit), afiliaciones, el formato JSON de los errores, la idempotencia y los ETag (SCRUM-141) y, con `--resiliencia`, las fallas controladas. La colección `postman/MediConecta-Demo.postman_collection.json` tiene 12 carpetas y 121 pedidos, del `00 - Setup` al `10 - Idempotency-Key y ETag`, con su entorno.
+**Integración real.** `deploy/smoke-test.sh` recorre la API desplegada. Cubre seguridad y roles, turnos y holds, SOAP, telemedicina, cobro al confirmar, mensajería (sondea, porque los MDB consumen después del commit), afiliaciones, el formato Problem Details de los errores, la idempotencia y los ETag (SCRUM-141) y, con `--resiliencia`, las fallas controladas. La colección `postman/MediConecta-Demo.postman_collection.json` tiene 12 carpetas y 126 pedidos, del `00 - Setup` al `10 - Idempotency-Key y ETag (SCRUM-141)`, con su entorno.
 
 **Revisión.** Los PR de código del sprint final pasaron una revisión automática antes del merge (§13). Los hallazgos que no bloqueaban quedaron registrados como trabajo futuro (§11).
 
@@ -436,7 +482,7 @@ En máquinas separadas, los números serían algo distintos.
 
 | Desafío (§7 de la consigna) | Qué se hizo | Evidencia |
 |---|---|---|
-| Resiliencia ante fallas | Timeouts en los tres clientes externos; clasificación entre rechazo y caída; un circuit breaker por tercero (PR #37); reserva atómica con el legado caído; la confirmación no depende del legado (reclamo por cola); compensación del cobro huérfano | §6; `deploy/smoke-test.sh --resiliencia` (140/0); `deploy/demo-circuit-breaker.sh` (17/0); carpeta `08` de Postman |
+| Resiliencia ante fallas | Timeouts en los tres clientes externos; clasificación entre rechazo y caída; un circuit breaker por tercero (PR #37); fallback por integración con el sistema caído (SCRUM-146, [ADR 0012](adr/0012-fallbacks-ante-sistemas-externos-caidos.md)): cobertura pendiente, sala diferida y pago sin cobrar con reintento; la confirmación no depende del legado (reclamo por cola); compensación del cobro huérfano | §6; `deploy/smoke-test.sh --resiliencia` (162/0); `deploy/demo-circuit-breaker.sh` (17/0); carpeta `08` de Postman |
 | Heterogeneidad tecnológica | `ServicioDeRecordatorios` en Node.js + NestJS, integrado con el tópico por AMQP 1.0. Se eligió AMQP porque por STOMP el `MapMessage` llega como bytes del formato interno de Artemis | `recordatorios/README.md`; `docs/arquitectura.md`; PR #69 y #70 (verificado contra un WildFly propio: durabilidad con Node caído, reconexión tras un `reload`, clave errónea rechazada) |
 | Escalabilidad horizontal | Como el hold vive en la base (ADR 0001), dos WildFly con el mismo WAR comparten PostgreSQL. Con dos nodos iguales, el throughput subió entre 76 y 93 % y la latencia bajó a la mitad | §8; `load-tests/README.md` (PR #76) |
 | ADR | Cuatro ADR con alternativas y consecuencias | `docs/adr/` (PR #66) |
@@ -483,10 +529,10 @@ Así el efecto externo irreversible ocurre solo después del commit, y la peor f
 Estos son los límites conocidos, todos documentados en el código, en los ADR o en los PR:
 
 - **Temporizadores por instancia (ADR 0001).** El timer de un hold vive en la JVM que lo creó. Con un balanceador round-robin, la cancelación puede caer en la otra instancia, y el timer viejo sigue vivo: puede liberar antes de tiempo un hold nuevo del mismo turno. Solución: guardar `inicioHold` en el `info` del timer y compararlo al vencer. El estado del circuit breaker también es por instancia.
-- **PBKDF2 en cada pedido.** No hay sesión ni token: cada pedido con Basic verifica la contraseña con PBKDF2 de 120.000 iteraciones. Es el límite de escala que midió k6. Pagarlo solo en el login, con una sesión o un token, bajaría el costo por pedido.
+- **Sin invalidación de sesión server-side (SCRUM-145, ADR 0005).** El JWT no tiene lista de revocación ni refresh token: cerrar sesión en el frontend borra el token del navegador, pero el token sigue siendo válido en el servidor hasta que vence por su cuenta. El vencimiento corto (60 minutos) es el único límite a cuánto dura un token filtrado.
 - **Sin clave de idempotencia hacia la pasarela.** Desde SCRUM-141, un reintento del paciente con la misma `Idempotency-Key` ya no vuelve a cobrar. Pero MediConecta no le manda una clave a la pasarela: un pago `INCIERTO` se concilia a mano, y una confirmación nueva, con otra clave, hace un cobro nuevo aunque el anterior se haya hecho. Una clave por intento de cobro hacia la pasarela lo resolvería.
 - **Mensajería por instancia.** Artemis está embebido en cada WildFly, así que con dos instancias las colas y el tópico no se comparten. Haría falta un broker externo o un clúster.
-- **Suscripciones no durables.** Los dos MDB del tópico pierden lo publicado durante un redespliegue. Solución: declarar `subscriptionDurability`. Recordatorios ya es durable.
+- **Suscripciones durables huérfanas.** Los dos MDB del tópico usan suscripciones durables (SCRUM-136). Si se cambia un `clientId` o un `subscriptionName`, la suscripción anterior queda en el broker acumulando mensajes que nadie consume, y hay que borrarla a mano con jboss-cli.
 - **Recordatorios de turnos cancelados.** No existe un evento `TurnoCancelado`, así que un recordatorio se envía aunque el turno se haya cancelado. Además, `registrar` devuelve la primera coincidencia, la API de Node no tiene autenticación (escucha solo en `127.0.0.1`) y los dos stacks dependen de la misma zona horaria.
 - **Limitador de login en memoria.** Es por instancia, se pierde al reiniciar y tiene un tope de 10.000 emails. Con varios nodos debería vivir en la base o en una caché compartida.
 - **Dos holds simultáneos.** El lock es del turno y no del paciente: dos reservas concurrentes del mismo paciente todavía pueden pasar las dos.

@@ -273,27 +273,9 @@ return MessageDigest.isEqual(esperada, calculada);
 
 No es un `equals()` común, y no es capricho. Un `equals()` normal corta apenas encuentra el primer byte distinto. Eso significa que comparar un hash que falla en el byte 1 tarda menos que uno que falla en el byte 20 — y midiendo esa diferencia de tiempo, con suficientes intentos, se puede adivinar el hash byte por byte. `MessageDigest.isEqual` compara siempre todos los bytes, tarde lo que tarde.
 
-### `negocio/HashDeContrasena.java` — el adaptador
+### Ya no hay un adaptador de contraseñas
 
-Once líneas útiles, pero sin esto no funciona nada:
-
-```java
-@ApplicationScoped
-public class HashDeContrasena implements PasswordHash {
-
-    @Override
-    public String generate(char[] contrasena) {
-        return PasswordUtil.hash(new String(contrasena));
-    }
-
-    @Override
-    public boolean verify(char[] contrasena, String hashGuardado) {
-        return PasswordUtil.verificar(new String(contrasena), hashGuardado);
-    }
-}
-```
-
-El servidor tiene su propia idea de cómo verificar contraseñas. Nosotros tenemos la nuestra, en `PasswordUtil`. `PasswordHash` es la interfaz estándar que el servidor consulta; esta clase le dice "cuando quieras verificar, llamame a mí". Es el patrón **Adapter**: dos partes que no se entienden, y una pieza en el medio que traduce.
+Hasta SCRUM-145 existía `HashDeContrasena`, un Adapter de once líneas que traducía `PasswordUtil` a la interfaz `PasswordHash` que pedía `@DatabaseIdentityStoreDefinition`. Con JWT, nadie le pide a `PasswordUtil` que cumpla una interfaz del servidor: `ServicioDeUsuarios.autenticar` lo llama directo (`PasswordUtil.verificar(contrasena, hash)`) y `TokenJwt` arma el token después. El Adapter desapareció porque desapareció el contrato que traducía, no porque `PasswordUtil` haya cambiado.
 
 ### `negocio/SeedDeUsuariosIniciales.java` — los usuarios del arranque
 
@@ -341,31 +323,36 @@ private String contrasenaDe(String variable, List<String> generadas) {
 
 Una contraseña fija en el código fuente es la misma en todas las instalaciones del mundo **y está publicada en GitHub**. Una generada existe solo en esa instalación, y solo en el log de ese arranque.
 
-### `presentacion/ConfiguracionDeSeguridad.java` — toda la autenticación
+### `negocio/TokenJwt.java` y `presentacion/AutenticacionJwt.java` — toda la autenticación (SCRUM-145)
 
-Esta clase **no tiene ni una línea de código**. Es solo anotaciones, y es toda la autenticación del sistema:
+Ya no es declarativo: no hay anotaciones que le digan al servidor contra qué tabla validar. El login emite un JWT y cada pedido protegido lo verifica a mano, con la librería [Nimbus JOSE+JWT](https://connect2id.com/products/nimbus-jose-jwt):
 
 ```java
-@ApplicationScoped
-@BasicAuthenticationMechanismDefinition(realmName = "MediConecta")
-@DatabaseIdentityStoreDefinition(
-        dataSourceLookup = "java:/MediConectaDS",
-        callerQuery = "SELECT contrasenaHash FROM usuarios WHERE email = ?",
-        groupsQuery = "SELECT rol FROM usuarios WHERE email = ?",
-        hashAlgorithm = HashDeContrasena.class,
-        priority = 10)
-public class ConfiguracionDeSeguridad {
+public String emitir(String email, String rol) {
+    JWTClaimsSet claims = new JWTClaimsSet.Builder()
+            .subject(email)
+            .claim("groups", List.of(rol))
+            .issuer("mediconecta")
+            .expirationTime(Date.from(ahora.plusSeconds(ttlSegundos())))
+            .build();
+    SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
+    jwt.sign(firmador);
+    return jwt.serialize();
 }
 ```
 
-Lo que le estamos diciendo al servidor:
+- **`sub`** — el email. **`groups`** — el rol, en un array (un solo elemento, pero es la forma estándar de JWT).
+- **`exp`** — vencimiento, 60 minutos por defecto. Sin esto, un token robado serviría para siempre.
+- La clave de firma sale de la variable de entorno `MEDICONECTA_JWT_SECRETO`, nunca del código. Sin ella, o con menos de 32 bytes, el servidor **no arranca**.
 
-- **`@BasicAuthenticationMechanismDefinition`** — "pedí usuario y contraseña con HTTP Basic".
-- **`callerQuery`** — "para saber la contraseña de alguien, corré este SELECT".
-- **`groupsQuery`** — "para saber su rol, corré este otro".
-- **`hashAlgorithm`** — "para comparar la contraseña, usá nuestra clase".
+`AutenticacionJwt` (el `HttpAuthenticationMechanism` de cada pedido) hace el camino inverso: lee `Authorization: Bearer <token>`, le pide a `TokenJwt.verificar` que recalcule la firma y chequee el vencimiento, y si cierra, publica el rol:
 
-Y con eso el contenedor intercepta cada pedido protegido, pide credenciales, las valida y **publica el rol del usuario**. Ese rol publicado es lo que después habilita a `@RolesAllowed` a decidir.
+```java
+return httpMessageContext.notifyContainerAboutLogin(
+        new CallerPrincipal(claims.email()), Set.of(claims.rol()));
+```
+
+No hay ninguna consulta a la base en este camino: la firma y el vencimiento ya certifican la identidad. `TokenJwt.verificar` rechaza, todos de la misma forma (sin tirar excepción), un token vencido, con la firma alterada, con otro algoritmo (`alg=none` incluido) o directamente mal formado. Ese rol publicado es lo que después habilita a `@RolesAllowed` a decidir, igual que antes.
 
 Esto es exactamente lo que significó elegir Jakarta EE "por funcionalidad nativa": el login completo son cinco líneas declarativas, no un módulo de autenticación escrito a mano.
 
@@ -492,14 +479,10 @@ public Turno reservarTurno(Long turnoId) {
     if (turno == null) {
         throw new DatosInvalidosException("No existe el turno " + turnoId);
     }
-    if (turno.getEstado() != EstadoTurno.DISPONIBLE) {
-        throw new ConflictoDeNegocioException(
-                "El turno ya no esta disponible: esta " + turno.getEstado());
-    }
+    turno.verificarReservable();   // 409 si no está DISPONIBLE (patrón State)
 
     turno.setPaciente(paciente);
-    turno.setEstado(EstadoTurno.EN_HOLD);
-    turno.setInicioHold(LocalDateTime.now());
+    turno.reservar();              // el estado pasa a EN_HOLD y pone inicioHold
     turnoDAO.actualizar(turno);
 
     this.turnoEnCursoId = turnoId;
@@ -516,6 +499,8 @@ Línea por línea:
 **`buscarParaActualizar`** — el lock del que hablamos.
 
 **Dos excepciones distintas.** "No existe el turno" es un dato malo del cliente → 400. "El turno ya está reservado" es un conflicto con el estado actual → 409. Son situaciones distintas y el cliente necesita distinguirlas.
+
+**El estado decide, no un `if`.** La regla "solo se reserva un turno DISPONIBLE" no vive acá: vive en el estado del turno (patrón State, [ADR 0006](adr/0006-patron-state-en-la-entidad-turno.md)). `turno.verificarReservable()` le pregunta al estado actual si la transición es válida y lanza el 409 si no; `turno.reservar()` aplica la transición a `EN_HOLD`. Van separados porque entre medio se dispara el evento de cobertura: se verifica antes de avisar a la obra social y se muta recién después. Ya no existe un `setEstado` público: el estado solo cambia por `reservar/confirmar/cancelar/expirar`.
 
 **`this.turnoEnCursoId = turnoId`** — el único campo propio del bean. Se escribe, pero ningún método lo lee: la fuente de verdad es la fila del turno (`EN_HOLD` e `inicioHold`).
 
@@ -915,15 +900,15 @@ Solo se restringe el **GET**. El POST sobre la misma URL es el registro público
 
 ```
 POST /mediconecta/api/turnos
-Authorization: Basic cGFjaWVudGVAbWVkaWNvbmVjdGEuY29tOmNhbWJpYXIxMjM=
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJwYWNpZW50ZUBtZWRpY29uZWN0YS5jb20i...
 { "turnoId": 3 }
 ```
 
 1. **WildFly** ve que la URL entra en el `security-constraint` de `/api/turnos`. Pide autenticación.
-2. **El contenedor** decodifica el header Basic, saca `paciente@mediconecta.com` y la contraseña.
-3. **`ConfiguracionDeSeguridad`** le dice qué SELECT correr: busca el `contrasenaHash` de ese email.
-4. **`HashDeContrasena.verify()`** delega en `PasswordUtil.verificar()`, que corre PBKDF2 120.000 veces con el salt guardado y compara en tiempo constante.
-5. Coincide. El contenedor corre `groupsQuery`, obtiene el rol `PACIENTE`, y lo **publica** en el contexto de seguridad.
+2. **`AutenticacionJwt`** saca el token del header `Bearer` y le pide a `TokenJwt.verificar` que lo revise.
+3. **`TokenJwt`** recalcula la firma HS256 con `MEDICONECTA_JWT_SECRETO`, chequea que no haya vencido y que el algoritmo del header sea exactamente HS256 (nada de `alg=none`).
+4. Coincide. `TokenJwt` devuelve el email y el rol (`groups`) que venían en el payload: no hubo que tocar la base para esto.
+5. **`AutenticacionJwt`** llama a `notifyContainerAboutLogin`, y el contenedor **publica** ese rol en el contexto de seguridad.
 6. **`TurnosResource.reservar()`** recibe el pedido. JSON-B convirtió el cuerpo en un `ReservaTurnoRequest`.
 7. Llama a `servicio.reservarTurno(3)` envuelto en `responder(...)`.
 8. **El contenedor intercepta** la llamada al EJB. Ve `@RolesAllowed(PACIENTE)`, compara con el rol publicado en el paso 5. Pasa.

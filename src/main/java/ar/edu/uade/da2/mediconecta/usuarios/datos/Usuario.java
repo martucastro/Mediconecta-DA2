@@ -1,6 +1,8 @@
 package ar.edu.uade.da2.mediconecta.usuarios.datos;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -18,7 +20,11 @@ public class Usuario {
     private String email;
     private String rol; // por ejemplo: "PACIENTE", "PROFESIONAL", "ADMINISTRADOR"
     private String contrasenaHash;
-    
+
+    // Solo para PROFESIONAL y opcional (SCRUM-144): null en las filas viejas.
+    @Enumerated(EnumType.STRING)
+    private Especialidad especialidad;
+
     // Constructor vacío (obligatorio para JPA)
     public Usuario() {
     }
@@ -69,5 +75,13 @@ public class Usuario {
     
     public void setContrasenaHash(String contrasenaHash) {
     	this.contrasenaHash = contrasenaHash;
+    }
+
+    public Especialidad getEspecialidad() {
+        return especialidad;
+    }
+
+    public void setEspecialidad(Especialidad especialidad) {
+        this.especialidad = especialidad;
     }
 }

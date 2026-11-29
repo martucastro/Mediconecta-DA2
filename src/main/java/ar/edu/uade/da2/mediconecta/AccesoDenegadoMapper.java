@@ -1,10 +1,9 @@
 package ar.edu.uade.da2.mediconecta;
 
-import java.util.Map;
-
 import jakarta.ejb.EJBAccessException;
-import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 
@@ -21,11 +20,11 @@ public class AccesoDenegadoMapper implements ExceptionMapper<EJBAccessException>
     // por ejemplo, de quien es un turno).
     static final String MENSAJE = "No tiene permisos para realizar esta operación.";
 
+    @Context
+    private UriInfo uriInfo;
+
     @Override
     public Response toResponse(EJBAccessException excepcion) {
-        return Response.status(Response.Status.FORBIDDEN)
-                .entity(Map.of("error", MENSAJE))
-                .type(MediaType.APPLICATION_JSON)
-                .build();
+        return ProblemDetails.respuesta(Response.Status.FORBIDDEN, MENSAJE, ProblemDetails.instanciaDe(uriInfo));
     }
 }
