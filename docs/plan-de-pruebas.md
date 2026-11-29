@@ -5,7 +5,7 @@ title: "MediConecta - Plan de pruebas"
 # Plan y estrategia de pruebas
 
 Primera versión para el 3.er checkpoint (30/11/2026). Responde al Entregable #1 de los
-[Criterios de Testing de la cátedra](../Criterios_Testing_TPO_Clase15.pdf) (Clase 15), con la
+Criterios de Testing de la cátedra (PDF de la Clase 15, publicado en Teams), con la
 estructura de la norma ISO/IEC/IEEE 29119-3. Acompaña a la
 [matriz de trazabilidad](matriz-de-trazabilidad.md), al [registro de defectos](registro-de-defectos.md)
 y al [manual de usuario](manual-de-usuario.md).
@@ -78,7 +78,7 @@ Comprobaciones manuales contra el servidor desplegado:
 
 ## 2. Criterios de la cátedra y umbrales
 
-Umbrales mínimos de la [Clase 15](../Criterios_Testing_TPO_Clase15.pdf). Son los objetivos contra
+Umbrales mínimos de la Clase 15 (PDF de Criterios de Testing, publicado en Teams). Son los objetivos contra
 los que se mide este plan.
 
 | Eje | Criterio | Umbral mínimo | Herramienta |
@@ -105,7 +105,7 @@ El estado actual frente a estos umbrales está en la [sección 8](#8-estado-actu
 | Nivel | Qué cubre | Herramienta | Dónde |
 |---|---|---|---|
 | Unitario | Fachadas de negocio, adaptadores (con faults simulados), observadores CDI, MDB, mappers, factories, la máquina de estados del turno | JUnit 5 + Mockito | `src/test`, `mvn test` |
-| Unitario (SPA) | Cliente de API, fechas, paginado, vistas de historia y reclamos, próximo turno | Vitest | `frontend/src/*.test.ts` |
+| Unitario (SPA) | Cliente de API, fechas, paginado, vistas de historia y reclamos, próximo turno, panel de sugerencia de especialidad | Vitest | `frontend/src/*.test.ts`, `frontend/src/*.test.tsx` |
 | Unitario (recordatorios) | Repositorio, servicio y suscriptor de `ServicioDeRecordatorios` | Jest | `recordatorios/src/**/*.spec.ts` |
 | Integración (API desplegada) | La API real sobre WildFly + PostgreSQL + Artemis: seguridad y roles, turnos y holds, SOAP, telemedicina, cobro, mensajería, afiliaciones, Problem Details | `deploy/smoke-test.sh` | WildFly local |
 | Integración (API, pedidos) | Flujos de la colección por carpetas, con aserciones | Postman + Newman | `postman/MediConecta-Demo.postman_collection.json` |
@@ -186,18 +186,23 @@ ejecución salen del §8 del [documento final](documento-final.md) y de corridas
 
 ### Cumple o cerca
 
-- **Suite unitaria verde:** `mvn test` corre **497 pruebas en 56 clases, 0 fallas** (incluye
-  `TurnoEstadoTest`, la tabla de estados). SPA: 58 Vitest en 6 archivos. `recordatorios`: 27 Jest.
+- **Suite unitaria verde** (corrida de CI `46315197306` sobre `main` en `5dee829`, 29/11/2026):
+  `mvn verify` corre **581 pruebas en 63 clases, 0 fallas** (incluye `TurnoEstadoTest`, la tabla de
+  estados, y las pruebas de IA). SPA: **77 Vitest en 7 archivos**. `recordatorios`: **27 Jest en 3
+  suites**.
 - **CI (GitHub Actions):** `.github/workflows/ci.yml` corre en cada push y PR a `main` con JDK 21:
   build completo (incluido el frontend), las tres suites (JUnit, Vitest, Jest) y los reportes de
   JaCoCo y PIT como artefactos descargables, con el resumen de cobertura en el job.
-- **Cobertura (JaCoCo, con gate en el build):** capa de negocio **81,8 % líneas / 85,1 % ramas**,
-  por encima del umbral 80/70. Global 65,7 % / 78,8 %. La regla `jacoco:check` rompe el build si la
+- **Cobertura (JaCoCo, con gate en el build):** capa de negocio **86,2 % líneas (1196/1387) /
+  86,5 % ramas (530/613)**, por encima del umbral 80/70. Global 70,0 % / 80,4 %. Calculado con la
+  misma fórmula del paso "Resumen de cobertura" del CI sobre el `jacoco.csv` del artefacto
+  `jacoco-report` de la corrida `46315197306`; el log dice "All coverage checks have been met". La regla `jacoco:check` rompe el build si la
   capa de negocio baja del umbral (verificado: sube el mínimo y el build falla).
-- **Mutation score (PIT, con gate 60 %):** capa de negocio **85 %** (549 mutaciones, 467 muertas,
-  test strength 96 %), por encima del umbral.
+- **Mutation score (PIT, con gate 60 %):** capa de negocio **87 %** (627 mutaciones, 543 muertas,
+  test strength 94 %), por encima del umbral (log de la corrida `46315197306`).
 - **Análisis estático (SonarCloud):** proyecto `martucastro_Mediconecta-DA2` conectado; el CI corre
-  `sonar:sonar` en cada push/PR y el Quality Gate (eje B) queda reflejado en el badge del README.
+  `sonar:sonar` en cada push/PR y el Quality Gate (eje B) queda reflejado en el badge del README. En
+  la corrida `46315197306`: "QUALITY GATE STATUS: PASSED".
 - **Estado de la entidad central:** `TurnoEstadoTest` cubre las 16 celdas (estado × acción); toda
   transición inválida lanza `ConflictoDeNegocioException` → 409. Cumple el criterio del eje B.
 - **Integración desplegada:** `smoke-test.sh` 120 checks (140 con `--resiliencia`), Newman 74
@@ -211,10 +216,10 @@ ejecución salen del §8 del [documento final](documento-final.md) y de corridas
 
 | Brecha | Umbral de la cátedra | Estado | Plan |
 |---|---|---|---|
-| Build con un comando (`docker compose up` ≤ 15 min) | G1, eliminatorio | **No hay `docker-compose.yml`.** Hoy el deploy es manual (WildFly + PostgreSQL). | `docker-compose.yml` con app, base, broker y mocks |
+| Build con un comando (`docker compose up` ≤ 15 min) | G1, eliminatorio | `docker-compose.yml` en `main` desde el PR #82 (29/11): `db`, `wildfly` y `recordatorios`. Falta registrar una corrida cronometrada desde un clon limpio con el smoke test en verde. | Cronometrarlo y dejar el resultado en el [ensayo de G1 a G9](ensayo-condiciones-g1-g9.md) |
 | Integración con Testcontainers | Base y broker reales en contenedor | La integración existe por `smoke-test.sh` pero no corre en CI ni usa Testcontainers para los DAO. | Testcontainers para los `*DAO` |
 | Pruebas de contrato | Validar contra OpenAPI/WSDL | El WSDL existe (`docs/obrasocial.wsdl`); falta validación automática de contrato. | Schemathesis (REST) / SoapUI (SOAP) |
-| Secretos / gitleaks en el CI | G5, eliminatorio | Se escaneó a mano (diagnóstico); falta correrlo en cada push. | gitleaks como paso del workflow |
+| Secretos / gitleaks en el CI | G6, eliminatorio | gitleaks v8.30.1 sobre todo el historial (270 commits): "no leaks found", con `.gitleaks.toml` (tres valores de demo documentados). El paso del CI está en la rama `chore/condiciones-g1-g9`, sin mergear; el `ci.yml` de `main` todavía no lo tiene (SCRUM-150, En curso). | Mergear el paso de gitleaks |
 
 ## 9. Uso de IA en el proceso de testing (declaración)
 
@@ -222,5 +227,9 @@ Se declara el uso de asistentes de IA en la generación y revisión de pruebas y
 (por ejemplo, la implementación del patrón State y su `TurnoEstadoTest`, y la redacción de estos
 documentos). Todo test generado con asistencia está revisado y firmado por un integrante (autor en
 Git), que puede explicarlo en la defensa. La IA no reemplaza evidencia: ningún "CUMPLE" de este plan
-se apoya en un dictamen de IA sin test ejecutado. El detalle por herramienta (nombre, versión,
-prompt representativo, qué se aceptó y qué se descartó) es el Entregable #7, a completar.
+se apoya en un dictamen de IA sin test ejecutado. El detalle (Entregable #7 y condición G8) está en la
+[declaración de uso de IA](declaracion-uso-de-ia.md): los modelos y commits que constan en git, el
+uso de IA dentro del producto, cómo se revisó, los casos en que algo producido con IA estaba mal y
+cómo se detectó (sección 8.1 del PDF), la tabla que completa cada integrante con nombre y versión de
+la herramienta, para qué la usó, un prompt representativo, qué salida aceptó, qué corrigió o descartó
+y cómo lo verificó, y el plan de IA por usar (sección 8.2), todavía a definir por el equipo.

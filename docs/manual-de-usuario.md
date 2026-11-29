@@ -50,6 +50,32 @@ Pedir un turno tiene dos pasos: primero lo **reservás** y después lo
 Al reservar, MediConecta consulta a tu obra social cuánto cubre. Por eso este
 paso puede tardar unos segundos.
 
+#### Si no sabés qué especialista necesitás
+
+En la misma pantalla, el panel **¿No sabés qué especialista necesitás?** te
+sugiere una especialidad a partir de lo que te pasa:
+
+1. En **Contá tus síntomas**, describí qué te pasa (hasta 1000 caracteres; el
+   contador te muestra cuántos llevás).
+2. Tocá **Sugerir especialidad**.
+3. Aparece *Te sugerimos:* con la especialidad y una explicación breve.
+
+La lista de **Profesional** pasa a mostrar solo los de esa especialidad
+(*Mostrando profesionales de…*). Para volver a verlos a todos, tocá **Ver todos
+los profesionales**. Si no hay ninguno de esa especialidad, la pantalla te lo
+avisa.
+
+Tené en cuenta:
+
+- **Si es urgente.** Si por lo que contás conviene no esperar un turno, aparece
+  un aviso que te indica ir a una guardia o llamar al 107 (emergencias).
+- **Sugerencia aproximada.** Si el asistente no está disponible en ese momento,
+  la sugerencia sale igual, pero con el aviso de que es aproximada.
+- **No es un diagnóstico.** Es una orientación automática y no reemplaza una
+  consulta médica. Tus síntomas no se guardan.
+- **Muchas consultas seguidas.** Si hacés muchas en pocos minutos, aparece
+  *Hiciste muchas consultas seguidas, probá en unos minutos.*
+
 ### 2.2 Confirmar dentro de los cinco minutos
 
 Después de reservar, el turno queda **guardado a tu nombre** y aparece una
