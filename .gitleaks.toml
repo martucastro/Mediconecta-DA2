@@ -1,5 +1,5 @@
 # Configuración de gitleaks (condición G6 del PDF de Criterios de Testing: "Sin secretos en el historial del repositorio").
-# Se usan todas las reglas por defecto. Las únicas excepciones son tres valores de demo que
+# Se usan todas las reglas por defecto. Las únicas excepciones son cuatro valores de demo que
 # están documentados a propósito y no protegen nada fuera de una instalación local:
 #   - cambiar123: contraseña de los usuarios de prueba que crea el seed (README,
 #     docker-compose.yml y los ejemplos de curl de la documentación).
@@ -7,15 +7,18 @@
 #     MEDICONECTA_JWT_SECRETO, que cada instalación reemplaza en su .env.
 #   - admin@mediconecta.com:mal: credencial incorrecta a propósito, con la que una
 #     versión anterior de deploy/smoke-test.sh comprobaba que la API responda 401.
+#   - esto-no-es-un-jwt: token inválido a propósito con el que el guion de la demo muestra
+#     que la API responde 401 ante un JWT alterado.
 # Cualquier otro hallazgo hace fallar el CI.
 
 [extend]
 useDefault = true
 
 [[allowlists]]
-description = "Valores de demo documentados (contraseña del seed, ejemplo de la clave JWT y credencial incorrecta del smoke test)"
+description = "Valores de demo documentados (contraseña del seed, ejemplo de la clave JWT, credencial incorrecta del smoke test) y token inválido de la demo"
 regexes = [
   '''cambiar123''',
   '''cambiar-por-un-valor-propio-de-32-o-mas-caracteres''',
   '''admin@mediconecta\.com:mal''',
+  '''esto-no-es-un-jwt''',
 ]
