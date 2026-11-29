@@ -92,8 +92,10 @@ describen el escenario.
 
 ## 4. Herramientas
 
-- **Backend:** JUnit 5, Mockito, Maven Surefire. Cobertura con JaCoCo; mutación con PIT
-  (`pitest-junit5-plugin`); análisis estático con SonarCloud (pendientes de integrar al CI).
+- **Backend:** JUnit 5, Mockito, Maven Surefire. Cobertura con **JaCoCo** (gate 80/70 sobre
+  `*.negocio`) y mutación con **PIT** (`pitest-junit5-plugin`, gate 60 %), ambos corriendo en el CI.
+  Análisis estático con SonarCloud, preparado en el workflow, pendiente de conexión por el dueño del
+  repo.
 - **Frontend:** Vitest (SPA React), Jest (`recordatorios`), ESLint.
 - **Integración / API:** scripts `bash` de `deploy/`, Postman + Newman.
 - **Carga:** k6 (`load-tests/`).
@@ -153,6 +155,14 @@ ejecución salen del §8 del [documento final](documento-final.md) y de corridas
 
 - **Suite unitaria verde:** `mvn test` corre **497 pruebas en 56 clases, 0 fallas** (incluye
   `TurnoEstadoTest`, la tabla de estados). SPA: 58 Vitest en 6 archivos. `recordatorios`: 27 Jest.
+- **CI (GitHub Actions):** `.github/workflows/ci.yml` corre en cada push y PR a `main` con JDK 21:
+  build completo (incluido el frontend), las tres suites (JUnit, Vitest, Jest) y los reportes de
+  JaCoCo y PIT como artefactos descargables, con el resumen de cobertura en el job.
+- **Cobertura (JaCoCo, con gate en el build):** capa de negocio **81,8 % líneas / 85,1 % ramas**,
+  por encima del umbral 80/70. Global 65,7 % / 78,8 %. La regla `jacoco:check` rompe el build si la
+  capa de negocio baja del umbral (verificado: sube el mínimo y el build falla).
+- **Mutation score (PIT, con gate 60 %):** capa de negocio **85 %** (549 mutaciones, 467 muertas,
+  test strength 96 %), por encima del umbral.
 - **Estado de la entidad central:** `TurnoEstadoTest` cubre las 16 celdas (estado × acción); toda
   transición inválida lanza `ConflictoDeNegocioException` → 409. Cumple el criterio del eje B.
 - **Integración desplegada:** `smoke-test.sh` 120 checks (140 con `--resiliencia`), Newman 74
@@ -166,13 +176,11 @@ ejecución salen del §8 del [documento final](documento-final.md) y de corridas
 
 | Brecha | Umbral de la cátedra | Estado | Plan |
 |---|---|---|---|
-| Cobertura de líneas/ramas medida en CI | ≥ 80 % / ≥ 70 % | El diagnóstico sobre un commit anterior dio 35,8 % de líneas global; alto en lo cubierto (dominio de obras sociales, facturación, telemedicina > 85 %), bajo por componentes sin tests medidos entonces. **Hay que re-medir con JaCoCo sobre el estado actual.** | Integrar JaCoCo al CI y publicar el reporte |
-| Mutation score | ≥ 60 % | Diagnóstico: 40 % global, 93 % sobre lo cubierto. Re-medir con PIT. | PIT en el pipeline |
-| CI (GitHub Actions) | G3, eliminatorio | **No existe `.github/workflows`.** | Pipeline: `mvn verify` + JaCoCo + PIT + front + gitleaks |
 | Build con un comando (`docker compose up` ≤ 15 min) | G1, eliminatorio | **No hay `docker-compose.yml`.** Hoy el deploy es manual (WildFly + PostgreSQL). | `docker-compose.yml` con app, base, broker y mocks |
 | Integración con Testcontainers | Base y broker reales en contenedor | La integración existe por `smoke-test.sh` pero no corre en CI ni usa Testcontainers para los DAO. | Testcontainers para los `*DAO` |
 | Pruebas de contrato | Validar contra OpenAPI/WSDL | El WSDL existe (`docs/obrasocial.wsdl`); falta validación automática de contrato. | Schemathesis (REST) / SoapUI (SOAP) |
-| Quality Gate SonarCloud | Aprobado | No integrado. | SonarCloud en el CI |
+| Quality Gate SonarCloud | Aprobado | **No integrado:** el workflow lo deja preparado, pero conectar el proyecto y cargar el `SONAR_TOKEN` lo tiene que hacer el dueño del repo (`martucastro`). | SonarCloud en el CI |
+| Secretos / gitleaks en el CI | G6, eliminatorio | Se escaneó a mano (diagnóstico); falta correrlo en cada push. | gitleaks como paso del workflow |
 
 ## 9. Uso de IA en el proceso de testing (declaración)
 
