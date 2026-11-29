@@ -80,6 +80,9 @@ final class CacheDeVerificaciones {
 
     /** Registra una verificacion exitosa con PBKDF2. Nunca llamarlo con una fallida. */
     void registrar(String contrasena, String hashGuardado) {
+        if (contrasena == null || hashGuardado == null) {
+            return;
+        }
         if (verificadas.size() >= MAXIMO_DE_ENTRADAS) {
             Instant ahora = reloj.instant();
             verificadas.values().removeIf(vence -> !vence.isAfter(ahora));

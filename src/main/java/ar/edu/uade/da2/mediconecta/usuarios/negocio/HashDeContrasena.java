@@ -49,6 +49,11 @@ public class HashDeContrasena implements PasswordHash {
 
     @Override
     public boolean verify(char[] contrasena, String hashGuardado) {
+        // Sin contrasena o sin hash guardado no hay nada que verificar: se
+        // rechaza sin pasar por PBKDF2 ni por la cache.
+        if (contrasena == null || hashGuardado == null) {
+            return false;
+        }
         String plana = new String(contrasena);
         if (verificadas.estaVerificada(plana, hashGuardado)) {
             return true;

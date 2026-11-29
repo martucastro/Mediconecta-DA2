@@ -127,6 +127,24 @@ class HashDeContrasenaTest {
     }
 
     @Test
+    void sinContrasenaOSinHashGuardadoSeRechazaSinLlamarAPbkdf2() {
+        assertFalse(hash.verify(null, HASH));
+        assertFalse(hash.verify(CORRECTA.toCharArray(), null));
+
+        assertEquals(0, llamadasAPbkdf2.get());
+        assertEquals(0, cache.cantidad());
+    }
+
+    @Test
+    void registrarSinContrasenaOSinHashNoGuardaNada() {
+        // Defensa propia de la cache: no depende de que el que llama ya lo haya filtrado.
+        cache.registrar(null, HASH);
+        cache.registrar(CORRECTA, null);
+
+        assertEquals(0, cache.cantidad());
+    }
+
+    @Test
     void conPbkdf2RealUnaContrasenaGeneradaSeVerificaSeRecuerdaYUnaIncorrectaNo() throws Exception {
         // El camino de produccion (constructor por defecto) tiene que usar la
         // cache: si no, cada pedido vuelve a pagar PBKDF2.
