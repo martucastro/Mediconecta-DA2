@@ -310,3 +310,17 @@ button { cursor: pointer; background: none; border: 0; }
   .entry-head { flex-wrap: wrap; gap: 8px; }
   .page-head { flex-wrap: wrap; gap: 14px; }
 }
+
+/* Especialidad por sintomas (SCRUM-144) */
+.ia-panel { gap: 14px; padding: 24px; max-width: 640px; }
+.ia-panel textarea { resize: vertical; font: inherit; }
+.ia-urgente {
+  padding: 12px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.ia-filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+@media (max-width: 720px) { .ia-panel { padding: 18px; } }

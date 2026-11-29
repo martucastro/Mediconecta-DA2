@@ -2,9 +2,11 @@ package ar.edu.uade.da2.mediconecta.usuarios.negocio;
 
 import ar.edu.uade.da2.mediconecta.comun.negocio.ConflictoDeNegocioException;
 import ar.edu.uade.da2.mediconecta.comun.negocio.DatosInvalidosException;
+import ar.edu.uade.da2.mediconecta.usuarios.datos.Especialidad;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.UsuarioDAO;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -76,6 +78,13 @@ public class ServicioDeUsuarios implements ServicioDeUsuariosLocal {
      */
     @TransactionAttribute(TransactionAttributeType.REQUIRED)
     public Usuario registrarUsuario(String nombre, String email, String rol, String contrasenaPlana) {
+        return registrarUsuario(nombre, email, rol, contrasenaPlana, null);
+    }
+
+    /** Alta con la especialidad opcional del profesional (SCRUM-144). */
+    @TransactionAttribute(TransactionAttributeType.REQUIRED)
+    public Usuario registrarUsuario(String nombre, String email, String rol, String contrasenaPlana,
+            String especialidad) {
 
         if (nombre == null || nombre.isBlank()
                 || email == null || email.isBlank()
@@ -113,6 +122,11 @@ public class ServicioDeUsuarios implements ServicioDeUsuariosLocal {
                     "Rol invalido: " + rol + ". Debe ser uno de " + ROLES_VALIDOS + ".");
         }
 
+        Especialidad laEspecialidad = especialidadDe(especialidad);
+        if (laEspecialidad != null && !ROL_PROFESIONAL.equals(rol)) {
+            throw new DatosInvalidosException("Solo un profesional puede tener especialidad.");
+        }
+
         if (!ROL_PACIENTE.equals(rol) && !contexto.isCallerInRole(ROL_ADMINISTRADOR)) {
             throw new EJBAccessException(
                     "Solo un administrador puede crear usuarios con rol " + rol + ".");
@@ -125,6 +139,7 @@ public class ServicioDeUsuarios implements ServicioDeUsuariosLocal {
 
         String hash = PasswordUtil.hash(contrasenaPlana);
         Usuario nuevoUsuario = new Usuario(nombre, email, rol, hash);
+        nuevoUsuario.setEspecialidad(laEspecialidad);
         usuarioDAO.guardar(nuevoUsuario);
         return nuevoUsuario;
     }
@@ -208,9 +223,32 @@ public class ServicioDeUsuarios implements ServicioDeUsuariosLocal {
      * Profesionales registrados, para que un paciente elija con quien sacar
      * turno. Es publico a proposito (hereda el @PermitAll de la clase): el
      * paciente lo necesita antes de reservar. La capa de presentacion es la
-     * que decide que campos salen; aca solo se filtra por rol.
+     * que decide que campos salen; aca solo se filtra por rol y, si se pide,
+     * por especialidad (SCRUM-144). Sin especialidad es la misma consulta de
+     * siempre.
      */
-    public List<Usuario> listarProfesionales() {
-        return usuarioDAO.buscarPorRol(ROL_PROFESIONAL);
+    public List<Usuario> listarProfesionales(String especialidad) {
+        Especialidad filtro = especialidadDe(especialidad);
+        if (filtro == null) {
+            return usuarioDAO.buscarPorRol(ROL_PROFESIONAL);
+        }
+        return usuarioDAO.buscarPorRolYEspecialidad(ROL_PROFESIONAL, filtro);
+    }
+
+    /**
+     * Null o vacía es "sin especialidad". Cualquier otro texto tiene que ser
+     * exactamente el nombre de una constante; si no, 400 con la lista valida
+     * (sin repetir el valor recibido).
+     */
+    static Especialidad especialidadDe(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        try {
+            return Especialidad.valueOf(valor.trim());
+        } catch (IllegalArgumentException e) {
+            throw new DatosInvalidosException(
+                    "Especialidad invalida. Debe ser una de " + Arrays.toString(Especialidad.values()) + ".");
+        }
     }
 }

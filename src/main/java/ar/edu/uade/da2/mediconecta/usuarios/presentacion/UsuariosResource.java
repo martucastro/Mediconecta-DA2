@@ -18,6 +18,7 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -49,8 +50,8 @@ public class UsuariosResource {
     @GET
     @Path("/profesionales")
     @Produces(MediaType.APPLICATION_JSON)
-    public List<ProfesionalDTO> listarProfesionales() {
-        return servicio.listarProfesionales()
+    public List<ProfesionalDTO> listarProfesionales(@QueryParam("especialidad") String especialidad) {
+        return servicio.listarProfesionales(especialidad)
                 .stream()
                 .map(ProfesionalDTO::new)
                 .collect(Collectors.toList());
@@ -76,7 +77,8 @@ public class UsuariosResource {
             throw new DatosInvalidosException("Faltan los datos del usuario");
         }
         Usuario nuevoUsuario = servicio.registrarUsuario(
-                datos.getNombre(), datos.getEmail(), datos.getRol(), datos.getContrasena());
+                datos.getNombre(), datos.getEmail(), datos.getRol(), datos.getContrasena(),
+                datos.getEspecialidad());
         return Response.status(Response.Status.CREATED)
                 .entity(new UsuarioDTO(nuevoUsuario))
                 .build();
