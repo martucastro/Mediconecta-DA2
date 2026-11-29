@@ -160,8 +160,10 @@ resultados equivalentes.
 p95 < 500 ms se logra con afinidad de CPU. Pero ninguna corrida dura 5 min: son por iteraciones
 (50 × 50 o 50 × 100). La configuración estándar de una instancia supera los 500 ms en los tres
 endpoints. El cuello de botella medido es la CPU por la verificación PBKDF2 de cada request (ver el
-README). El [PR #84](https://github.com/martucastro/Mediconecta-DA2/pull/84) (SCRUM-152, "carga
-objetivo con p95 < 500 ms y caché de verificaciones") sigue **abierto** y no está en `main`.
+README). El [PR #84](https://github.com/martucastro/Mediconecta-DA2/pull/84) (SCRUM-152), mergeado el
+29/11, deja el script con el escenario de la cátedra (50 VUs, 5 min, umbral p95 < 500 ms y errores
+< 1 %); la caché de verificaciones que mencionaba su título se quitó al pasar a JWT. La corrida de
+5 minutos con su reporte todavía está pendiente.
 
 ## 8. Estabilidad (tests inestables)
 
