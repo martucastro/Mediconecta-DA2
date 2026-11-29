@@ -27,15 +27,15 @@ conocido (condición G9).
 | Estado | Bloqueante | Crítica | Mayor | Menor | Total |
 |---|---|---|---|---|---|
 | Cerrado | 1 | 2 | 8 | 6 | 17 |
-| Abierto | 0 | 0 | 3 | 3 | 6 |
-| **Total** | **1** | **2** | **11** | **9** | **23** |
+| Abierto | 0 | 0 | 4 | 3 | 7 |
+| **Total** | **1** | **2** | **12** | **9** | **24** |
 
-**Frente a los criterios de salida:** 0 bloqueantes abiertos, 0 críticos abiertos, 3 mayores
-abiertos (DEF-11, DEF-22 y DEF-23; el máximo admitido es 3, cada uno con workaround). Cumple, sin
-margen: un mayor más deja la entrega fuera del criterio. DEF-16, DEF-18 y DEF-21 se cerraron al
+**Frente a los criterios de salida:** 0 bloqueantes abiertos, 0 críticos abiertos, **4 mayores
+abiertos** (DEF-11, DEF-22, DEF-23 y DEF-24). **Hoy NO cumple**: el máximo admitido es 3. DEF-24 ya
+está corregido en la rama `refactor/calidad-sonar`; al mergearla vuelven a quedar 3. DEF-16, DEF-18 y DEF-21 se cerraron al
 mergear el PR #101.
 
-DEF-12 a DEF-23 se registraron el 29/11/2026. Salvo DEF-17 y DEF-19, se encontraron y corrigieron ese mismo
+DEF-12 a DEF-24 se registraron el 29/11/2026. Salvo DEF-17 y DEF-19, se encontraron y corrigieron ese mismo
 día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del merge de su PR.
 
 ## Tabla
@@ -65,6 +65,7 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 | DEF-21 | Dos tests sin aserciones (SonarCloud `java:S2699`): no cuentan según la cátedra | Menor | Cerrado | PR #101 |
 | DEF-22 | Un 412 por ETag al confirmar hace que la SPA descarte un hold vigente | Mayor | Abierto | SCRUM-386 |
 | DEF-23 | Reintentar con la misma Idempotency-Key tras un pago incierto puede cobrar dos veces | Mayor | Abierto | SCRUM-387 |
+| DEF-24 | `TurnoDAO.buscarParaActualizar` lanza `OptimisticLockException` si el turno ya está cargado en la transacción | Mayor | Abierto (corregido en rama, sin mergear) | SCRUM-402 |
 
 ## Detalle
 
@@ -345,6 +346,22 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
   estado `INCIERTO` y reembolsa los duplicados (`PUT /api/pagos/{id}/reembolso`).
 - **Corrección propuesta:** corregir esos textos y rechazar la confirmación de un turno que ya tiene
   un pago `INCIERTO`.
+
+### DEF-24 — `TurnoDAO.buscarParaActualizar` lanza `OptimisticLockException` con el turno ya cargado · Mayor · Abierto (corregido en rama)
+
+- **Reproducir:** en una misma transacción, leer un turno y después pedirlo con
+  `TurnoDAO.buscarParaActualizar` (es lo que hace el barrido de `ExpiradorDeHolds`). Lo detectó el
+  test de integración contra PostgreSQL real de `TurnoDAO` (Testcontainers), en la rama
+  `refactor/calidad-sonar`.
+- **Esperado:** el DAO toma el lock pesimista y relee la fila.
+- **Obtenido:** desde el PR #79 (SCRUM-141) la entidad `Turno` tiene `@Version`; `em.find` con
+  `PESSIMISTIC_WRITE` sobre una entidad que ya está en el contexto de persistencia verifica la
+  versión y lanza `OptimisticLockException`, así que el barrido no libera ese hold.
+- **Causa raíz:** el lock se pedía con `em.find(..., PESSIMISTIC_WRITE)`; con `@Version`, Hibernate 7
+  controla la versión de la entidad ya cargada.
+- **Workaround:** el temporizador propio de cada hold lo libera al vencer; el barrido es un respaldo.
+- **Corrección:** `em.find` seguido de `em.refresh(turno, PESSIMISTIC_WRITE)`, que toma el lock y
+  relee sin ese control (rama `refactor/calidad-sonar`, commit `fb7b5df`). Se cierra al mergear.
 
 ## Lecciones aprendidas (adelanto del Entregable #8)
 
