@@ -30,7 +30,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -70,7 +69,8 @@ class ServicioDeIdempotenciaTest {
     @Mock
     private ClaveDeIdempotenciaDAO claveDAO;
 
-    @InjectMocks
+    // Se arma a mano y no con @InjectMocks: el reloj entra por el constructor,
+    // y con un constructor con argumentos Mockito ya no inyecta los campos.
     private ServicioDeIdempotencia servicio;
 
     private final AtomicInteger ejecuciones = new AtomicInteger();
@@ -79,9 +79,9 @@ class ServicioDeIdempotenciaTest {
     void preparar() throws Exception {
         Principal principal = () -> PACIENTE;
         lenient().when(contexto.getCallerPrincipal()).thenReturn(principal);
-        Field reloj = ServicioDeIdempotencia.class.getDeclaredField("reloj");
-        reloj.setAccessible(true);
-        reloj.set(servicio, Clock.fixed(AHORA.atZone(ZONA).toInstant(), ZONA));
+        servicio = new ServicioDeIdempotencia(Clock.fixed(AHORA.atZone(ZONA).toInstant(), ZONA));
+        inyectar("contexto", contexto);
+        inyectar("claveDAO", claveDAO);
     }
 
     // ---- Los dos casos de la card ---------------------------------------------
@@ -249,6 +249,13 @@ class ServicioDeIdempotenciaTest {
     }
 
     // ---- Ayudas -----------------------------------------------------------
+
+    // Lo que el contenedor inyecta por campo (@Resource, @Inject).
+    private void inyectar(String campo, Object valor) throws Exception {
+        Field field = ServicioDeIdempotencia.class.getDeclaredField(campo);
+        field.setAccessible(true);
+        field.set(servicio, valor);
+    }
 
     /** La operacion simulada: cuenta cuantas veces se ejecuto de verdad. */
     private Supplier<RespuestaGuardada> reservaDelTurno(int turnoId) {

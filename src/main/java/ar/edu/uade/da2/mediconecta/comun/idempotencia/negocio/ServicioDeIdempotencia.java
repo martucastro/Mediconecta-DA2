@@ -69,8 +69,19 @@ public class ServicioDeIdempotencia {
     @Inject
     private ClaveDeIdempotenciaDAO claveDAO;
 
-    // Ver ExpiradorDeHolds: los tests lo reemplazan por un reloj fijo.
-    private Clock reloj = Clock.systemDefaultZone();
+    // final: un @Stateless no guarda estado modificable, porque el contenedor
+    // reparte sus instancias entre pedidos (Sonar java:S8983). Los tests pasan
+    // un reloj fijo por el constructor de paquete.
+    private final Clock reloj;
+
+    // El que usa el contenedor.
+    public ServicioDeIdempotencia() {
+        this(Clock.systemDefaultZone());
+    }
+
+    ServicioDeIdempotencia(Clock reloj) {
+        this.reloj = reloj;
+    }
 
     /**
      * Ejecuta la operacion una sola vez por clave.
