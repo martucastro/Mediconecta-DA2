@@ -1,7 +1,9 @@
 package ar.edu.uade.da2.mediconecta.facturacion.negocio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,11 +22,12 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -38,6 +41,8 @@ import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
 import ar.edu.uade.da2.mediconecta.turnos.negocio.ServicioDeTurnosLocal;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 import jakarta.jms.JMSContext;
+import jakarta.jms.JMSException;
+import jakarta.jms.JMSRuntimeException;
 import jakarta.jms.JMSProducer;
 import jakarta.jms.MapMessage;
 import jakarta.jms.Queue;
@@ -63,8 +68,12 @@ class ServicioDeFacturacionTest {
     @Mock
     private JMSProducer productor;
 
-    @InjectMocks
     private ServicioDeFacturacion servicio;
+
+    @BeforeEach
+    void crearServicio() {
+        servicio = new ServicioDeFacturacion(reclamoDAO, servicioDeTurnos, canal, jmsContext, colaReclamos);
+    }
 
     // ---- anularReclamo (SCRUM-124) ------------------------------------------
 
@@ -300,6 +309,86 @@ class ServicioDeFacturacionTest {
         servicio.procesarReclamo(15L, 2);
 
         verify(canal, never()).presentarReclamo(any(), any(), any(), any());
+    }
+
+    // ---- casos borde ---------------------------------------------------------
+
+    @Test
+    void unTurnoConfirmadoInexistenteSeIgnora() {
+        when(servicioDeTurnos.obtenerTurno(40L)).thenReturn(null);
+
+        servicio.registrarReclamo(40L);
+
+        verifyNoInteractions(reclamoDAO, jmsContext);
+    }
+
+    @Test
+    void siNoSePuedeArmarElMensajeElRegistroFallaConJMSRuntimeException() throws Exception {
+        when(servicioDeTurnos.obtenerTurno(4L)).thenReturn(turno(4L, true));
+        when(reclamoDAO.buscarPorTurno(4L)).thenReturn(null);
+        doAnswer(invocacion -> {
+            invocacion.<Reclamo>getArgument(0).setId(99L);
+            return null;
+        }).when(reclamoDAO).guardar(any(Reclamo.class));
+        MapMessage mensaje = mock(MapMessage.class);
+        when(jmsContext.createMapMessage()).thenReturn(mensaje);
+        doAnswer(invocacion -> {
+            throw new JMSException("cola caida", "E-42");
+        }).when(mensaje).setLong(anyString(), anyLong());
+
+        JMSRuntimeException e = assertThrows(JMSRuntimeException.class, () -> servicio.registrarReclamo(4L));
+
+        // La excepcion de runtime revierte la transaccion: el reclamo no queda sin aviso.
+        assertEquals("cola caida", e.getMessage());
+        assertEquals("E-42", e.getErrorCode());
+        assertInstanceOf(JMSException.class, e.getCause());
+        verify(jmsContext, never()).createProducer();
+    }
+
+    @Test
+    void procesarUnReclamoInexistenteNoLlamaAlCanal() {
+        when(reclamoDAO.buscar(77L)).thenReturn(null);
+
+        servicio.procesarReclamo(77L, 1);
+
+        verifyNoInteractions(canal);
+        verify(reclamoDAO, never()).registrarIntentoFallido(anyLong(), anyString(), anyBoolean());
+    }
+
+    @Test
+    void anularSinReclamoNoCambiaNada() {
+        when(reclamoDAO.buscarPorTurno(9L)).thenReturn(null);
+
+        servicio.anularReclamo(9L);
+
+        verify(reclamoDAO, never()).cambiarEstado(anyLong(), any(), any(), anyString());
+    }
+
+    @Test
+    void anularUnReclamoEnRevisionManualSinErrorPrevioNoAgregaMotivoAnterior() {
+        when(reclamoDAO.buscarPorTurno(8L)).thenReturn(reclamo(8L, 80L, EstadoReclamo.EN_REVISION_MANUAL));
+
+        servicio.anularReclamo(8L);
+
+        verify(reclamoDAO).cambiarEstado(80L, EstadoReclamo.EN_REVISION_MANUAL,
+                EstadoReclamo.EN_REVISION_MANUAL, "El turno se cancelo: no presentar este reclamo.");
+    }
+
+    @Test
+    void elConstructorDelContenedorUsaLasMismasDependencias() {
+        List<Reclamo> reclamos = List.of(reclamo(1L, 10L, EstadoReclamo.ENVIADO));
+        when(reclamoDAO.listarTodos()).thenReturn(reclamos);
+
+        assertSame(reclamos, new ServicioDeFacturacion(reclamoDAO, servicioDeTurnos, canal, jmsContext)
+                .listarReclamos());
+    }
+
+    @Test
+    void listarReclamosDevuelveLosDelDAO() {
+        List<Reclamo> reclamos = List.of(reclamo(1L, 10L, EstadoReclamo.PENDIENTE));
+        when(reclamoDAO.listarTodos()).thenReturn(reclamos);
+
+        assertSame(reclamos, servicio.listarReclamos());
     }
 
     // ---- helpers -------------------------------------------------------------

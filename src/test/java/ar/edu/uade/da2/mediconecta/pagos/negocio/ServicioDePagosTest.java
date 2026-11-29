@@ -1,5 +1,6 @@
 package ar.edu.uade.da2.mediconecta.pagos.negocio;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -12,19 +13,19 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -72,8 +73,13 @@ class ServicioDePagosTest {
     @Mock
     private Event<CobroAprobado> cobroAprobado;
 
-    @InjectMocks
     private ServicioDePagos servicio;
+
+    @BeforeEach
+    void crearServicio() {
+        servicio = new ServicioDePagos(pagoDAO, pasarela, servicioDeUsuarios, servicioDeTurnos,
+                cobroAprobado, contexto);
+    }
 
     // ---- Cobro ---------------------------------------------------------------
 
@@ -135,9 +141,7 @@ class ServicioDePagosTest {
         when(pagoDAO.actualizar(any())).thenAnswer(i -> i.getArgument(0));
         when(pasarela.reembolsar("tx-31"))
                 .thenReturn(new ResultadoPasarela(EstadoPago.REEMBOLSADO, "tx-31"));
-        CompensacionDeCobro compensacion = new CompensacionDeCobro();
-        inyectar(compensacion, "pasarela", pasarela);
-        inyectar(compensacion, "pagoDAO", pagoDAO);
+        CompensacionDeCobro compensacion = new CompensacionDeCobro(pasarela, pagoDAO);
 
         // 1. Se cobra y la confirmacion falla despues (por ejemplo, la sala):
         //    el contenedor revierte y dispara la compensacion.
@@ -370,6 +374,123 @@ class ServicioDePagosTest {
         assertThrows(DatosInvalidosException.class, () -> servicio.cobrar(cobro("  ")));
     }
 
+    @Test
+    void unTokenDe255CaracteresSeAcepta() {
+        comoElPacienteDelTurno();
+        String token = "t".repeat(255);
+        when(pasarela.cobrar(any(), any(), any()))
+                .thenReturn(new ResultadoPasarela(EstadoPago.RECHAZADO, null));
+        when(pagoDAO.actualizarEnNuevaTransaccion(any())).thenAnswer(i -> i.getArgument(0));
+
+        servicio.cobrar(cobro(token));
+
+        verify(pasarela).cobrar(new BigDecimal("6000.00"), "ARS", token);
+    }
+
+    @Test
+    void cobrarSinTurnoEsDatoInvalido() {
+        CobroDTO datos = cobro("tok_visa_demo");
+        datos.setTurnoId(null);
+
+        DatosInvalidosException e = assertThrows(DatosInvalidosException.class, () -> servicio.cobrar(datos));
+        assertEquals("El id del turno es obligatorio.", e.getMessage());
+        verify(pagoDAO, never()).guardarEnNuevaTransaccion(any());
+    }
+
+    @Test
+    void cobrarSinMonedaEsDatoInvalido() {
+        for (String moneda : new String[] {null, "   "}) {
+            CobroDTO datos = cobro("tok_visa_demo");
+            datos.setMoneda(moneda);
+
+            DatosInvalidosException e = assertThrows(DatosInvalidosException.class, () -> servicio.cobrar(datos));
+            assertEquals("La moneda es obligatoria (por ejemplo ARS).", e.getMessage());
+        }
+    }
+
+    @Test
+    void laMonedaSeGuardaRecortadaYEnMayusculas() {
+        comoElPacienteDelTurno();
+        when(pasarela.cobrar(any(), any(), any()))
+                .thenReturn(new ResultadoPasarela(EstadoPago.RECHAZADO, null));
+        when(pagoDAO.actualizarEnNuevaTransaccion(any())).thenAnswer(i -> i.getArgument(0));
+        CobroDTO datos = cobro("tok_visa_demo");
+        datos.setMoneda(" ars ");
+
+        assertEquals("ARS", servicio.cobrar(datos).getMoneda());
+        verify(pasarela).cobrar(new BigDecimal("6000.00"), "ARS", "tok_visa_demo");
+    }
+
+    @Test
+    void unCallerQueNoSeResuelveNoPuedeCobrar() {
+        Turno turno = new Turno(null, LocalDateTime.now().plusDays(1));
+        turno.setId(TURNO);
+        Principal fantasma = () -> "fantasma@mediconecta.com";
+        when(contexto.isCallerInRole(ServicioDeUsuarios.ROL_ADMINISTRADOR)).thenReturn(false);
+        when(servicioDeTurnos.obtenerTurno(TURNO)).thenReturn(turno);
+        when(contexto.getCallerPrincipal()).thenReturn(fantasma);
+        when(servicioDeUsuarios.obtenerPorEmail("fantasma@mediconecta.com")).thenReturn(null);
+
+        EJBAccessException e = assertThrows(EJBAccessException.class,
+                () -> servicio.cobrar(cobro("tok_visa_demo")));
+        assertEquals("No se pudo resolver el usuario autenticado: fantasma@mediconecta.com", e.getMessage());
+        verify(pasarela, never()).cobrar(any(), any(), any());
+    }
+
+    @Test
+    void elProfesionalDelTurnoVeSusPagos() {
+        Usuario profesional = new Usuario("Profesional", "medico@mediconecta.com",
+                ServicioDeUsuarios.ROL_PROFESIONAL, "hash");
+        profesional.setId(5L);
+        Turno turno = new Turno(null, LocalDateTime.now().plusDays(1));
+        turno.setId(TURNO);
+        turno.setProfesional(profesional);
+        Principal principal = profesional::getEmail;
+        when(contexto.isCallerInRole(ServicioDeUsuarios.ROL_ADMINISTRADOR)).thenReturn(false);
+        when(servicioDeTurnos.obtenerTurno(TURNO)).thenReturn(turno);
+        when(contexto.getCallerPrincipal()).thenReturn(principal);
+        when(servicioDeUsuarios.obtenerPorEmail(profesional.getEmail())).thenReturn(profesional);
+        List<Pago> pagos = List.of(pago(EstadoPago.APROBADO, "tx-8"));
+        when(pagoDAO.listarPorTurno(TURNO)).thenReturn(pagos);
+
+        assertSame(pagos, servicio.listarPorTurno(TURNO));
+    }
+
+    @Test
+    void unTurnoSinPacienteNiProfesionalNoEsDeNadie() {
+        Usuario paciente = new Usuario("Paciente", "paciente@mediconecta.com",
+                ServicioDeUsuarios.ROL_PACIENTE, "hash");
+        paciente.setId(1L);
+        Turno turno = new Turno(null, LocalDateTime.now().plusDays(1));
+        turno.setId(TURNO);
+        Principal principal = paciente::getEmail;
+        when(contexto.isCallerInRole(ServicioDeUsuarios.ROL_ADMINISTRADOR)).thenReturn(false);
+        when(servicioDeTurnos.obtenerTurno(TURNO)).thenReturn(turno);
+        when(contexto.getCallerPrincipal()).thenReturn(principal);
+        when(servicioDeUsuarios.obtenerPorEmail(paciente.getEmail())).thenReturn(paciente);
+
+        EJBAccessException e = assertThrows(EJBAccessException.class, () -> servicio.listarPorTurno(TURNO));
+        assertEquals("El turno " + TURNO + " pertenece a otro paciente.", e.getMessage());
+        verify(pagoDAO, never()).listarPorTurno(any());
+    }
+
+    @Test
+    void elConstructorDelContenedorEsperaElContextoPorResource() {
+        // Sin @Resource (fuera del contenedor) no hay caller: verificar el turno falla.
+        ServicioDePagos delContenedor = new ServicioDePagos(pagoDAO, pasarela, servicioDeUsuarios,
+                servicioDeTurnos, cobroAprobado);
+
+        assertThrows(NullPointerException.class, () -> delContenedor.listarPorTurno(TURNO));
+        verifyNoInteractions(pagoDAO);
+    }
+
+    @Test
+    void losCallbacksDelCicloDeVidaSoloRegistranEnElLog() {
+        assertDoesNotThrow(servicio::inicializar);
+        assertDoesNotThrow(servicio::liberar);
+        verifyNoInteractions(pagoDAO, pasarela, contexto, servicioDeUsuarios, servicioDeTurnos, cobroAprobado);
+    }
+
     // ---- Consulta y listado --------------------------------------------------
 
     @Test
@@ -477,12 +598,6 @@ class ServicioDePagosTest {
         when(servicioDeTurnos.obtenerTurno(TURNO)).thenReturn(turno);
         when(contexto.getCallerPrincipal()).thenReturn(principal);
         when(servicioDeUsuarios.obtenerPorEmail(paciente.getEmail())).thenReturn(paciente);
-    }
-
-    private static void inyectar(Object destino, String campo, Object valor) throws Exception {
-        Field field = destino.getClass().getDeclaredField(campo);
-        field.setAccessible(true);
-        field.set(destino, valor);
     }
 
     // IDENTITY asigna el id al persistir: el mock lo simula, uno por cobro.

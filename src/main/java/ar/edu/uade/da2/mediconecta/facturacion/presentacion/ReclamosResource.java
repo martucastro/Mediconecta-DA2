@@ -1,9 +1,7 @@
 package ar.edu.uade.da2.mediconecta.facturacion.presentacion;
 
-import java.util.ArrayList;
 import java.util.List;
 
-import ar.edu.uade.da2.mediconecta.facturacion.datos.Reclamo;
 import ar.edu.uade.da2.mediconecta.facturacion.negocio.ServicioDeFacturacionLocal;
 
 import jakarta.enterprise.context.RequestScoped;
@@ -29,16 +27,22 @@ import jakarta.ws.rs.core.Response;
 @RequestScoped
 public class ReclamosResource {
 
+    private final ServicioDeFacturacionLocal servicio;
+
     @Inject
-    private ServicioDeFacturacionLocal servicio;
+    public ReclamosResource(ServicioDeFacturacionLocal servicio) {
+        this.servicio = servicio;
+    }
+
+    // El proxy del alcance de request necesita un constructor sin argumentos; no atiende pedidos.
+    protected ReclamosResource() {
+        this(null);
+    }
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public Response listar() {
-        List<ReclamoDTO> salida = new ArrayList<>();
-        for (Reclamo reclamo : servicio.listarReclamos()) {
-            salida.add(new ReclamoDTO(reclamo));
-        }
+        List<ReclamoDTO> salida = servicio.listarReclamos().stream().map(ReclamoDTO::de).toList();
         return Response.ok(salida).build();
     }
 }

@@ -51,11 +51,9 @@ public class ServicioDePagos implements ServicioDePagosLocal {
     // 200 KB se aceptaba y se mandaba a cobrar.
     private static final int MAX_TOKEN = 255;
 
-    @Inject
-    private PagoDAO pagoDAO;
+    private final PagoDAO pagoDAO;
 
-    @Inject
-    private PasarelaDePagoAdapter pasarela;
+    private final PasarelaDePagoAdapter pasarela;
 
     // Identifica al usuario autenticado. @RolesAllowed no alcanza para las reglas
     // que dependen de *cual* pago o turno se esta operando.
@@ -65,16 +63,32 @@ public class ServicioDePagos implements ServicioDePagosLocal {
     // Dependencias hacia otros componentes, siempre a traves de su fachada:
     // ServicioDeUsuarios resuelve al caller; ServicioDeTurnos dice de quien es el
     // turno. Nunca se consultan sus tablas directamente desde aca.
-    @Inject
-    private ServicioDeUsuariosLocal servicioDeUsuarios;
+    private final ServicioDeUsuariosLocal servicioDeUsuarios;
 
-    @Inject
-    private ServicioDeTurnosLocal servicioDeTurnos;
+    private final ServicioDeTurnosLocal servicioDeTurnos;
 
     // Aviso transaccional de que salio dinero: si la transaccion que cobro no
     // se confirma, CompensacionDeCobro lo devuelve (ver cobrar).
+    private final Event<CobroAprobado> cobroAprobado;
+
     @Inject
-    private Event<CobroAprobado> cobroAprobado;
+    public ServicioDePagos(PagoDAO pagoDAO, PasarelaDePagoAdapter pasarela,
+            ServicioDeUsuariosLocal servicioDeUsuarios, ServicioDeTurnosLocal servicioDeTurnos,
+            Event<CobroAprobado> cobroAprobado) {
+        this(pagoDAO, pasarela, servicioDeUsuarios, servicioDeTurnos, cobroAprobado, null);
+    }
+
+    // Para las pruebas: el contexto de llamada que el contenedor inyecta con @Resource.
+    ServicioDePagos(PagoDAO pagoDAO, PasarelaDePagoAdapter pasarela,
+            ServicioDeUsuariosLocal servicioDeUsuarios, ServicioDeTurnosLocal servicioDeTurnos,
+            Event<CobroAprobado> cobroAprobado, SessionContext contexto) {
+        this.pagoDAO = pagoDAO;
+        this.pasarela = pasarela;
+        this.servicioDeUsuarios = servicioDeUsuarios;
+        this.servicioDeTurnos = servicioDeTurnos;
+        this.cobroAprobado = cobroAprobado;
+        this.contexto = contexto;
+    }
 
     @PostConstruct
     public void inicializar() {

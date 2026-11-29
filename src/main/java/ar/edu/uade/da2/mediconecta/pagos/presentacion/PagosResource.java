@@ -1,6 +1,5 @@
 package ar.edu.uade.da2.mediconecta.pagos.presentacion;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import ar.edu.uade.da2.mediconecta.ProblemDetails;
@@ -32,11 +31,26 @@ import jakarta.ws.rs.core.UriInfo;
 @RequestScoped
 public class PagosResource {
 
-    @Inject
-    private ServicioDePagosLocal servicio;
+    private final ServicioDePagosLocal servicio;
 
     @Context
     private UriInfo uriInfo;
+
+    @Inject
+    public PagosResource(ServicioDePagosLocal servicio) {
+        this(servicio, null);
+    }
+
+    // Para las pruebas: el UriInfo que JAX-RS inyecta con @Context.
+    PagosResource(ServicioDePagosLocal servicio, UriInfo uriInfo) {
+        this.servicio = servicio;
+        this.uriInfo = uriInfo;
+    }
+
+    // El proxy del alcance de request necesita un constructor sin argumentos; no atiende pedidos.
+    protected PagosResource() {
+        this(null);
+    }
 
     // No hay POST: el copago solo se cobra dentro de la confirmacion del turno
     // (CobroAlConfirmar). Un endpoint de cobro suelto dejaba cobrar cualquier
@@ -50,16 +64,13 @@ public class PagosResource {
         if (pago == null) {
             return pagoInexistente(id);
         }
-        return Response.ok(new PagoDTO(pago)).build();
+        return Response.ok(PagoDTO.de(pago)).build();
     }
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public Response listarPorTurno(@QueryParam("turnoId") Long turnoId) {
-        List<PagoDTO> salida = new ArrayList<>();
-        for (Pago pago : servicio.listarPorTurno(turnoId)) {
-            salida.add(new PagoDTO(pago));
-        }
+        List<PagoDTO> salida = servicio.listarPorTurno(turnoId).stream().map(PagoDTO::de).toList();
         return Response.ok(salida).build();
     }
 
@@ -72,7 +83,7 @@ public class PagosResource {
         if (servicio.consultarPago(id) == null) {
             return pagoInexistente(id);
         }
-        return Response.ok(new PagoDTO(servicio.reembolsar(id))).build();
+        return Response.ok(PagoDTO.de(servicio.reembolsar(id))).build();
     }
 
     private Response pagoInexistente(Long id) {

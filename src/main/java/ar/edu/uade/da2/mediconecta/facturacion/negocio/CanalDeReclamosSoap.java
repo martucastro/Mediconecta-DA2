@@ -24,8 +24,17 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 public class CanalDeReclamosSoap implements CanalDeReclamos {
 
+    private final ServicioDeObrasSocialesLocal servicioDeObrasSociales;
+
     @Inject
-    private ServicioDeObrasSocialesLocal servicioDeObrasSociales;
+    public CanalDeReclamosSoap(ServicioDeObrasSocialesLocal servicioDeObrasSociales) {
+        this.servicioDeObrasSociales = servicioDeObrasSociales;
+    }
+
+    // El proxy del alcance de aplicacion necesita un constructor sin argumentos; no atiende llamadas.
+    protected CanalDeReclamosSoap() {
+        this(null);
+    }
 
     @Override
     public ResultadoReclamo presentarReclamo(Long turnoId, Long pacienteId,
