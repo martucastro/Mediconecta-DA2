@@ -1,5 +1,8 @@
 # MediConecta
 
+[![CI](https://github.com/martucastro/Mediconecta-DA2/actions/workflows/ci.yml/badge.svg)](https://github.com/martucastro/Mediconecta-DA2/actions/workflows/ci.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=martucastro_Mediconecta-DA2&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=martucastro_Mediconecta-DA2)
+
 Plataforma que conecta pacientes con profesionales de salud independientes y
 clínicas para turnos presenciales y telemedicina.
 
@@ -116,6 +119,23 @@ export MEDICONECTA_PACIENTE_PASSWORD=cambiar123
 set MEDICONECTA_ADMIN_PASSWORD=cambiar123
 set MEDICONECTA_PROFESIONAL_PASSWORD=cambiar123
 set MEDICONECTA_PACIENTE_PASSWORD=cambiar123
+```
+
+Definí también `MEDICONECTA_JWT_SECRETO` (SCRUM-145): es la clave con la que
+`TokenJwt` firma y verifica los JWT de sesión (HS256), y tiene que tener al
+menos 32 caracteres. Sin ella, o más corta, el despliegue falla al arrancar
+con un mensaje claro, en vez de levantar con una clave débil o adivinable. No
+va en el repo ni en ningún archivo versionado: generá un valor propio, por
+ejemplo con `openssl rand -base64 32`, y guardalo en tu entorno local.
+
+```bash
+# Linux y macOS (ejemplo; generá tu propio valor, no uses este literal)
+export MEDICONECTA_JWT_SECRETO=cambiar-por-un-valor-propio-de-32-o-mas-caracteres
+```
+
+```bat
+:: Windows (cmd)
+set MEDICONECTA_JWT_SECRETO=cambiar-por-un-valor-propio-de-32-o-mas-caracteres
 ```
 
 En la misma consola, fijá la zona horaria de la JVM. Las fechas viajan como
@@ -243,7 +263,7 @@ contenedor libere el hold vencido. Toma las contraseñas de las mismas variables
 | Opción | Qué hace |
 |---|---|
 | `--rapido` | Saltea la espera de cinco minutos del hold. |
-| `--resiliencia` | Agrega la demo de fallas del legado de la obra social (reserva 503 y reintentos del reclamo) y del proveedor de video (503). Las provoca con system properties de WildFly, así que necesita `JBOSS_CLI` con la ruta a `jboss-cli.sh` o `jboss-cli.bat`; las quita siempre al terminar, incluso si el script se interrumpe. |
+| `--resiliencia` | Agrega la demo de fallas del legado de la obra social (reserva 503 y reintentos del reclamo) y del proveedor de video (503), y la prueba de XXE del lado del cliente contra `deploy/LegadoHostil.java` (necesita `java` en el PATH). Las provoca con system properties de WildFly, así que necesita `JBOSS_CLI` con la ruta a `jboss-cli.sh` o `jboss-cli.bat`; las quita siempre al terminar, incluso si el script se interrumpe. |
 | `--reinicio` | Agrega la prueba de que no se pierden mensajes si el servidor se reinicia (SCRUM-136): corta la entrega de los dos consumidores del tópico `TurnoConfirmado`, confirma un turno, hace un `reload` de WildFly y comprueba que después aparecen la notificación (una sola) y el reclamo. También necesita `JBOSS_CLI`. Usarla con `--rapido`. |
 
 ```bash
@@ -261,7 +281,36 @@ de Postman, en cambio, generan fechas al azar y se pueden correr varias veces.
 y ahí se guardan los ids que la colección va creando.
 `deploy/MediConecta.postman_collection.json` es una colección anterior y más
 corta; también toma los ids de las respuestas, pero la de `postman/` cubre más
-casos: preferí esa.
+casos: preferí esa. Además, `deploy/MediConecta.postman_collection.json` quedó
+**desactualizada**: todavía autentica con HTTP Basic (SCRUM-145 lo reemplazó
+por JWT) y sus pedidos protegidos van a fallar con 401 contra el backend
+actual.
+
+**Pruebas de seguridad (SCRUM-153).** `deploy/security-test.sh` repite, contra
+el mismo servidor desplegado, inyección SQL/JPQL en query params, path params
+y login; XSS en el registro de usuarios y en la historia clínica (diagnóstico
+y receta); mass assignment de `id` y `rol` en el registro; entradas
+maliciosas al legado SOAP; y que los encabezados de seguridad
+(`EncabezadosDeSeguridad`) estén en respuestas normales y en los 401/403 que
+arma el contenedor. Se puede correr varias veces sobre la misma base: usa un
+sufijo de timestamp por corrida y nunca acumula intentos fallidos contra las
+cuentas semilla. No escribe tokens, contraseñas ni hashes en ningún archivo.
+
+```bash
+bash deploy/security-test.sh
+```
+
+| Opción | Qué hace |
+|---|---|
+| `--zap` | Además, corre un baseline de OWASP ZAP con Docker (`zaproxy/zap-stable`) contra la app sin autenticarse, y falla si el reporte tiene alguna alerta High. Deja el reporte HTML y JSON en `security/zap/`. Necesita Docker Desktop corriendo. |
+
+```bash
+bash deploy/security-test.sh --zap
+```
+
+El baseline de ZAP no descubre la SPA ni la API JSON como lo haría un usuario
+real (no sigue `fetch` ni las rutas de React Router); esa cobertura la da
+`deploy/security-test.sh` contra los endpoints reales, no el spider.
 
 Las pruebas de unidad corren sin servidor: 450 del backend (JUnit y Mockito),
 58 del frontend (Vitest) y 27 del componente Node.js `recordatorios` (Jest):
@@ -309,32 +358,35 @@ que lo esté indexando.
 
 #### Sesión
 
-El login (`POST /api/usuarios/login`) no crea sesión en el servidor: el frontend
-guarda el usuario y el header `Authorization: Basic` (el correo y la contraseña
-codificados en base64, que **no es un cifrado**) en `sessionStorage`, y lo manda
-en cada pedido a la API.
+El login (`POST /api/usuarios/login`) no crea sesión en el servidor: devuelve
+un JWT (SCRUM-145), firmado HS256 por `TokenJwt`, con el email como `sub`, el
+rol como `groups` y un vencimiento de 60 minutos (`mediconecta.jwt.ttlSegundos`).
+El frontend guarda el usuario y el token en `sessionStorage` y manda
+`Authorization: Bearer <token>` en cada pedido a la API.
 
-- Dura lo que dura la pestaña: sobrevive a un refresco, pero no a una pestaña
-  nueva ni a cerrar el navegador.
+- Dura lo que dura la pestaña, o hasta que el token venza (60 minutos): sobrevive
+  a un refresco, pero no a una pestaña nueva ni a cerrar el navegador.
 - Cada ruta exige un rol: un paciente que pide `/agenda` vuelve a `/home`, un
   profesional que pide `/home` vuelve a `/agenda`, y el administrador vuelve a
   `/admin`. Es solo para no mostrar
   pantallas que no le corresponden; la autorización real la hace el backend.
-- Un 401 en medio de la sesión (la credencial ya no vale) cierra la sesión y
-  vuelve al login. Esto depende de que el fetch pueda manejar la respuesta: la
-  API omite `WWW-Authenticate` cuando el pedido viene marcado con
+- Un 401 en medio de la sesión (el token venció, o ya no es válido) cierra la
+  sesión y vuelve al login. Esto depende de que el fetch pueda manejar la
+  respuesta: la API omite `WWW-Authenticate` cuando el pedido viene marcado con
   `X-Requested-With: XMLHttpRequest` (lo manda el frontend en cada llamada),
   así el navegador no abre su popup nativo de credenciales antes de que el
   código de arriba se ejecute. Un curl o un Postman que no manden ese
-  encabezado sí reciben `WWW-Authenticate`, como corresponde a HTTP Basic.
+  encabezado sí reciben `WWW-Authenticate: Bearer realm="MediConecta"`.
 - El administrador entra a `/admin`, el panel de reclamos de facturación
   (`GET /api/reclamos`): turno, monto, estado, intentos y última actualización,
   con un filtro por estado. Un reclamo aparece al confirmar un turno con
   cobertura y pasa a "Enviado" cuando la obra social lo acepta.
 
-Guardar la credencial en el navegador es lo que pide la card porque hoy el
-backend solo habla HTTP Basic. Reemplazarlo por un token con vencimiento
-requiere un cambio de backend y queda fuera de esta entrega.
+**Sin invalidación server-side.** Cerrar sesión en el frontend borra el token
+del `sessionStorage`, pero no hay sesión ni lista de revocación en el backend:
+el JWT sigue siendo válido hasta que vence por su cuenta. Es la contracara de
+no tener estado de sesión en el servidor; el vencimiento corto (60 minutos) es
+el único límite a cuánto dura un token filtrado.
 
 ---
 
@@ -346,7 +398,8 @@ Se crean solos en el primer arranque, desde
 | Correo | Rol | Variable de entorno |
 |---|---|---|
 | `admin@mediconecta.com` | ADMINISTRADOR | `MEDICONECTA_ADMIN_PASSWORD` |
-| `profesional@mediconecta.com` | PROFESIONAL | `MEDICONECTA_PROFESIONAL_PASSWORD` |
+| `profesional@mediconecta.com` | PROFESIONAL (Clínica médica) | `MEDICONECTA_PROFESIONAL_PASSWORD` |
+| `cardiologa@mediconecta.com` | PROFESIONAL (Cardiología) | `MEDICONECTA_PROFESIONAL_PASSWORD` |
 | `paciente@mediconecta.com` | PACIENTE | `MEDICONECTA_PACIENTE_PASSWORD` |
 
 Ninguna contraseña está escrita en el código. Cada una se toma de su variable de
@@ -362,6 +415,13 @@ usuarios, cambiar las variables no hace nada; hay que recrear la base.
 El correo del administrador también se puede cambiar, con
 `MEDICONECTA_ADMIN_EMAIL`.
 
+Los dos profesionales tienen especialidades distintas para que se vea el filtro
+de la sugerencia por IA (SCRUM-144). En una base sembrada antes de esa tarjeta
+no se crea la cardióloga: al desplegar, `profesional@mediconecta.com` queda con
+`CLINICA_MEDICA` si no tenía especialidad, y otro profesional lo da de alta el
+administrador con `POST /usuarios` y el campo opcional `"especialidad"` (por
+ejemplo `"CARDIOLOGIA"`).
+
 ---
 
 ## La API
@@ -369,7 +429,8 @@ El correo del administrador también se puede cambiar, con
 Base: `http://localhost:8080/mediconecta/api`
 
 Todo lo que no sea consultar disponibilidad o registrarse exige autenticación
-HTTP Basic.
+con JWT (`Authorization: Bearer <token>`, SCRUM-145): el token se obtiene con
+`POST /usuarios/login`.
 
 ### Turnos
 
@@ -485,6 +546,49 @@ $WILDFLY_HOME/bin/jboss-cli.sh --connect \
 O por la consola de administración: *Runtime → (tu servidor) → Messaging
 (ActiveMQ) → default → Queue → DLQ*.
 
+### Sugerencia de especialidad por IA (SCRUM-144)
+
+| Método | Ruta | Quién | Qué hace |
+|---|---|---|---|
+| `POST` | `/ia/especialidad` | paciente | Con `{"sintomas": "..."}` (de 1 a 1000 caracteres) sugiere una especialidad: `{"especialidad", "urgente", "explicacion", "fuente"}`, con `fuente` `IA` o `RESPALDO` |
+| `GET` | `/usuarios/profesionales?especialidad=CARDIOLOGIA` | público | Solo los profesionales de esa especialidad; sin el parámetro, todos, como siempre. Un valor desconocido da `400` |
+
+Las especialidades son `CLINICA_MEDICA`, `CARDIOLOGIA`, `DERMATOLOGIA`,
+`GASTROENTEROLOGIA`, `GINECOLOGIA`, `NEUROLOGIA`, `OFTALMOLOGIA`,
+`OTORRINOLARINGOLOGIA`, `PEDIATRIA`, `PSIQUIATRIA` y `TRAUMATOLOGIA`. El diseño
+del gateway está en el [ADR 0011](docs/adr/0011-gateway-de-ia-para-sugerir-especialidad.md).
+
+**Habilitar el modelo real.** El servidor llama a Claude solo si encuentra la
+variable de entorno `ANTHROPIC_API_KEY` al arrancar WildFly. Se define en la
+consola que lo arranca, como `MEDICONECTA_JWT_SECRETO`, y nunca va en el
+repositorio ni en un archivo versionado:
+
+```bash
+export ANTHROPIC_API_KEY=...   # Linux y macOS; set ANTHROPIC_API_KEY=... en Windows (cmd)
+```
+
+Sin la clave, la aplicación funciona en modo respaldo: cada sugerencia sale de
+un clasificador por palabras clave, con `"fuente": "RESPALDO"`. Lo mismo pasa si
+el modelo tarda más de 5 s, falla, se niega o devuelve algo fuera de la lista.
+
+Propiedades de sistema (se cambian con `jboss-cli`, como las de los otros
+sistemas externos):
+
+| Propiedad | Por defecto | Para qué |
+|---|---|---|
+| `mediconecta.ia.modelo` | `claude-opus-5-5` | Modelo que se consulta; se lee en cada llamada |
+| `mediconecta.ia.cb.umbral` | `3` | Fallas seguidas que abren el circuit breaker |
+| `mediconecta.ia.cb.abiertoMs` | `30000` | Cuánto queda abierto, en ms |
+| `mediconecta.ia.limite` | `10` | Consultas por paciente en cada ventana; después, `429` (se lee al desplegar) |
+| `mediconecta.ia.ventanaMin` | `10` | Duración de la ventana, en minutos (se lee al desplegar) |
+
+```bash
+$WILDFLY_HOME/bin/jboss-cli.sh --connect "/system-property=mediconecta.ia.modelo:add(value=claude-opus-5-5)"
+```
+
+Al modelo solo viaja el texto de los síntomas; no se guarda y el log registra
+solo la fuente, la especialidad y la latencia.
+
 ### Telemedicina
 
 | Método | Ruta | Quién | Qué hace |
@@ -579,20 +683,28 @@ formato de la operación `presentarReclamo`.
 ```bash
 BASE=http://localhost:8080/mediconecta/api
 
+# Login: devuelve el usuario y el JWT (SCRUM-145)
+PACIENTE_TOKEN=$(curl -s -H "Content-Type: application/json" \
+     -d '{"email":"paciente@mediconecta.com","contrasena":"cambiar123"}' \
+     $BASE/usuarios/login | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
+PROFESIONAL_TOKEN=$(curl -s -H "Content-Type: application/json" \
+     -d '{"email":"profesional@mediconecta.com","contrasena":"cambiar123"}' \
+     $BASE/usuarios/login | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
+
 # El profesional abre una franja (presencial, o "modalidad":"TELEMEDICINA")
-curl -u profesional@mediconecta.com:cambiar123 \
+curl -H "Authorization: Bearer $PROFESIONAL_TOKEN" \
      -H "Content-Type: application/json" \
      -d '{"fechaHora":"2027-03-15T14:30:00","modalidad":"PRESENCIAL","consultorio":"Consultorio 3"}' \
      $BASE/turnos/disponibilidad
 
 # El paciente la reserva: queda EN_HOLD por 5 minutos
-curl -u paciente@mediconecta.com:cambiar123 \
+curl -H "Authorization: Bearer $PACIENTE_TOKEN" \
      -H "Content-Type: application/json" \
      -d '{"turnoId":1}' \
      $BASE/turnos
 
 # Y la confirma antes de que venza; si tiene copago, con una tarjeta de prueba
-curl -u paciente@mediconecta.com:cambiar123 -X PUT \
+curl -H "Authorization: Bearer $PACIENTE_TOKEN" -X PUT \
      -H "Content-Type: application/json" \
      -d '{"tokenMedioDePago":"tok_visa_demo"}' \
      $BASE/turnos/1/confirmar

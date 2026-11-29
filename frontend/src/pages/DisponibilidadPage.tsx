@@ -7,11 +7,14 @@ import Paginador from './Paginador'
 import { guardarTurnoEnHold, type TurnoDTO } from '../turnoEnHold'
 import { ASSETS } from '../rutas'
 import { useTitulo } from '../useTitulo'
-
-interface ProfesionalDTO {
-  id: number
-  nombre: string
-}
+import {
+  etiquetaEspecialidad,
+  filtrarPorEspecialidad,
+  textoProfesional,
+  type Especialidad,
+  type ProfesionalDTO,
+} from '../especialidad'
+import PanelEspecialidad from './PanelEspecialidad'
 
 const DIAS_ABREV = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB']
 const DIAS_LARGO = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
@@ -62,6 +65,8 @@ export default function DisponibilidadPage() {
   const [profesionalId, setProfesionalId] = useState<number | null>(
     () => (state as { profesionalId?: number } | null)?.profesionalId ?? null,
   )
+  // Especialidad sugerida por el asistente (SCRUM-144); null = todos.
+  const [especialidad, setEspecialidad] = useState<Especialidad | null>(null)
   const [turnos, setTurnos] = useState<TurnoDTO[] | null>(null)
   const [diaSeleccionado, setDiaSeleccionado] = useState<string | null>(null)
   // La pagina es de un dia: cualquier cambio de dia (boton, otro profesional,
@@ -119,6 +124,14 @@ export default function DisponibilidadPage() {
     setError('')
   }
 
+  // Si el profesional elegido no es de la especialidad sugerida, se lo
+  // deselecciona: el select no puede mostrar una opcion que ya no lista.
+  function filtrarEspecialidad(sugerida: Especialidad) {
+    setEspecialidad(sugerida)
+    const elegido = profesionales?.find((p) => p.id === profesionalId)
+    if (elegido && elegido.especialidad !== sugerida) elegirProfesional(null)
+  }
+
   async function reservar() {
     if (!turnoSeleccionado || profesionalId === null || enviando.current) return
     enviando.current = true
@@ -159,7 +172,9 @@ export default function DisponibilidadPage() {
     }
   }
 
-  const nombreProfesional = profesionales?.find((p) => p.id === profesionalId)?.nombre
+  const profesionalElegido = profesionales?.find((p) => p.id === profesionalId)
+  const nombreProfesional = profesionalElegido?.nombre
+  const visibles = profesionales ? filtrarPorEspecialidad(profesionales, especialidad) : null
   const grupos = turnos ? agruparPorDia(turnos) : new Map<string, TurnoDTO[]>()
   const dias = [...grupos.keys()]
   const turnosDelDia = diaSeleccionado ? grupos.get(diaSeleccionado) ?? [] : []
@@ -188,6 +203,8 @@ export default function DisponibilidadPage() {
             titulo principal. */}
         <h1 className="h1">Reservar un turno</h1>
 
+        <PanelEspecialidad onSugerencia={filtrarEspecialidad} />
+
         <section className="field" style={{ maxWidth: 360 }}>
           <label htmlFor="profesional">PROFESIONAL</label>
           <select
@@ -197,11 +214,23 @@ export default function DisponibilidadPage() {
             onChange={(e) => elegirProfesional(e.target.value ? Number(e.target.value) : null)}
           >
             <option value="">Elegí un profesional</option>
-            {profesionales?.map((p) => (
-              <option key={p.id} value={p.id}>{p.nombre}</option>
+            {visibles?.map((p) => (
+              <option key={p.id} value={p.id}>{textoProfesional(p)}</option>
             ))}
           </select>
+          {especialidad && (
+            <p className="muted ia-filtro">
+              Mostrando profesionales de {etiquetaEspecialidad(especialidad)}.{' '}
+              <button type="button" className="btn" onClick={() => setEspecialidad(null)}>
+                Ver todos los profesionales
+              </button>
+            </p>
+          )}
         </section>
+
+        {especialidad && visibles?.length === 0 && profesionales && profesionales.length > 0 && (
+          <p className="muted">No hay profesionales de {etiquetaEspecialidad(especialidad)} por el momento.</p>
+        )}
 
         {profesionales === null && <p className="muted">Cargando profesionales…</p>}
         {profesionales?.length === 0 && (
@@ -217,6 +246,11 @@ export default function DisponibilidadPage() {
             <img className="avatar" src={ASSETS.avatar} alt="" />
             <div className="stack grow" style={{ gap: 5 }}>
               <h2 className="person-name">{nombreProfesional}</h2>
+              {etiquetaEspecialidad(profesionalElegido?.especialidad) && (
+                <span className="tag tag-soft" style={{ alignSelf: 'flex-start' }}>
+                  {etiquetaEspecialidad(profesionalElegido?.especialidad)}
+                </span>
+              )}
             </div>
           </article>
         )}

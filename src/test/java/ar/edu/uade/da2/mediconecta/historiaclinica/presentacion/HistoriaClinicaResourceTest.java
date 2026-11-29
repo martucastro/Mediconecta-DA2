@@ -11,8 +11,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.uade.da2.mediconecta.ProblemDetails;
 import ar.edu.uade.da2.mediconecta.historiaclinica.negocio.ServicioDeHistoriaClinicaLocal;
-import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 @ExtendWith(MockitoExtension.class)
@@ -25,14 +25,19 @@ class HistoriaClinicaResourceTest {
     private HistoriaClinicaResource recurso;
 
     @Test
-    void sinHistoriaEs404EnJson() {
-        // SCRUM-132: antes salia como texto plano.
+    void sinHistoriaEs404ComoProblemDetails() {
+        // SCRUM-132: antes salia como texto plano. SCRUM-137: ahora es RFC 9457.
         when(servicio.obtenerHistoriaDePaciente(3L)).thenReturn(null);
 
         Response respuesta = recurso.obtener(3L);
 
         assertEquals(404, respuesta.getStatus());
-        assertEquals(MediaType.APPLICATION_JSON, respuesta.getMediaType().toString());
-        assertEquals(Map.of("error", "El paciente no tiene una historia clínica abierta."), respuesta.getEntity());
+        assertEquals(ProblemDetails.CONTENT_TYPE, respuesta.getMediaType().toString());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> cuerpo = (Map<String, Object>) respuesta.getEntity();
+        assertEquals("Not Found", cuerpo.get("title"));
+        assertEquals(404, cuerpo.get("status"));
+        assertEquals("El paciente no tiene una historia clínica abierta.", cuerpo.get("detail"));
+        assertEquals("El paciente no tiene una historia clínica abierta.", cuerpo.get("error"));
     }
 }

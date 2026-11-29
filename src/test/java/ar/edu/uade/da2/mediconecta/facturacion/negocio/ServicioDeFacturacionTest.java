@@ -32,6 +32,7 @@ import ar.edu.uade.da2.mediconecta.facturacion.datos.EstadoReclamo;
 import ar.edu.uade.da2.mediconecta.facturacion.datos.Reclamo;
 import ar.edu.uade.da2.mediconecta.facturacion.datos.ReclamoDAO;
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
+import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoTestSupport;
 import ar.edu.uade.da2.mediconecta.turnos.datos.ModalidadTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
 import ar.edu.uade.da2.mediconecta.turnos.negocio.ServicioDeTurnosLocal;
@@ -178,7 +179,7 @@ class ServicioDeFacturacionTest {
         // Un TurnoConfirmado tardio o reentregado puede llegar despues de que el
         // paciente cancelo y se le reembolso: cancelar conserva la cobertura.
         Turno turno = turno(5L, true);
-        turno.setEstado(EstadoTurno.CANCELADO);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.CANCELADO);
         when(servicioDeTurnos.obtenerTurno(5L)).thenReturn(turno);
 
         servicio.registrarReclamo(5L);
@@ -309,7 +310,7 @@ class ServicioDeFacturacionTest {
         Turno turno = new Turno(null, LocalDateTime.now().plusDays(1), ModalidadTurno.PRESENCIAL, null);
         turno.setId(id);
         turno.setPaciente(paciente);
-        turno.setEstado(EstadoTurno.CONFIRMADO);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.CONFIRMADO);
         turno.setCoberturaAutorizada(coberturaAutorizada);
         turno.setCoberturaPorcentaje(new BigDecimal("70.00"));
         turno.setNumeroAutorizacion("AUT-1");

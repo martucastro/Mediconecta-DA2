@@ -40,6 +40,7 @@ import ar.edu.uade.da2.mediconecta.telemedicina.negocio.ProveedorDeVideoNoDispon
 import ar.edu.uade.da2.mediconecta.telemedicina.negocio.SalaAlConfirmar;
 import ar.edu.uade.da2.mediconecta.telemedicina.negocio.ServicioDeTelemedicinaLocal;
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
+import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoTestSupport;
 import ar.edu.uade.da2.mediconecta.turnos.datos.ModalidadTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoDAO;
@@ -182,7 +183,7 @@ class ServicioDeTurnosTest {
         autenticadoComo(profesional);
         LocalDateTime fechaHora = LocalDateTime.now().plusDays(1).withNano(0);
         Turno cancelado = new Turno(profesional, fechaHora);
-        cancelado.setEstado(EstadoTurno.CANCELADO);
+        TurnoTestSupport.forzarEstado(cancelado, EstadoTurno.CANCELADO);
         when(turnoDAO.listarPorProfesional(profesional.getId(), fechaHora.toLocalDate()))
                 .thenReturn(List.of(cancelado, new Turno(profesional, fechaHora.plusHours(1))));
 
@@ -304,7 +305,7 @@ class ServicioDeTurnosTest {
 
         ConflictoDeNegocioException e = assertThrows(ConflictoDeNegocioException.class,
                 () -> servicio.reservarTurno(14L));
-        assertEquals("El turno ya no está disponible: está reservado", e.getMessage());
+        assertEquals("No se puede reservar un turno que está reservado", e.getMessage());
     }
 
     // ---- Un hold vigente por paciente (SCRUM-132) -----------------------------
@@ -335,7 +336,7 @@ class ServicioDeTurnosTest {
         Turno vencido = turnoEnHold(18L, ModalidadTurno.PRESENCIAL);
         vencido.setInicioHold(LocalDateTime.now().minusMinutes(10));
         Turno confirmado = turnoEnHold(19L, ModalidadTurno.PRESENCIAL);
-        confirmado.setEstado(EstadoTurno.CONFIRMADO);
+        TurnoTestSupport.forzarEstado(confirmado, EstadoTurno.CONFIRMADO);
         when(turnoDAO.listarPorPaciente(paciente.getId())).thenReturn(List.of(vencido, confirmado));
 
         servicio.reservarTurno(17L);
@@ -395,7 +396,7 @@ class ServicioDeTurnosTest {
     @Test
     void otroPacienteRecibe403SinEnterarseDelEstadoDelTurno() {
         Turno turno = turnoEnHold(31L, ModalidadTurno.PRESENCIAL);
-        turno.setEstado(EstadoTurno.CONFIRMADO);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.CONFIRMADO);
         autenticadoComo(usuario(9L, "otro@mediconecta.com", ServicioDeUsuarios.ROL_PACIENTE));
         when(turnoDAO.buscarParaActualizar(31L)).thenReturn(turno);
 
@@ -414,7 +415,7 @@ class ServicioDeTurnosTest {
         ConflictoDeNegocioException e = assertThrows(ConflictoDeNegocioException.class,
                 () -> servicio.confirmarTurno(32L));
         // El estado se nombra con palabras, no con el enum.
-        assertEquals("El turno no tiene una reserva vigente: está disponible", e.getMessage());
+        assertEquals("No se puede confirmar un turno que está disponible", e.getMessage());
     }
 
     @Test
@@ -563,7 +564,7 @@ class ServicioDeTurnosTest {
     @Test
     void cancelarUnTurnoConfirmadoLoDejaCancelado() {
         Turno turno = turnoEnHoldConCobertura(42L);
-        turno.setEstado(EstadoTurno.CONFIRMADO);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.CONFIRMADO);
         prepararReserva(turno);
         when(contexto.isCallerInRole(ServicioDeUsuarios.ROL_ADMINISTRADOR)).thenReturn(false);
         when(turnoDAO.actualizar(turno)).thenReturn(turno);
@@ -595,7 +596,7 @@ class ServicioDeTurnosTest {
     @Test
     void siLaCompensacionFallaLaCancelacionEnteraSeRevierte() {
         Turno turno = turnoEnHoldConCobertura(43L);
-        turno.setEstado(EstadoTurno.CONFIRMADO);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.CONFIRMADO);
         prepararReserva(turno);
         when(contexto.isCallerInRole(ServicioDeUsuarios.ROL_ADMINISTRADOR)).thenReturn(false);
         eventoCancelacion.observadoPor(e -> {
@@ -617,7 +618,7 @@ class ServicioDeTurnosTest {
     @Test
     void cancelarUnTurnoYaCanceladoEs409() {
         Turno turno = turnoDisponible(44L);
-        turno.setEstado(EstadoTurno.CANCELADO);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.CANCELADO);
         when(turnoDAO.buscarParaActualizar(44L)).thenReturn(turno);
         // lenient: con el arreglo ya no se consulta quien llama (el turno no tiene paciente).
         Principal principal = paciente::getEmail;
@@ -707,7 +708,7 @@ class ServicioDeTurnosTest {
         Turno turno = new Turno(profesional, LocalDateTime.now().plusDays(2), modalidad, null);
         turno.setId(id);
         turno.setPaciente(paciente);
-        turno.setEstado(EstadoTurno.EN_HOLD);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.EN_HOLD);
         turno.setInicioHold(LocalDateTime.now());
         return turno;
     }

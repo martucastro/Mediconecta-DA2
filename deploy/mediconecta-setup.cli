@@ -51,9 +51,12 @@ end-if
 #
 # ESTE PASO NO ES OPCIONAL Y NO ES OBVIO.
 #
-# La autenticacion del sistema usa Jakarta Security (Soteria) con
-# @BasicAuthenticationMechanismDefinition y @DatabaseIdentityStoreDefinition,
-# declarados en usuarios/presentacion/ConfiguracionDeSeguridad.java.
+# La autenticacion del sistema usa Jakarta Security (Soteria) con un
+# HttpAuthenticationMechanism propio, AutenticacionJwt (SCRUM-145), en
+# usuarios/presentacion/AutenticacionJwt.java. Notifica el login al
+# contenedor directo (sin IdentityStore: la firma y el vencimiento del JWT
+# ya certifican la identidad), pero sigue corriendo bajo el dominio de
+# seguridad "other" de Undertow, asi que este paso sigue haciendo falta.
 #
 # Con la configuracion por defecto de WildFly, Elytron intenta autorizar contra
 # su propio realm la identidad que establecio Soteria, no la encuentra, y TODOS
@@ -173,6 +176,27 @@ if (outcome != success) of /subsystem=messaging-activemq/server=default/security
 end-if
 
 # ---------------------------------------------------------------------------
-# 7. Aplicar
+# 7. Sacar X-Powered-By de los recursos estaticos (SCRUM-153)
+#
+# ZAP encontro X-Powered-By en /mediconecta/ (index.html, los .js/.css del
+# build de Vite, logo.svg), pero no en /api/*. No es un filtro propio: viene
+# del subsystem=undertow, servlet-container=default, setting=jsp, atributo
+# x-powered-by (true por defecto de fabrica en WildFly, esto no lo puso este
+# proyecto). Ese flag hace que Undertow agregue el header a toda respuesta
+# servida por el pipeline de servlets de un deployment con soporte JSP
+# habilitado -- al servlet por defecto que sirve los estaticos tambien, no
+# solo a un *.jsp real -- y lo hace en un punto posterior al FilterChain, por
+# eso EncabezadosDeSeguridad.java no lo puede pisar ahi (si pisa el de /api,
+# porque JAX-RS no pasa por ese mismo pipeline). El guard de abajo no falla
+# si el setting ya no existe (por ejemplo, una version de WildFly que haya
+# sacado el soporte de JSP).
+# ---------------------------------------------------------------------------
+if (outcome == success) of /subsystem=undertow/servlet-container=default/setting=jsp:read-resource
+    /subsystem=undertow/servlet-container=default/setting=jsp:write-attribute( \
+        name=x-powered-by, value=false)
+end-if
+
+# ---------------------------------------------------------------------------
+# 8. Aplicar
 # ---------------------------------------------------------------------------
 reload

@@ -29,6 +29,7 @@ import ar.edu.uade.da2.mediconecta.telemedicina.datos.EstadoSesionVideo;
 import ar.edu.uade.da2.mediconecta.telemedicina.datos.SesionVideo;
 import ar.edu.uade.da2.mediconecta.telemedicina.datos.SesionVideoDAO;
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
+import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoTestSupport;
 import ar.edu.uade.da2.mediconecta.turnos.datos.ModalidadTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
 import ar.edu.uade.da2.mediconecta.turnos.negocio.ServicioDeTurnosLocal;
@@ -386,7 +387,7 @@ class ServicioDeTelemedicinaTest {
     private Turno turno(Long id, ModalidadTurno modalidad, EstadoTurno estado, Usuario pacienteDelTurno) {
         Turno turno = new Turno(profesional, LocalDateTime.now().plusDays(1), modalidad, null);
         turno.setId(id);
-        turno.setEstado(estado);
+        TurnoTestSupport.forzarEstado(turno, estado);
         turno.setPaciente(pacienteDelTurno);
         return turno;
     }

@@ -1,8 +1,13 @@
 package ar.edu.uade.da2.mediconecta.usuarios.presentacion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
+import ar.edu.uade.da2.mediconecta.usuarios.datos.Especialidad;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
+
+import jakarta.json.bind.annotation.JsonbNillable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -19,23 +24,23 @@ import org.junit.jupiter.api.Test;
 class ProfesionalDTOTest {
 
     @Test
-    void soloTieneLosCamposIdYNombre() {
+    void soloTieneLosCamposIdNombreYEspecialidad() {
         Set<String> campos = new TreeSet<>();
         for (Field campo : ProfesionalDTO.class.getDeclaredFields()) {
             campos.add(campo.getName());
         }
-        assertEquals(Set.of("id", "nombre"), campos);
+        assertEquals(Set.of("id", "nombre", "especialidad"), campos);
     }
 
     @Test
-    void soloExponeLosGettersDeIdYNombre() {
+    void soloExponeLosGettersDeIdNombreYEspecialidad() {
         Set<String> getters = new TreeSet<>();
         for (Method metodo : ProfesionalDTO.class.getDeclaredMethods()) {
             if (metodo.getName().startsWith("get")) {
                 getters.add(metodo.getName());
             }
         }
-        assertEquals(Set.of("getId", "getNombre"), getters);
+        assertEquals(Set.of("getId", "getNombre", "getEspecialidad"), getters);
     }
 
     @Test
@@ -47,5 +52,20 @@ class ProfesionalDTOTest {
 
         assertEquals(5L, dto.getId());
         assertEquals("Diego Martinez", dto.getNombre());
+        assertNull(dto.getEspecialidad());
+    }
+
+    @Test
+    void copiaLaEspecialidadDelUsuario() {
+        Usuario usuario = new Usuario("Diego Martinez", "diego@mediconecta.com", "PROFESIONAL", "hash");
+        usuario.setEspecialidad(Especialidad.NEUROLOGIA);
+
+        assertEquals(Especialidad.NEUROLOGIA, new ProfesionalDTO(usuario).getEspecialidad());
+    }
+
+    @Test
+    void laEspecialidadNulaSaleComoNullEnElJson() {
+        // Contrato: "especialidad": "<enum>" | null. JSON-B omite los null salvo @JsonbNillable.
+        assertNotNull(ProfesionalDTO.class.getAnnotation(JsonbNillable.class));
     }
 }
