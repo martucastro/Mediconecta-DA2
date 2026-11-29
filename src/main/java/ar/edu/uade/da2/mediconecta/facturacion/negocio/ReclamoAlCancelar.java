@@ -17,8 +17,17 @@ import jakarta.transaction.Transactional.TxType;
 @ApplicationScoped
 public class ReclamoAlCancelar {
 
+    private final ServicioDeFacturacionLocal servicioDeFacturacion;
+
     @Inject
-    private ServicioDeFacturacionLocal servicioDeFacturacion;
+    public ReclamoAlCancelar(ServicioDeFacturacionLocal servicioDeFacturacion) {
+        this.servicioDeFacturacion = servicioDeFacturacion;
+    }
+
+    // El proxy del alcance de aplicacion necesita un constructor sin argumentos; no atiende eventos.
+    protected ReclamoAlCancelar() {
+        this(null);
+    }
 
     @Transactional(TxType.MANDATORY)
     public void alCancelar(

@@ -19,8 +19,17 @@ import jakarta.transaction.Transactional.TxType;
 @ApplicationScoped
 public class ReembolsoAlCancelar {
 
+    private final ServicioDePagosLocal servicioDePagos;
+
     @Inject
-    private ServicioDePagosLocal servicioDePagos;
+    public ReembolsoAlCancelar(ServicioDePagosLocal servicioDePagos) {
+        this.servicioDePagos = servicioDePagos;
+    }
+
+    // El proxy del alcance de aplicacion necesita un constructor sin argumentos; no atiende eventos.
+    protected ReembolsoAlCancelar() {
+        this(null);
+    }
 
     @Transactional(TxType.MANDATORY)
     public void alCancelar(

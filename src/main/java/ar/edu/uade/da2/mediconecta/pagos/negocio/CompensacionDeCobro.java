@@ -42,11 +42,20 @@ public class CompensacionDeCobro {
 
     private static final Logger LOGGER = Logger.getLogger(CompensacionDeCobro.class.getName());
 
-    @Inject
-    private PasarelaDePagoAdapter pasarela;
+    private final PasarelaDePagoAdapter pasarela;
+
+    private final PagoDAO pagoDAO;
 
     @Inject
-    private PagoDAO pagoDAO;
+    public CompensacionDeCobro(PasarelaDePagoAdapter pasarela, PagoDAO pagoDAO) {
+        this.pasarela = pasarela;
+        this.pagoDAO = pagoDAO;
+    }
+
+    // El proxy del alcance de aplicacion necesita un constructor sin argumentos; no atiende eventos.
+    protected CompensacionDeCobro() {
+        this(null, null);
+    }
 
     public void alFallarLaTransaccion(
             @Observes(during = TransactionPhase.AFTER_FAILURE) CobroAprobado cobro) {

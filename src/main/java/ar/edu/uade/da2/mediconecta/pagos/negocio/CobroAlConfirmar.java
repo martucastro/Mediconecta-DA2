@@ -58,8 +58,18 @@ public class CobroAlConfirmar {
     // El copago se cotiza en pesos (SCRUM-91). La pasarela pide la moneda ISO.
     static final String MONEDA_COPAGO = "ARS";
 
+    private final ServicioDePagosLocal servicioDePagos;
+
     @Inject
-    private ServicioDePagosLocal servicioDePagos;
+    public CobroAlConfirmar(ServicioDePagosLocal servicioDePagos) {
+        this.servicioDePagos = servicioDePagos;
+    }
+
+    // El proxy del alcance de aplicacion necesita un constructor sin argumentos; no atiende eventos.
+    // shortcut: publico porque FallbacksConSistemaExternoCaidoTest (turnos) lo instancia; protected cuando use el otro.
+    public CobroAlConfirmar() {
+        this(null);
+    }
 
     @Transactional(TxType.MANDATORY)
     public void alConfirmar(

@@ -95,4 +95,12 @@ class CompensacionDeCobroTest {
         // propia (PagoDAO.registrarCompensacion, REQUIRES_NEW).
         assertNull(metodo.getAnnotation(Transactional.class));
     }
+
+    @Test
+    void sinDependenciasLaCompensacionIgualNoLanza() {
+        // Nadie atrapa lo que lance despues del rollback: todo termina en el log.
+        CompensacionDeCobro proxy = new CompensacionDeCobro();
+
+        assertDoesNotThrow(() -> proxy.alFallarLaTransaccion(new CobroAprobado(1L, 2L, "tx_1")));
+    }
 }

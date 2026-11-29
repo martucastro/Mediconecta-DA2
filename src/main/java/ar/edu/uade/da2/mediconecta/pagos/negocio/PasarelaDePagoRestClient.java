@@ -207,24 +207,24 @@ public class PasarelaDePagoRestClient implements PasarelaDePagoAdapter {
      * huérfano). Se trata como una respuesta inválida del partner.
      */
     static ResultadoPasarela traducir(PagoExternoResponse externa) {
-        if (externa == null || externa.getStatus() == null) {
+        if (externa == null || externa.status() == null) {
             throw new PasarelaNoDisponibleException("La pasarela devolvió una respuesta vacía.");
         }
-        return switch (externa.getStatus()) {
+        return switch (externa.status()) {
             case PagoExternoResponse.APPROVED -> {
-                if (externa.getTransactionId() == null || externa.getTransactionId().isBlank()) {
+                if (externa.transactionId() == null || externa.transactionId().isBlank()) {
                     LOGGER.warning("La pasarela aprobó un cobro sin id de transacción.");
                     throw new PasarelaNoDisponibleException(
                             "La pasarela aprobó el cobro sin id de transacción.");
                 }
-                yield new ResultadoPasarela(EstadoPago.APROBADO, externa.getTransactionId());
+                yield new ResultadoPasarela(EstadoPago.APROBADO, externa.transactionId());
             }
             case PagoExternoResponse.REJECTED ->
                     new ResultadoPasarela(EstadoPago.RECHAZADO, null);
             case PagoExternoResponse.REFUNDED ->
-                    new ResultadoPasarela(EstadoPago.REEMBOLSADO, externa.getTransactionId());
+                    new ResultadoPasarela(EstadoPago.REEMBOLSADO, externa.transactionId());
             default -> throw new PasarelaNoDisponibleException(
-                    "La pasarela devolvió un status desconocido: " + externa.getStatus() + ".");
+                    "La pasarela devolvió un status desconocido: " + externa.status() + ".");
         };
     }
 }

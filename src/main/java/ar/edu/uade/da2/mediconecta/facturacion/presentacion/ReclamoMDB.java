@@ -39,8 +39,12 @@ public class ReclamoMDB implements MessageListener {
 
     private static final Logger LOG = Logger.getLogger(ReclamoMDB.class.getName());
 
+    private final ServicioDeFacturacionLocal servicio;
+
     @Inject
-    private ServicioDeFacturacionLocal servicio;
+    public ReclamoMDB(ServicioDeFacturacionLocal servicio) {
+        this.servicio = servicio;
+    }
 
     @Override
     public void onMessage(Message mensaje) {
