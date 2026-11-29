@@ -44,4 +44,17 @@ class TurnoDTOTest {
         assertNull(dto.getCoberturaAutorizada());
         assertNull(dto.getCopago());
     }
+
+    @Test
+    void laCoberturaPendienteViajaEnElDTO() {
+        Turno turno = new Turno(null, LocalDateTime.now().plusDays(1), ModalidadTurno.PRESENCIAL, null);
+        turno.setCoberturaPendiente(true);
+
+        TurnoDTO dto = new TurnoDTO(turno);
+
+        assertTrue(dto.isCoberturaPendiente());
+        dto.setCoberturaPendiente(false);
+        assertEquals(false, dto.isCoberturaPendiente());
+        assertEquals(false, new TurnoDTO().isCoberturaPendiente());
+    }
 }
