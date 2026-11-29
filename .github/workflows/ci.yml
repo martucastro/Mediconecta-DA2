@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            recordatorios/package-lock.json
+
+      - name: Tests del frontend (Vitest)
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+
+      - name: Tests de recordatorios (Jest)
+        working-directory: recordatorios
+        run: |
+          npm ci
+          npm test
+
+      - name: Build completo + tests de backend + cobertura
+        run: mvn -B -ntp verify
+
+      - name: Resumen de cobertura
+        if: always()
+        run: |
+          CSV=target/site/jacoco/jacoco.csv
+          if [ ! -f "$CSV" ]; then
+            echo "No se generó el reporte de JaCoCo ($CSV)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          awk -F, 'NR>1{
+              lc+=$9; lm+=$8; bc+=$7; bm+=$6;
+              if ($2 ~ /negocio/) { nlc+=$9; nlm+=$8; nbc+=$7; nbm+=$6 }
+            }
+            END{
+              printf "## Cobertura (JaCoCo)\n\n";
+              printf "| Capa | Lineas | Ramas |\n";
+              printf "|---|---|---|\n";
+              printf "| Negocio (*.negocio) | %.1f%% (%d/%d) | %.1f%% (%d/%d) |\n", 100*nlc/(nlc+nlm), nlc, nlc+nlm, 100*nbc/(nbc+nbm), nbc, nbc+nbm;
+              printf "| Global | %.1f%% (%d/%d) | %.1f%% (%d/%d) |\n", 100*lc/(lc+lm), lc, lc+lm, 100*bc/(bc+bm), bc, bc+bm;
+              printf "\nUmbral de la final: lineas >= 80%%, ramas >= 70%% sobre la capa de negocio.\n";
+            }' "$CSV" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar reporte de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-report
+          path: target/site/jacoco
+          if-no-files-found: warn

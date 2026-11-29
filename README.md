@@ -1,5 +1,7 @@
 # MediConecta
 
+[![CI](https://github.com/martucastro/Mediconecta-DA2/actions/workflows/ci.yml/badge.svg)](https://github.com/martucastro/Mediconecta-DA2/actions/workflows/ci.yml)
+
 Plataforma que conecta pacientes con profesionales de salud independientes y
 clínicas para turnos presenciales y telemedicina.
 
