@@ -61,6 +61,13 @@ describe('sugerirEspecialidad', () => {
 
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock)
+    // api() reads the session from sessionStorage, which Node only provides from v25 (CI runs Node 22).
+    const datos = new Map<string, string>()
+    vi.stubGlobal('sessionStorage', {
+      getItem: (clave: string) => datos.get(clave) ?? null,
+      setItem: (clave: string, valor: string) => void datos.set(clave, valor),
+      removeItem: (clave: string) => void datos.delete(clave),
+    })
   })
 
   afterEach(() => {
