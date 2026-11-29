@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ClavesDeIdempotencia, encabezadoIfMatch } from './concurrencia'
+import { ClavesDeIdempotencia, encabezadoIfMatch, holdSigueVigente } from './concurrencia'
+import { type TurnoDTO } from './turnoEnHold'
 
 function generadorDePrueba() {
   let n = 0
@@ -48,5 +49,35 @@ describe('encabezadoIfMatch', () => {
   it('sin version no manda precondicion', () => {
     expect(encabezadoIfMatch({ version: null })).toEqual({})
     expect(encabezadoIfMatch({})).toEqual({})
+  })
+})
+
+describe('holdSigueVigente (DEF-22)', () => {
+  // "Ahora" fijo y en hora local: reservado a las 11:58, el hold vence a las 12:03.
+  const AHORA = new Date(2026, 10, 30, 12, 0, 0).getTime()
+  const reservado: TurnoDTO = {
+    id: 5, estado: 'EN_HOLD', fechaHora: '2026-12-02T09:00:00', pacienteId: 7,
+    inicioHold: '2026-11-30T11:58:00', copago: 20000, version: 1,
+  }
+
+  it('un hold que solo cambio de version (copago revalidado) sigue vigente', () => {
+    const revalidado = { ...reservado, copago: 6000, coberturaAutorizada: true, version: 2 }
+
+    expect(holdSigueVigente(reservado, revalidado, AHORA)).toBe(true)
+  })
+
+  it('un turno que ya no esta EN_HOLD no sigue', () => {
+    expect(holdSigueVigente(reservado, { ...reservado, estado: 'CONFIRMADO', version: 2 }, AHORA)).toBe(false)
+    expect(holdSigueVigente(reservado, { ...reservado, estado: 'DISPONIBLE', pacienteId: null, version: 2 }, AHORA)).toBe(false)
+  })
+
+  it('el hold de otro paciente no sigue', () => {
+    expect(holdSigueVigente(reservado, { ...reservado, pacienteId: 8, version: 2 }, AHORA)).toBe(false)
+  })
+
+  it('un hold vencido no sigue aunque el barrido todavia no lo libero', () => {
+    const vencido = { ...reservado, inicioHold: '2026-11-30T11:50:00', version: 2 }
+
+    expect(holdSigueVigente(reservado, vencido, AHORA)).toBe(false)
   })
 })

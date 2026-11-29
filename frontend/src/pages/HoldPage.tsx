@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../api'
-import { ClavesDeIdempotencia, encabezadoIfMatch } from '../concurrencia'
+import { ClavesDeIdempotencia, encabezadoIfMatch, holdSigueVigente } from '../concurrencia'
 import { aDate, formatearHora, parsearFechaHora } from '../fechas'
 import { DURACION_HOLD_MS, vencimientoDelHold } from '../proximoTurno'
-import { leerTurnoEnHold, limpiarTurnoEnHold, type TurnoDTO } from '../turnoEnHold'
+import { guardarTurnoEnHold, leerTurnoEnHold, limpiarTurnoEnHold, type TurnoDTO } from '../turnoEnHold'
 import { ASSETS } from '../rutas'
 import { useTitulo } from '../useTitulo'
 import UnirseAConsulta from './UnirseAConsulta'
@@ -29,6 +29,8 @@ type Estado = 'reservado' | 'enviando' | 'confirmado' | 'vencido'
 // se inicio sesion con otro paciente en la misma pestana): reintentar no sirve,
 // asi que se trata como un hold vencido.
 const RESERVA_AJENA = 'Esta reserva no es de tu cuenta. Elegí otro horario para reservar.'
+// DEF-22: el turno cambio (por ejemplo, el copago revalidado) pero el hold sigue.
+const TURNO_ACTUALIZADO = 'Tu turno se actualizó mientras lo tenías reservado (por ejemplo, cambió el copago). Revisá los datos y volvé a intentarlo.'
 
 function dosDigitos(n: number): string {
   return String(n).padStart(2, '0')
@@ -62,11 +64,11 @@ export default function HoldPage() {
   useTitulo('Confirmar turno')
   const navigate = useNavigate()
 
-  // El turno lo guarda la pantalla de disponibilidad al reservar (SCRUM-84):
-  // no hay un GET de un turno individual.
-  const [turno] = useState<TurnoDTO | null>(() => leerTurnoEnHold())
+  // El turno lo guarda la pantalla de disponibilidad al reservar (SCRUM-84).
+  // Se reemplaza si un 412 muestra que cambio sin perder el hold (DEF-22).
+  const [turno, setTurno] = useState<TurnoDTO | null>(() => leerTurnoEnHold())
   // El backend es quien decide de verdad: si el hold ya vencio, confirmar responde 409.
-  const [vence] = useState(() => (turno ? vencimientoDelHold(turno) ?? 0 : 0))
+  const [vence, setVence] = useState(() => (turno ? vencimientoDelHold(turno) ?? 0 : 0))
   const [restante, setRestante] = useState(() => segundosRestantes(vence))
   const [estado, setEstado] = useState<Estado>(() => (segundosRestantes(vence) > 0 ? 'reservado' : 'vencido'))
   const [error, setError] = useState('')
@@ -95,6 +97,33 @@ export default function HoldPage() {
   }, [estado, vence])
 
   if (!turno) return <Navigate to="/disponibilidad" replace />
+
+  /**
+   * Un 412 dice que la version del turno cambio, no que se perdio el hold
+   * (DEF-22): la revalidacion de cobertura (SCRUM-146) ajusta el copago de un
+   * hold vigente. Se relee el turno: si sigue siendo un hold vigente del
+   * paciente, se muestran los datos nuevos para que vuelva a intentar; si no, la
+   * reserva termino. Si no se puede releer, se trata como terminada: es lo
+   * prudente, porque no se sabe en que estado quedo.
+   */
+  async function despuesDeUn412(actual: TurnoDTO, mensaje: string) {
+    try {
+      const releido = await api<TurnoDTO>(`/turnos/${actual.id}`)
+      if (holdSigueVigente(actual, releido, Date.now())) {
+        guardarTurnoEnHold(releido)
+        setTurno(releido)
+        setVence(vencimientoDelHold(releido) ?? 0)
+        setEstado('reservado')
+        setError(TURNO_ACTUALIZADO)
+        return
+      }
+    } catch {
+      // no se pudo releer: se sigue como reserva terminada
+    }
+    limpiarTurnoEnHold()
+    setEstado('vencido')
+    setError(mensaje)
+  }
 
   async function confirmar() {
     if (!turno || estado !== 'reservado' || enviando.current) return
@@ -125,12 +154,10 @@ export default function HoldPage() {
         return
       }
       if (err instanceof ApiError && err.estado === 412) {
-        // El turno cambio desde que se reservo (SCRUM-141): vencio y se libero,
-        // o se confirmo o cancelo en otra pestaña. Lo que muestra esta pantalla
-        // ya no es el turno real, asi que no se reintenta sobre el.
-        limpiarTurnoEnHold()
-        setEstado('vencido')
-        setError(err.message)
+        // El turno cambio desde que se mostro (SCRUM-141). Puede seguir
+        // reservado con otro copago, o haber vencido, o haberse confirmado o
+        // cancelado en otra pestaña: lo decide despuesDeUn412.
+        await despuesDeUn412(turno, err.message)
         return
       }
       // Un 409 con el hold todavia corriendo es un copago rechazado: la
@@ -163,10 +190,17 @@ export default function HoldPage() {
       // precondicion cancelaba el turno confirmado (SCRUM-141). Con If-Match es 412.
       await api<TurnoDTO>(`/turnos/${turno.id}/cancelar`, { method: 'PUT', headers: encabezadoIfMatch(turno) })
     } catch (err) {
-      if (err instanceof ApiError && (err.estado === 403 || err.estado === 412)) {
+      if (err instanceof ApiError && err.estado === 412) {
+        // Si el hold sigue con otra version, se actualiza y el paciente vuelve
+        // a liberar; si se confirmo en otra pestaña, no se cancela (DEF-22).
+        await despuesDeUn412(turno, err.message)
+        enviando.current = false
+        return
+      }
+      if (err instanceof ApiError && err.estado === 403) {
         limpiarTurnoEnHold()
         setEstado('vencido')
-        setError(err.estado === 403 ? RESERVA_AJENA : err.message)
+        setError(RESERVA_AJENA)
         enviando.current = false
         return
       }
