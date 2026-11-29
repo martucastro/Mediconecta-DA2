@@ -54,7 +54,7 @@ jobs:
 
       - name: Analisis de SonarCloud (Quality Gate)
         if: env.SONAR_TOKEN != ''
-        run: mvn -B -ntp -Dskip.frontend=true sonar:sonar
+        run: mvn -B -ntp -Dskip.frontend=true sonar:sonar -Dsonar.qualitygate.wait=true
 
       - name: Resumen de cobertura
         if: always()
