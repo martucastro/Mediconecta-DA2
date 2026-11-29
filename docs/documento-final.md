@@ -449,6 +449,8 @@ Las seis primeras filas salen de la corrida de CI `46315197306` sobre `main` en 
 
 **Carga (PR #76).** `load-tests/reserva-turnos.js` (k6) mide el flujo disponibilidad → reservar → cancelar. El detalle, con todas las corridas, está en `load-tests/README.md`.
 
+**Carga objetivo (SCRUM-152).** Los Criterios de Testing piden 50 usuarios concurrentes durante 5 minutos sobre los 3 endpoints críticos, con p95 < 500 ms y menos de 1 % de errores. Es el escenario por defecto del script, y sus umbrales bajaron de 800 y 1000 ms a 500 ms. Lo que limitaba la medición 3 (p95 de 1074 ms con 50 VUs en un nodo) era PBKDF2 en cada pedido con HTTP Basic, unos 38 ms por verificación. Con JWT (SCRUM-145), PBKDF2 corre solo en el login, y cada pedido valida la firma HS256 del token. **La medición de la carga objetivo con JWT está pendiente**, y se corre contra el `docker compose` de SCRUM-148.
+
 **Mediciones 1 y 2: sin mejora.** Se corrieron una y dos instancias en la misma máquina, sin repartir la CPU. La segunda instancia no sumó throughput: todas las corridas dieron entre 28 y 32 reservas/s. Cada pedido verifica PBKDF2, y Windows (EcoQoS) confinó las dos JVM a los 4 E-cores, así que se repartieron la misma CPU.
 
 **Medición 3: dos nodos iguales.** Se armó un modelo de escalado horizontal en un i7-12700K:

@@ -1,6 +1,43 @@
-# Prueba de carga: reserva de turnos (SCRUM-119)
+# Prueba de carga: reserva de turnos (SCRUM-119 y SCRUM-152)
 
 Script de [k6](https://k6.io/) que mide el flujo de reserva de `ServicioDeTurnos`, el componente stateful del sistema, primero con una instancia de WildFly y después con el componente escalado a dos.
+
+## Carga objetivo (SCRUM-152)
+
+Viene de los Criterios de Testing del TP (eje C, "Carga"): **50 usuarios concurrentes durante 5 minutos sobre los 3 endpoints críticos, con p95 < 500 ms y una tasa de error < 1 %**, con el reporte adjunto.
+
+- **Los 3 endpoints:**
+  - `GET /api/turnos?profesionalId=` (disponibilidad);
+  - `POST /api/turnos` (reservar);
+  - `PUT /api/turnos/{id}/cancelar` (cancelar).
+
+  Son el camino que recorre cada paciente. Confirmar queda afuera a propósito: cobra el copago y crea la sala de video, así que su latencia mediría la pasarela y el proveedor de video simulados, no el sistema (ver "Qué mide").
+- **El escenario por defecto es el objetivo.** `k6 run load-tests/reserva-turnos.js`, sin variables, corre 50 usuarios virtuales constantes durante 5 minutos (`constant-vus`, sin pausas entre iteraciones).
+- **Umbrales:** p95 < 500 ms en cada uno de los 3 endpoints, `http_req_failed` < 1 % y `checks` > 99 %. Si alguno se rompe, k6 termina con código distinto de 0. Antes eran 800 ms para disponibilidad y cancelación y 1000 ms para reservar.
+
+### Qué cambió desde la medición 3
+
+En la medición 3 de SCRUM-119, con 50 VUs, el flujo dio un p95 de **1074 ms con un nodo** y de 690 ms con dos. El límite era la CPU: cada pedido con HTTP Basic verificaba la contraseña con PBKDF2 de 120.000 iteraciones (ver "Conclusión general"), que cuesta **unos 38 ms** por verificación (microbenchmark en una máquina de 8 núcleos con JDK 20). Cada iteración del flujo hace tres pedidos, así que eran tres PBKDF2 por iteración.
+
+**Con JWT (SCRUM-145) eso ya no pasa.** PBKDF2 corre una sola vez por usuario, en el login, que el script hace en `setup()`, fuera de las métricas. Cada pedido del flujo valida la firma del token con HS256, que es un HMAC: microsegundos, no decenas de milisegundos. Por eso la carga objetivo se mide sobre el código con JWT.
+
+Cuánto baja el p95 hay que medirlo. Sin PBKDF2 en cada pedido puede aparecer otro límite, como la base o el lock de la fila del turno.
+
+### Resultado de la carga objetivo
+
+**Pendiente de medir.** La medición se corre contra el `docker compose` de SCRUM-148, una vez mergeado, así cualquiera la puede repetir:
+
+```bash
+docker compose up --build                          # en una terminal
+k6 run --summary-export=load-tests/resultados/objetivo-50vus-5m.json \
+  load-tests/reserva-turnos.js                     # en otra
+```
+
+| Fecha | Entorno | VUs | Duración | disponibilidad p95 | reservar p95 | cancelar p95 | Iteraciones/s | Errores (%) | ¿Pasa? |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| | | 50 | 5 min | | | | | | |
+
+Para comparar contra los umbrales de SCRUM-119, se puede correr con `UMBRAL_P95_MS=1000`.
 
 ## Qué mide
 
@@ -38,7 +75,10 @@ Una franja por VU, y no una por iteración, hace que la agenda tenga siempre `VU
 # Corrida corta para comprobar que todo anda (2 VUs x 3 iteraciones)
 k6 run -e VUS=2 -e ITERACIONES=3 load-tests/reserva-turnos.js
 
-# Medición: 20 pacientes x 25 reservas cada uno = 500 reservas
+# Carga objetivo (SCRUM-152): 50 VUs durante 5 minutos
+k6 run --summary-export=load-tests/resultados/objetivo-50vus-5m.json load-tests/reserva-turnos.js
+
+# Por iteraciones, como en SCRUM-119: 20 pacientes x 25 reservas cada uno = 500 reservas
 k6 run -e VUS=20 -e ITERACIONES=25 \
   --summary-export=load-tests/resultados/1-instancia-20vus.json \
   load-tests/reserva-turnos.js
@@ -48,8 +88,10 @@ En Windows (cmd), cambiá `\` por `^` al final de cada línea, o escribí todo e
 
 | Variable | Default | Para qué |
 | --- | --- | --- |
-| `VUS` | `10` | Pacientes simultáneos |
-| `ITERACIONES` | `20` | Reservas por paciente (cada VU reserva y cancela siempre su misma franja) |
+| `VUS` | `50` | Pacientes simultáneos |
+| `DURACION` | `5m` | Duración de la corrida, si no se indica `ITERACIONES` |
+| `ITERACIONES` | (sin definir) | Si se indica, cada VU hace esa cantidad de reservas en vez de correr por tiempo (cada VU reserva y cancela siempre su misma franja) |
+| `UMBRAL_P95_MS` | `500` | Umbral de p95 de los 3 endpoints |
 | `BASE_URLS` | `http://localhost:8080/mediconecta/api` | Una o varias instancias, separadas por coma |
 | `PROF_EMAIL` / `PROF_PASSWORD` | `profesional@mediconecta.com` / `cambiar123` | Profesional que abre las franjas |
 | `DURACION_MAXIMA` | `10m` | Corta la medición si se cuelga |
@@ -103,7 +145,7 @@ k6 imprime un resumen al terminar. De ahí sale:
 - **Reparto:** `http_reqs{instancia:N}`, con cuántas requests del flujo atendió cada instancia de `BASE_URLS`.
 - **Flujo completo:** `flujo_reserva_completo`, en la columna `p(95)`.
 
-Umbrales de referencia (están en el script, y si se rompen k6 termina con código distinto de 0): errores < 1 %, checks > 99 %, p95 de disponibilidad y cancelación < 800 ms, p95 de reserva < 1000 ms.
+Umbrales (están en el script, y si se rompen k6 termina con código distinto de 0): errores < 1 %, checks > 99 % y p95 < 500 ms en disponibilidad, reservar y cancelar (SCRUM-152). Las mediciones de SCRUM-119 que siguen se tomaron con los umbrales anteriores: 800 ms para disponibilidad y cancelación, y 1000 ms para reservar.
 
 ## Resultados (17/11/2026)
 
