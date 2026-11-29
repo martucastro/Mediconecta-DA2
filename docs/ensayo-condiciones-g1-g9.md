@@ -222,7 +222,10 @@ numeración era incorrecta y se corrigió al contrastarla con el PDF.
 - **Evidencia hoy:** el registro suma los defectos encontrados el 29/11 (DEF-12 a DEF-21): el Jackson
   del SDK de IA, los tests del frontend que dependían de Node 25, la confiabilidad D de SonarCloud en
   el código nuevo de IA, el compose sin la clave JWT, la demo del circuit breaker con HTTP Basic, el
-  script de demo que depende de un archivo que nunca se versionó y el ADR 0002 desactualizado. El
+  script de demo que depende de un archivo que nunca se versionó, el ADR 0002 desactualizado y los
+  hallazgos de SonarCloud sobre todo el código (DEF-19 a DEF-21: campo mutable en
+  `ServicioDeUsuarios`, SQL dinámico de `ReparacionDeEsquema` justificado como falso positivo y dos
+  tests sin aserciones). El
   plan de pruebas §1 ya pone la funcionalidad de IA en alcance (PR #97), y el §8 registra el
   `docker-compose.yml`, las cifras de la corrida de CI `46315197306` y la brecha de gitleaks.
 - **Estado:** PARCIAL.
