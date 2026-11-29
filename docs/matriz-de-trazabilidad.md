@@ -5,7 +5,7 @@ title: "MediConecta - Matriz de trazabilidad"
 # Matriz de trazabilidad
 
 Primera versión para el 3.er checkpoint (30/11/2026). Responde al Entregable #2 de los
-[Criterios de Testing de la cátedra](../Criterios_Testing_TPO_Clase15.pdf): cada historia de usuario
+Criterios de Testing de la cátedra (PDF de la Clase 15, publicado en Teams): cada historia de usuario
 con sus criterios de aceptación, el o los tests automatizados que la cubren (clase o archivo) y su
 estado. Acompaña al [plan de pruebas](plan-de-pruebas.md) y al [registro de defectos](registro-de-defectos.md).
 
@@ -25,12 +25,12 @@ test asociado, o figura explícitamente como **"sin cobertura automatizada"**.
 
 | Métrica | Valor |
 |---|---|
-| HU en alcance | 30 |
-| HU con al menos un test automatizado | 29 |
+| HU en alcance | 31 (las 30 de la documentación funcional y la sugerencia de especialidad, SCRUM-144) |
+| HU con al menos un test automatizado | 30 |
 | HU sin cobertura automatizada | 1 (SPA, pantallas distintas del login) |
-| Clases de test backend (JUnit) | 56 |
-| Archivos de test SPA (Vitest) | 6 |
-| Suites `recordatorios` (Jest) | 3 |
+| Clases de test backend (JUnit) | 63 (581 pruebas; CI sobre `main` en `5dee829`, 29/11/2026) |
+| Archivos de test SPA (Vitest) | 7 (77 pruebas, misma corrida) |
+| Suites `recordatorios` (Jest) | 3 (27 pruebas, misma corrida) |
 
 ## Paciente
 
@@ -49,6 +49,7 @@ test asociado, o figura explícitamente como **"sin cobertura automatizada"**.
 | Ver sólo mis propios turnos | PACIENTE ve sus EN_HOLD/CONFIRMADO · PROFESIONAL ve su agenda con `?fecha=` · ADMIN → 403 | `ServicioDeTurnosTest`, `TurnoDTOTest` | Should | Cubierta |
 | Recibir una notificación al confirmarse mi turno | `NotificacionMDB` es 2.º suscriptor del tópico · idempotente por `turnoId` · `GET /mias` solo PACIENTE | `ServicioDeNotificacionesTest`, `NotificacionMDBTest` | Should | Cubierta |
 | Que se me cobre el copago al confirmar | `CobroAlConfirmar` cobra `copago` con el token del PUT · sin copago, confirma sin cobrar · pasarela 502 o rechazo 409 → confirmación revierte, turno sigue EN_HOLD | `CobroAlConfirmarTest`, `ServicioDeTurnosTest`, `CompensacionDeCobroTest` | Must | Cubierta |
+| Recibir una sugerencia de especialidad según mis síntomas (SCRUM-144, [ADR 0011](adr/0011-gateway-de-ia-para-sugerir-especialidad.md)) | Síntomas de 1 a 1000 caracteres → 200 con una especialidad de la lista, `urgente`, `explicacion` y `fuente` · vacíos o más de 1000 → 400 · más de 10 consultas en 10 min → 429 · signos de alarma → `urgente: true` · sin clave, timeout, error, rechazo, circuito abierto o salida inválida → clasificador de respaldo con `fuente: RESPALDO` · solo PACIENTE (profesional → 403, sin token → 401) · `/profesionales?especialidad=` filtra; valor desconocido → 400 · la SPA filtra los profesionales, alerta guardia/107 si es urgente y avisa que la sugerencia del respaldo es aproximada | `ServicioDeIATest`, `GuardrailDeSalidaTest`, `ClasificadorPorPalabrasClaveTest`, `ProveedorDeIAClaudeTest`, `IAResourceTest`, `ServicioDeUsuariosEspecialidadTest`, `UsuariosResourceTest`, `ProfesionalDTOTest`; SPA: `especialidad.test.tsx`; `deploy/smoke-test.sh` (200, 400, 403 y 401 de `/ia/especialidad`) | Must | Cubierta |
 
 ## Profesional de salud
 
@@ -87,7 +88,7 @@ test asociado, o figura explícitamente como **"sin cobertura automatizada"**.
 
 | HU | Criterios de aceptación | Tests automatizados | MoSCoW | Estado |
 |---|---|---|---|---|
-| Operar el sistema desde una interfaz web | Login conectado a la API real, redirige por rol (PR #12/#14) · **resto de pantallas con datos de prototipo (SCRUM-83 a 87, pendiente)** | SPA: `api.test.ts`, `fechas.test.ts`, `paginado.test.ts`, `historia.test.ts`, `reclamos.test.ts`, `proximoTurno.test.ts` (unitario); **login E2E manual** | Should | **Parcial / pantallas sin cobertura E2E** |
+| Operar el sistema desde una interfaz web | Login conectado a la API real, redirige por rol (PR #12/#14) · **resto de pantallas con datos de prototipo (SCRUM-83 a 87, pendiente)** | SPA: `api.test.ts`, `fechas.test.ts`, `paginado.test.ts`, `historia.test.ts`, `reclamos.test.ts`, `proximoTurno.test.ts`, `especialidad.test.tsx` (unitario); **login E2E manual** | Should | **Parcial / pantallas sin cobertura E2E** |
 | Atender o atenderse por videoconsulta | Proveedor de video simulado (`POST /api/externo/salas`, `.../telemedicina/turno/{id}`) · sala creada al confirmar un turno TELEMEDICINA · cancelar cancela la sala · enganche por SPA planificado (SCRUM-95) | `ServicioDeTelemedicinaTest`, `ProveedorDeVideoRestClientTest`, `SalaAlConfirmarTest`, `SalaAlCancelarTest`, `ProveedorDeVideoExternoResourceTest` | Could | Cubierta (backend) |
 
 ## Cobertura transversal (no atada a una sola HU)

@@ -1,5 +1,6 @@
 package ar.edu.uade.da2.mediconecta.pagos.negocio;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -79,7 +80,7 @@ class CompensacionDeCobroTest {
         doThrow(new IllegalStateException("base caida"))
                 .when(pagoDAO).registrarCompensacion(any(), any(), any());
 
-        compensacion.alFallarLaTransaccion(COBRO);
+        assertDoesNotThrow(() -> compensacion.alFallarLaTransaccion(COBRO));
     }
 
     @Test
