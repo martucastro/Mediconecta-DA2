@@ -20,7 +20,7 @@ que se cita. Lo que no se pudo medir se declara como no medido.
 | Commit evaluado | `5dee8299ac44788e314d086d7f211c8611d5691a` (`main`, merge del PR #100) |
 | Corrida de CI de referencia | [46315197306](https://github.com/martucastro/Mediconecta-DA2/actions/runs/46315197306), job `build-and-test`, conclusión `success` |
 | Fecha del informe | 29/11/2026 |
-| Responsable QA | A designar en Jira (el [ensayo de G1 a G9](ensayo-condiciones-g1-g9.md) lo deja como pendiente) |
+| Responsable QA | Luca Perez Ciccone (designado en Jira el 29/11/2026: SCRUM-385, label `qa-responsable`) |
 | Entorno CI | GitHub Actions `ubuntu`, JDK 21 (Temurin 21.0.13), Node 22 |
 | Entorno de ejecución manual | `docker compose` (`db`, `wildfly`, `recordatorios`) y WildFly 41 local |
 
@@ -160,8 +160,10 @@ resultados equivalentes.
 p95 < 500 ms se logra con afinidad de CPU. Pero ninguna corrida dura 5 min: son por iteraciones
 (50 × 50 o 50 × 100). La configuración estándar de una instancia supera los 500 ms en los tres
 endpoints. El cuello de botella medido es la CPU por la verificación PBKDF2 de cada request (ver el
-README). El [PR #84](https://github.com/martucastro/Mediconecta-DA2/pull/84) (SCRUM-152, "carga
-objetivo con p95 < 500 ms y caché de verificaciones") sigue **abierto** y no está en `main`.
+README). El [PR #84](https://github.com/martucastro/Mediconecta-DA2/pull/84) (SCRUM-152), mergeado el
+29/11, deja el script con el escenario de la cátedra (50 VUs, 5 min, umbral p95 < 500 ms y errores
+< 1 %); la caché de verificaciones que mencionaba su título se quitó al pasar a JWT. La corrida de
+5 minutos con su reporte todavía está pendiente.
 
 ## 8. Estabilidad (tests inestables)
 
@@ -189,7 +191,7 @@ Criterio: correr la suite 3 veces seguidas y obtener un resultado idéntico.
 | ZAP activo autenticado | Eje D | Solo hay baseline pasivo ([zap.yaml](../security/zap/zap.yaml): spider + passive scan). Sin High, con 3 Medium (CSP ausente o `unsafe-inline`, anti-clickjacking) y 5 Low (headers COEP/COOP/CORP, Permissions-Policy, X-Content-Type-Options) | — |
 | Paso de gitleaks en CI | G6 | No está en el `ci.yml` de `main` | SCRUM-150 (En curso) |
 | Evaluación de la IA contra el modelo real | Eje E | No medido en este informe | — |
-| Responsable QA en Jira | Sección 1 del PDF | No designado | Ensayo de G1 a G9 |
+| Responsable QA en Jira | Sección 1 del PDF | Cumplido: Luca Perez Ciccone (SCRUM-385) | — |
 
 ## 10. Evidencias
 

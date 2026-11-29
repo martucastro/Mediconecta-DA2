@@ -156,7 +156,7 @@ numeración era incorrecta y se corrigió al contrastarla con el PDF.
 - **Estado:** NO VERIFICADO.
 - **Brecha:** comprobar en Jira los casos y los defectos (y cargar los que falten); cerrar o
   actualizar SCRUM-56; pasar SCRUM-146 a Finalizado (su PR #85 ya está en `main`); revisar si SCRUM-73 (en revisión
-  desde el 16/11), SCRUM-141 y SCRUM-152 ya están hechos; verificar que haya un QA designado en Jira (sección 1 del PDF).
+  desde el 16/11), SCRUM-141 y SCRUM-152 ya están hechos; el QA responsable designado en Jira es Luca Perez Ciccone (SCRUM-385, sección 1 del PDF).
 - **Jira:** todo el equipo, cada uno sus issues.
 
 ## G6 — Sin secretos en el historial del repositorio
@@ -247,7 +247,7 @@ numeración era incorrecta y se corrigió al contrastarla con el PDF.
 | 1 | Cronometrar `docker compose up --build` desde un clon limpio, correr el smoke y registrarlo | G1 | SCRUM-148 | Luca Perez Ciccone |
 | 2 | Horario del turno y hora de corte; tag `v1.0-final` | G2 | SCRUM-149 | Juan Pablo Mantegazza |
 | 3 | Subir plan, matriz, [informe de ejecución](informe-de-ejecucion.md) y registro a Teams antes de las 13:30 | G4 | A crear | QA |
-| 4 | Casos de prueba y defectos en Jira con estado, responsable y HU; cerrar SCRUM-56; QA designado | G5 | — | Todo el equipo |
+| 4 | Casos de prueba y defectos en Jira con estado, responsable y HU (hecho el 29/11: 34 HU, 174 casos y 21 defectos con label `carga-g5`; QA responsable Luca Perez Ciccone, SCRUM-385); cerrar SCRUM-56 | G5 | — | Luca Perez Ciccone (QA) |
 | 5 | Mergear el paso de gitleaks y `.gitleaks.toml` | G6 | SCRUM-150 | mlopezscala |
 | 6 | Ensayo cronometrado del guion (ya con `docker compose`, JWT, IA y fallbacks) | G7 | SCRUM-115 | A confirmar en Jira |
 | 7 | Completar la tabla por integrante y el plan de IA (8.2) de la declaración | G8 | A crear | Cada integrante |

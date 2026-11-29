@@ -26,15 +26,17 @@ conocido (condición G9).
 
 | Estado | Bloqueante | Crítica | Mayor | Menor | Total |
 |---|---|---|---|---|---|
-| Cerrado | 1 | 2 | 7 | 4 | 14 |
-| Abierto | 0 | 0 | 2 | 5 | 7 |
-| **Total** | **1** | **2** | **9** | **9** | **21** |
+| Cerrado | 1 | 2 | 9 | 6 | 18 |
+| Abierto | 0 | 0 | 3 | 3 | 6 |
+| **Total** | **1** | **2** | **12** | **9** | **24** |
 
-**Frente a los criterios de salida:** 0 bloqueantes abiertos, 0 críticos abiertos, 2 mayores
-abiertos (≤ 3, con workaround). Cumple. DEF-16, DEF-18 y DEF-21 ya están corregidos en la rama
-`chore/condiciones-g1-g9`, pero se cuentan como abiertos hasta que lleguen a `main`.
+**Frente a los criterios de salida:** 0 bloqueantes abiertos, 0 críticos abiertos, 3 mayores
+abiertos (DEF-11, DEF-23 y DEF-24), el máximo admitido. DEF-22 se cerró con el PR #103 y DEF-24 ya
+está corregido en la rama `refactor/calidad-sonar`. El objetivo del equipo es cerrar los tres antes
+de la entrega final. DEF-16, DEF-18 y DEF-21 se cerraron al
+mergear el PR #101.
 
-DEF-12 a DEF-21 se registraron el 29/11/2026. Salvo DEF-17 y DEF-19, se encontraron y corrigieron ese mismo
+DEF-12 a DEF-24 se registraron el 29/11/2026. Salvo DEF-17 y DEF-19, se encontraron y corrigieron ese mismo
 día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del merge de su PR.
 
 ## Tabla
@@ -56,12 +58,15 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 | DEF-13 | Los tests del frontend de IA dependían de `sessionStorage` de Node 25 | Menor | Cerrado | PR #97 (SCRUM-144), commit `464e4e1` |
 | DEF-14 | Confiabilidad D de SonarCloud en el código nuevo de IA | Menor | Cerrado | PR #97 (SCRUM-144), commit `5811b40` |
 | DEF-15 | El `docker-compose.yml` no definía `MEDICONECTA_JWT_SECRETO`: el WAR no desplegaba | Bloqueante | Cerrado | PR #82 (SCRUM-148), commit `fb9369e` |
-| DEF-16 | `deploy/demo-circuit-breaker.sh` seguía usando HTTP Basic: 401 en todo | Mayor | Abierto (corregido en rama, sin mergear) | sin Jira |
+| DEF-16 | `deploy/demo-circuit-breaker.sh` seguía usando HTTP Basic: 401 en todo | Mayor | Cerrado | PR #101 |
 | DEF-17 | `demo/13-reinicio-sin-perdida.ps1` depende de `demo/_lib.ps1`, que nunca se versionó | Menor | Abierto | sin Jira |
-| DEF-18 | El ADR 0002 decía que las suscripciones del tópico no eran durables | Menor | Abierto (corregido en rama, sin mergear) | sin Jira |
+| DEF-18 | El ADR 0002 decía que las suscripciones del tópico no eran durables | Menor | Cerrado | PR #101 |
 | DEF-19 | Campo mutable `intentos` en el bean `@Stateless` `ServicioDeUsuarios` (SonarCloud `java:S8983`, Critical) | Menor | Abierto | sin Jira |
 | DEF-20 | SQL armado por concatenación en `ReparacionDeEsquema` (SonarCloud `java:S2077`, vulnerabilidad) | Menor | Cerrado | PR #85 (SCRUM-146), commit `35abe6e` |
-| DEF-21 | Dos tests sin aserciones (SonarCloud `java:S2699`): no cuentan según la cátedra | Menor | Abierto (corregido en rama, sin mergear) | sin Jira |
+| DEF-21 | Dos tests sin aserciones (SonarCloud `java:S2699`): no cuentan según la cátedra | Menor | Cerrado | PR #101 |
+| DEF-22 | Un 412 por ETag al confirmar hace que la SPA descarte un hold vigente | Mayor | Cerrado | PR #103 (SCRUM-386) |
+| DEF-23 | Reintentar con la misma Idempotency-Key tras un pago incierto puede cobrar dos veces | Mayor | Abierto | SCRUM-387 |
+| DEF-24 | `TurnoDAO.buscarParaActualizar` lanza `OptimisticLockException` si el turno ya está cargado en la transacción | Mayor | Abierto (corregido en rama, sin mergear) | SCRUM-402 |
 
 ## Detalle
 
@@ -242,7 +247,7 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 - **Evidencia:** commit `fb9369e`, antes del merge del PR #82: agrega la clave con un valor de demo y
   `ANTHROPIC_API_KEY` vacía.
 
-### DEF-16 — `deploy/demo-circuit-breaker.sh` seguía usando HTTP Basic · Mayor · Abierto (corregido en rama)
+### DEF-16 — `deploy/demo-circuit-breaker.sh` seguía usando HTTP Basic · Mayor · Cerrado (PR #101)
 
 - **Reproducir:** `bash deploy/demo-circuit-breaker.sh` contra `main`.
 - **Esperado:** la demo del circuit breaker de video (17 correctas con `SERVER_LOG` definido, 15 sin él; documento final §8).
@@ -266,7 +271,7 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 - **Workaround:** usar `deploy/smoke-test.sh --reinicio`. Cierre propuesto: versionar `_lib.ps1` o
   borrar el script.
 
-### DEF-18 — El ADR 0002 decía que las suscripciones del tópico no eran durables · Menor · Abierto (corregido en rama)
+### DEF-18 — El ADR 0002 decía que las suscripciones del tópico no eran durables · Menor · Cerrado (PR #101)
 
 - **Reproducir:** leer la consecuencia "Suscripciones no durables" del ADR 0002.
 - **Esperado:** que el ADR describa el código.
@@ -303,7 +308,7 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 - **Corrección:** aunque no era explotable, PR #85 (SCRUM-146, commit `35abe6e`) reemplazó la
   concatenación por sentencias literales, así que SonarCloud deja de marcarlo.
 
-### DEF-21 — Dos tests sin aserciones · Menor · Abierto (corregido en rama)
+### DEF-21 — Dos tests sin aserciones · Menor · Cerrado (PR #101)
 
 - **Reproducir:** SonarCloud, regla `java:S2699`, en
   `ExpiradorDeHoldsTest.siElTemporizadorDelTurnoDesapareceAntesDeCancelarloNoFalla` y
@@ -312,6 +317,54 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 - **Obtenido:** ambos solo ejecutaban el método y pasaban si no saltaba una excepción.
 - **Corrección:** en la rama `chore/condiciones-g1-g9`, los dos usan `assertDoesNotThrow`, que es lo que
   realmente prueban. Se cierra al mergear.
+
+### DEF-22 — Un 412 por ETag al confirmar hace que la SPA descarte un hold vigente · Mayor · Cerrado
+
+- **Reproducir:** reservar un turno cuya cobertura quedó pendiente (legado de la obra social caído al
+  reservar, PR #85); esperar a que `RevalidadorDeCoberturas` (cada 10 s) la revalide; confirmar desde
+  la pantalla del hold.
+- **Esperado:** la SPA recarga el turno y muestra el copago actualizado para confirmar.
+- **Obtenido:** la revalidación cambia la versión del turno, el `PUT /confirmar` con el `If-Match`
+  viejo responde 412 (correcto: cambió el copago) y `HoldPage.tsx` (líneas 127 a 134) descarta la
+  reserva, que sigue vigente, y la muestra como vencida.
+- **Causa raíz:** el PR #79 (SCRUM-141) agregó ETag y no contempló que un proceso del servidor cambie
+  el turno durante el hold.
+- **Workaround:** volver a la disponibilidad y reservar el mismo turno de nuevo (sigue a nombre del
+  paciente hasta que vence el hold).
+- **Corrección:** PR #103 (SCRUM-386). Ante un 412, `HoldPage` relee el turno con `GET /turnos/{id}`; si
+  sigue siendo un hold vigente del paciente (`holdSigueVigente`), muestra los datos nuevos y permite
+  reintentar; si no, la reserva termina como antes.
+
+### DEF-23 — Reintentar con la misma Idempotency-Key tras un pago incierto puede cobrar dos veces · Mayor · Abierto
+
+- **Reproducir:** confirmar un turno con copago cuando la pasarela no responde a tiempo
+  (`CobroInciertoException`, 502) y reintentar la confirmación con la misma `Idempotency-Key`.
+- **Esperado:** el reintento no vuelve a cobrar, como dicen `frontend/src/concurrencia.ts:25`,
+  `README.md` y `ServicioDeIdempotencia.java:120`.
+- **Obtenido:** la idempotencia solo guarda respuestas exitosas; ante el 502 la transacción se
+  revierte junto con la clave, y el reintento vuelve a llamar a la pasarela. Si el primer cobro se
+  había hecho, el paciente paga dos veces.
+- **Causa raíz:** el riesgo es anterior al PR #79; el PR agregó documentación que afirma lo contrario.
+- **Workaround:** no reintentar tras un 502 en la confirmación; el administrador revisa los pagos en
+  estado `INCIERTO` y reembolsa los duplicados (`PUT /api/pagos/{id}/reembolso`).
+- **Corrección propuesta:** corregir esos textos y rechazar la confirmación de un turno que ya tiene
+  un pago `INCIERTO`.
+
+### DEF-24 — `TurnoDAO.buscarParaActualizar` lanza `OptimisticLockException` con el turno ya cargado · Mayor · Abierto (corregido en rama)
+
+- **Reproducir:** en una misma transacción, leer un turno y después pedirlo con
+  `TurnoDAO.buscarParaActualizar` (es lo que hace el barrido de `ExpiradorDeHolds`). Lo detectó el
+  test de integración contra PostgreSQL real de `TurnoDAO` (Testcontainers), en la rama
+  `refactor/calidad-sonar`.
+- **Esperado:** el DAO toma el lock pesimista y relee la fila.
+- **Obtenido:** desde el PR #79 (SCRUM-141) la entidad `Turno` tiene `@Version`; `em.find` con
+  `PESSIMISTIC_WRITE` sobre una entidad que ya está en el contexto de persistencia verifica la
+  versión y lanza `OptimisticLockException`, así que el barrido no libera ese hold.
+- **Causa raíz:** el lock se pedía con `em.find(..., PESSIMISTIC_WRITE)`; con `@Version`, Hibernate 7
+  controla la versión de la entidad ya cargada.
+- **Workaround:** el temporizador propio de cada hold lo libera al vencer; el barrido es un respaldo.
+- **Corrección:** `em.find` seguido de `em.refresh(turno, PESSIMISTIC_WRITE)`, que toma el lock y
+  relee sin ese control (rama `refactor/calidad-sonar`, commit `fb7b5df`). Se cierra al mergear.
 
 ## Lecciones aprendidas (adelanto del Entregable #8)
 
