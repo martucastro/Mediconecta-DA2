@@ -82,7 +82,7 @@ class TurnoDTOTest {
 
         assertEquals(new TurnoDTO(15L, fechaHora, null, 2L, "Dra. Ana Gómez", 1L, "Juan Pérez",
                 inicioHold, "TELEMEDICINA", "Sala virtual", false, BigDecimal.ZERO,
-                new BigDecimal("12000.00"), "AUT-9", false), dto);
+                new BigDecimal("12000.00"), "AUT-9", null, false), dto);
     }
 
     @Test

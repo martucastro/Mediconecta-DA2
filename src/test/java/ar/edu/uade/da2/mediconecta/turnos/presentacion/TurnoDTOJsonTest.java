@@ -71,4 +71,12 @@ class TurnoDTOJsonTest {
 
         assertEquals("{\"coberturaPendiente\":false}", jsonb.toJson(new TurnoDTO(turno)));
     }
+
+    @Test
+    void laVersionDelEtagViajaComoPropiedadVersion() {
+        TurnoDTO dto = new TurnoDTO(null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, 3L, false);
+
+        assertEquals("{\"coberturaPendiente\":false,\"version\":3}", jsonb.toJson(dto));
+    }
 }

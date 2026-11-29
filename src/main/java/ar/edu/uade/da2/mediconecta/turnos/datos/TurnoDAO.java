@@ -24,6 +24,18 @@ public class TurnoDAO {
         return em.merge(turno);
     }
 
+    /**
+     * Manda a la base los cambios pendientes del contexto de persistencia.
+     *
+     * JPA incrementa la @Version recien al hacer flush, que por defecto pasa en
+     * el commit. Quien devuelve el turno en la misma llamada (y arma su ETag con
+     * esa version) tiene que forzarlo antes: si no, el ETag sale con la version
+     * anterior y el If-Match siguiente del cliente falla con 412 siempre.
+     */
+    public void sincronizar() {
+        em.flush();
+    }
+
     public Turno buscarPorId(Long id) {
         return em.find(Turno.class, id);
     }
@@ -37,22 +49,24 @@ public class TurnoDAO {
      * a los que compiten por la misma fila, asi que el segundo lee el estado ya
      * actualizado y su validacion falla como corresponde.
      *
-     * Despues del lock se relee la fila (refresh). Si el turno ya estaba en el
-     * contexto de persistencia (el barrido de ExpiradorDeHolds lo cargo con su
-     * consulta), em.find toma el lock pero devuelve esa copia vieja, y Turno no
-     * tiene @Version que lo detecte: el barrido veia EN_HOLD un turno que otro
-     * pedido acababa de confirmar y lo devolvia a DISPONIBLE. Ningun llamador
-     * tiene cambios sin guardar sobre el turno al pedir el lock, asi que el
-     * refresh no pisa nada.
+     * El lock se toma con el refresh, que relee la fila. Si el turno ya estaba
+     * en el contexto de persistencia (el barrido de ExpiradorDeHolds lo cargo
+     * con su consulta), em.find devuelve esa copia vieja: el barrido veia
+     * EN_HOLD un turno que otro pedido acababa de confirmar y lo devolvia a
+     * DISPONIBLE. Con @Version (SCRUM-141) un em.find con lock sobre esa copia
+     * compara la version y falla con OptimisticLockException; el refresh con
+     * lock no compara: trae la version vigente y bloquea la fila. Ningun
+     * llamador tiene cambios sin guardar sobre el turno al pedir el lock, asi
+     * que el refresh no pisa nada.
      *
      * Se usa solo en reservar, confirmar, cancelar y liberar holds. Las
      * consultas de lectura siguen usando buscarPorId sin lock, porque no
      * deciden nada.
      */
     public Turno buscarParaActualizar(Long id) {
-        Turno turno = em.find(Turno.class, id, LockModeType.PESSIMISTIC_WRITE);
+        Turno turno = em.find(Turno.class, id);
         if (turno != null) {
-            em.refresh(turno);
+            em.refresh(turno, LockModeType.PESSIMISTIC_WRITE);
         }
         return turno;
     }

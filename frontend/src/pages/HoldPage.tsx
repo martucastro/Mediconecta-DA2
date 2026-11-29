@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../api'
+import { ClavesDeIdempotencia, encabezadoIfMatch } from '../concurrencia'
 import { aDate, formatearHora, parsearFechaHora } from '../fechas'
 import { DURACION_HOLD_MS, vencimientoDelHold } from '../proximoTurno'
 import { leerTurnoEnHold, limpiarTurnoEnHold, type TurnoDTO } from '../turnoEnHold'
@@ -75,6 +76,9 @@ export default function HoldPage() {
   // deshabilite. Sin esto se mandan dos PUT y el 409 del segundo podria pisar
   // el "confirmado" del primero.
   const enviando = useRef(false)
+  // Idempotency-Key de la confirmacion (SCRUM-141): un reintento tras un corte
+  // de red no cobra dos veces el copago.
+  const clavesDeConfirmacion = useRef(new ClavesDeIdempotencia())
 
   // La cuenta regresiva solo corre mientras el turno sigue reservado.
   useEffect(() => {
@@ -97,12 +101,20 @@ export default function HoldPage() {
     enviando.current = true
     setEstado('enviando')
     setError('')
+    // El medio de pago es parte de la operacion: si el paciente lo cambia
+    // despues de un rechazo, el reintento es otro pedido con otra clave.
+    const operacion = `confirmar:${turno.id}:${tokenMedioDePago}`
     try {
       // El token viaja siempre: sin copago el backend lo ignora.
       await api<TurnoDTO>(`/turnos/${turno.id}/confirmar`, {
         method: 'PUT',
+        headers: {
+          'Idempotency-Key': clavesDeConfirmacion.current.para(operacion),
+          ...encabezadoIfMatch(turno),
+        },
         body: JSON.stringify({ tokenMedioDePago }),
       })
+      clavesDeConfirmacion.current.olvidar(operacion)
       limpiarTurnoEnHold()
       setEstado('confirmado')
     } catch (err) {
@@ -110,6 +122,15 @@ export default function HoldPage() {
         limpiarTurnoEnHold()
         setEstado('vencido')
         setError(RESERVA_AJENA)
+        return
+      }
+      if (err instanceof ApiError && err.estado === 412) {
+        // El turno cambio desde que se reservo (SCRUM-141): vencio y se libero,
+        // o se confirmo o cancelo en otra pestaña. Lo que muestra esta pantalla
+        // ya no es el turno real, asi que no se reintenta sobre el.
+        limpiarTurnoEnHold()
+        setEstado('vencido')
+        setError(err.message)
         return
       }
       // Un 409 con el hold todavia corriendo es un copago rechazado: la
@@ -138,12 +159,14 @@ export default function HoldPage() {
     setEstado('enviando')
     setError('')
     try {
-      await api<TurnoDTO>(`/turnos/${turno.id}/cancelar`, { method: 'PUT' })
+      // If-Match: si el turno se confirmo en otra pestaña, liberar sin
+      // precondicion cancelaba el turno confirmado (SCRUM-141). Con If-Match es 412.
+      await api<TurnoDTO>(`/turnos/${turno.id}/cancelar`, { method: 'PUT', headers: encabezadoIfMatch(turno) })
     } catch (err) {
-      if (err instanceof ApiError && err.estado === 403) {
+      if (err instanceof ApiError && (err.estado === 403 || err.estado === 412)) {
         limpiarTurnoEnHold()
         setEstado('vencido')
-        setError(RESERVA_AJENA)
+        setError(err.estado === 403 ? RESERVA_AJENA : err.message)
         enviando.current = false
         return
       }

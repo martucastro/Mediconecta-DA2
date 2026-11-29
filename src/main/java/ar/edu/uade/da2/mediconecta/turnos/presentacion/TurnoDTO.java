@@ -33,6 +33,9 @@ public record TurnoDTO(
         BigDecimal coberturaPorcentaje,
         BigDecimal copago,
         String numeroAutorizacion,
+        // La misma version que va en el ETag (SCRUM-141): el frontend la usa para
+        // armar el If-Match de confirmar y cancelar sin leer encabezados.
+        Long version,
         boolean coberturaPendiente) {
 
     public TurnoDTO(Turno turno) {
@@ -50,6 +53,7 @@ public record TurnoDTO(
                 turno.getCoberturaPorcentaje(),
                 turno.getCopago(),
                 turno.getNumeroAutorizacion(),
+                turno.getVersion(),
                 turno.isCoberturaPendiente());
     }
 
