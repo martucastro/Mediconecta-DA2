@@ -182,7 +182,7 @@ ejecución salen del §8 del [documento final](documento-final.md) y de corridas
 | Build con un comando (`docker compose up` ≤ 15 min) | G1, eliminatorio | **No hay `docker-compose.yml`.** Hoy el deploy es manual (WildFly + PostgreSQL). | `docker-compose.yml` con app, base, broker y mocks |
 | Integración con Testcontainers | Base y broker reales en contenedor | La integración existe por `smoke-test.sh` pero no corre en CI ni usa Testcontainers para los DAO. | Testcontainers para los `*DAO` |
 | Pruebas de contrato | Validar contra OpenAPI/WSDL | El WSDL existe (`docs/obrasocial.wsdl`); falta validación automática de contrato. | Schemathesis (REST) / SoapUI (SOAP) |
-| Secretos / gitleaks en el CI | G6, eliminatorio | Se escaneó a mano (diagnóstico); falta correrlo en cada push. | gitleaks como paso del workflow |
+| Secretos / gitleaks en el CI | G5, eliminatorio | Se escaneó a mano (diagnóstico); falta correrlo en cada push. | gitleaks como paso del workflow |
 
 ## 9. Uso de IA en el proceso de testing (declaración)
 
