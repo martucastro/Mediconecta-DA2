@@ -44,6 +44,12 @@ services:
       MEDICONECTA_ADMIN_PASSWORD: ${MEDICONECTA_ADMIN_PASSWORD:-cambiar123}
       MEDICONECTA_PROFESIONAL_PASSWORD: ${MEDICONECTA_PROFESIONAL_PASSWORD:-cambiar123}
       MEDICONECTA_PACIENTE_PASSWORD: ${MEDICONECTA_PACIENTE_PASSWORD:-cambiar123}
+      # Clave HS256 de los JWT de sesion (SCRUM-145): 32 bytes o mas. Sin ella
+      # el WAR no despliega. El valor por defecto es solo para la demo local.
+      MEDICONECTA_JWT_SECRETO: ${MEDICONECTA_JWT_SECRETO:-cambiar-por-un-valor-propio-de-32-o-mas-caracteres}
+      # Clave de la API de Claude para la sugerencia de especialidad (SCRUM-144).
+      # Vacia, la IA responde con el clasificador de respaldo (fuente RESPALDO).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       # Usuarios de WildFly que crea docker/wildfly/arrancar.sh.
       RECORDATORIOS_CLAVE: ${RECORDATORIOS_CLAVE:-recordatorios123}
       WILDFLY_ADMIN_CLAVE: ${WILDFLY_ADMIN_CLAVE:-}

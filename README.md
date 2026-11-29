@@ -68,11 +68,14 @@ El sistema está listo cuando el contenedor `wildfly` aparece como `healthy`
 | API de recordatorios (Node) | http://localhost:3000/recordatorios (solo desde esta máquina) |
 | Consola de WildFly | http://localhost:9990 (solo si se define `WILDFLY_ADMIN_CLAVE`) |
 
-Con el sistema arriba, en otra terminal (Git Bash en Windows):
+Con el sistema arriba, en otra terminal (Git Bash en Windows). El smoke test usa la misma clave de los JWT que el servidor; si se cambió `MEDICONECTA_JWT_SECRETO`, hay que exportar el mismo valor antes de correrlo (sin ella se saltea el chequeo del token vencido):
 
 ```bash
+export MEDICONECTA_JWT_SECRETO=cambiar-por-un-valor-propio-de-32-o-mas-caracteres
 bash deploy/smoke-test.sh --rapido
 ```
+
+Para que la sugerencia de especialidad use el modelo real, definir `ANTHROPIC_API_KEY` en el `.env` (nunca en el repositorio). Sin ella, la IA responde en modo respaldo.
 
 Qué levanta `docker-compose.yml`:
 
