@@ -30,7 +30,6 @@ import jakarta.ejb.SessionContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -53,14 +52,13 @@ class ServicioDeIATest {
     @Mock
     private SessionContext contexto;
 
-    @InjectMocks
     private ServicioDeIA servicio;
 
     @BeforeEach
     void comoPaciente() {
         Principal paciente = () -> "paciente@test.com";
         when(contexto.getCallerPrincipal()).thenReturn(paciente);
-        servicio.consultas = new LimitadorDeIntentos(3, Duration.ofMinutes(10));
+        servicio = new ServicioDeIA(proveedor, new LimitadorDeIntentos(3, Duration.ofMinutes(10)), contexto);
     }
 
     @Test

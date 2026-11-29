@@ -48,14 +48,24 @@ public class ServicioDeIA implements ServicioDeIALocal {
             entero("mediconecta.ia.limite", 10),
             Duration.ofMinutes(entero("mediconecta.ia.ventanaMin", 10)));
 
-    @Inject
-    private ProveedorDeIA proveedor;
+    private final ProveedorDeIA proveedor;
+
+    private final LimitadorDeIntentos consultas;
 
     @Resource
     private SessionContext contexto;
 
-    // Un test lo reemplaza por uno propio.
-    LimitadorDeIntentos consultas = CONSULTAS;
+    @Inject
+    public ServicioDeIA(ProveedorDeIA proveedor) {
+        this(proveedor, CONSULTAS, null);
+    }
+
+    // Para las pruebas: un limitador y un contexto de llamada propios.
+    ServicioDeIA(ProveedorDeIA proveedor, LimitadorDeIntentos consultas, SessionContext contexto) {
+        this.proveedor = proveedor;
+        this.consultas = consultas;
+        this.contexto = contexto;
+    }
 
     @Override
     public SugerenciaDeEspecialidad sugerirEspecialidad(String sintomas) {

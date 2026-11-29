@@ -21,8 +21,17 @@ import jakarta.ws.rs.core.MediaType;
 @RequestScoped
 public class IAResource {
 
+    private final ServicioDeIALocal servicio;
+
     @Inject
-    private ServicioDeIALocal servicio;
+    public IAResource(ServicioDeIALocal servicio) {
+        this.servicio = servicio;
+    }
+
+    // El proxy del alcance de request necesita un constructor sin argumentos; no atiende pedidos.
+    protected IAResource() {
+        this(null);
+    }
 
     @POST
     @Path("/especialidad")
