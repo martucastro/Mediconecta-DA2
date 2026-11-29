@@ -1,5 +1,6 @@
 package ar.edu.uade.da2.mediconecta.turnos.negocio;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -283,7 +284,7 @@ class ExpiradorDeHoldsTest {
         doThrow(new NoSuchObjectLocalException("WFLYEJB0331")).when(delTurno).cancel();
         when(timerService.getTimers()).thenReturn(List.of(delTurno));
 
-        expirador.cancelar(7L);
+        assertDoesNotThrow(() -> expirador.cancelar(7L));
     }
 
     @Test
