@@ -283,6 +283,32 @@ casos: preferí esa. Además, `deploy/MediConecta.postman_collection.json` qued�
 por JWT) y sus pedidos protegidos van a fallar con 401 contra el backend
 actual.
 
+**Pruebas de seguridad (SCRUM-153).** `deploy/security-test.sh` repite, contra
+el mismo servidor desplegado, inyección SQL/JPQL en query params, path params
+y login; XSS en el registro de usuarios y en la historia clínica (diagnóstico
+y receta); mass assignment de `id` y `rol` en el registro; entradas
+maliciosas al legado SOAP; y que los encabezados de seguridad
+(`EncabezadosDeSeguridad`) estén en respuestas normales y en los 401/403 que
+arma el contenedor. Se puede correr varias veces sobre la misma base: usa un
+sufijo de timestamp por corrida y nunca acumula intentos fallidos contra las
+cuentas semilla. No escribe tokens, contraseñas ni hashes en ningún archivo.
+
+```bash
+bash deploy/security-test.sh
+```
+
+| Opción | Qué hace |
+|---|---|
+| `--zap` | Además, corre un baseline de OWASP ZAP con Docker (`zaproxy/zap-stable`) contra la app sin autenticarse, y falla si el reporte tiene alguna alerta High. Deja el reporte HTML y JSON en `security/zap/`. Necesita Docker Desktop corriendo. |
+
+```bash
+bash deploy/security-test.sh --zap
+```
+
+El baseline de ZAP no descubre la SPA ni la API JSON como lo haría un usuario
+real (no sigue `fetch` ni las rutas de React Router); esa cobertura la da
+`deploy/security-test.sh` contra los endpoints reales, no el spider.
+
 Las pruebas de unidad corren sin servidor: 450 del backend (JUnit y Mockito),
 58 del frontend (Vitest) y 27 del componente Node.js `recordatorios` (Jest):
 
