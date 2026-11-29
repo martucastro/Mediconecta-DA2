@@ -11,10 +11,9 @@ Estas partes dependen de PR todavía abiertos. Si el PR no está mergeado en `ma
 | PR | Qué agrega | Dónde iría en el recorrido |
 |---|---|---|
 | #79 | `Idempotency-Key` en reservar y confirmar, `ETag`/`If-Match` en el turno | Paso 2.3, después de la transición inválida |
-| #84 | Medición de carga con p95 < 500 ms (eje C) | Paso 2.10 (evidencia). Hoy solo existe [`load-tests/README.md`](../load-tests/README.md) |
-| #85 | Fallback ante timeout de 5 s de los sistemas externos | Paso 2.4 (resiliencia) |
+| #84 | Medición de carga con p95 < 500 ms (eje C) | Paso 2.9 (evidencia). Hoy solo existe [`load-tests/README.md`](../load-tests/README.md) |
 
-El timeout de 5 s de la llamada a Claude (eje E) **no** depende de #85: ya está en `main` (`ProveedorDeIAClaude.TIMEOUT`, ver [`guia-partes-nuevas.md`](guia-partes-nuevas.md) §2.4).
+El PR #85 (SCRUM-146, timeout de 5 s con fallback ante los sistemas externos caídos, [ADR 0012](adr/0012-fallbacks-ante-sistemas-externos-caidos.md)) ya está mergeado en `main` (`1011783`) y se muestra en el paso 2.4. El timeout de 5 s de la llamada a Claude (eje E) también está en `main` (`ProveedorDeIAClaude.TIMEOUT`, ver [`guia-partes-nuevas.md`](guia-partes-nuevas.md) §2.4).
 
 ## 1. Preparación (antes del turno)
 
@@ -95,7 +94,7 @@ ADMIN=$(token admin@mediconecta.com "${MEDICONECTA_ADMIN_PASSWORD:-cambiar123}")
 
 (`cambiar123` es el valor por defecto que define `docker-compose.yml`; si `.env` define otro, exportar las mismas variables antes.)
 
-- El navegador con GitHub Actions, SonarCloud y [`accesibilidad/README.md`](../accesibilidad/README.md) abiertos (paso 2.9 y 2.10).
+- El navegador con GitHub Actions, SonarCloud y [`accesibilidad/README.md`](../accesibilidad/README.md) abiertos (pasos 2.7 y 2.8).
 
 Un paciente solo puede tener un hold vigente (SCRUM-132): si una reserva queda sin confirmar, soltarla antes de reservar otra, o la segunda responde 409.
 
@@ -155,9 +154,9 @@ Postman, carpeta `08`, en orden. Los comandos de `jboss-cli` están en la descri
 | Caso | Cómo | Qué se ve |
 |---|---|---|
 | Pasarela caída o tarjeta rechazada | SPA o `08a`: `caer_demo` / `rechazar_demo` | 502 / 409. El turno sigue `EN_HOLD` y no hay ningún pago `APROBADO` |
-| Legado caído en la reserva | `08b`: `:add` de `mediconecta.obrasocial.url` | **503** (Problem Details) y la franja sigue `DISPONIBLE` |
+| Legado caído en la reserva | `08b`: `:add` de `mediconecta.obrasocial.url` | **200** con `coberturaPendiente: true` y el copago provisorio igual al arancel; el turno queda `EN_HOLD`. Al volver el legado, `RevalidadorDeCoberturas` (cada 10 s) completa el copago real. Confirmar mientras sigue pendiente da 503 y no cobra (SCRUM-146) |
 | Legado caído al reclamar | `08c`: romper, confirmar (200), restaurar antes de los ~30 s | El reclamo suma `intentos` y después queda `ENVIADO`: la cola reintenta sola |
-| Cobro huérfano | `08d`: `:add` de `mediconecta.video.simular-caida` y confirmar telemedicina | 503: la sala falló después del cobro. El turno sigue `EN_HOLD` y el pago queda `REEMBOLSADO` (`CompensacionDeCobro`) |
+| Proveedor de video caído | `08d`: `:add` de `mediconecta.video.simular-caida` y confirmar telemedicina | **200 (degradado)**: el turno queda `CONFIRMADO` y la sala `PENDIENTE`, sin enlace; no hay nada que reembolsar. Al volver el proveedor, `ReintentoDeSalas` (cada 15 s) crea la sala y el paciente pagó una sola vez (SCRUM-146) |
 | Hold vencido | Una reserva sin confirmar de Paciente B | A los 5 minutos vuelve a `DISPONIBLE`: `Hold vencido (temporizador)…` (`ExpiradorDeHolds`) |
 
 **Circuit breaker.** Los adaptadores externos usan `CircuitBreaker` (umbral 3, 10 s abierto). Con el `JBOSS_CLI` del paso 1.3:
@@ -166,9 +165,9 @@ Postman, carpeta `08`, en orden. Los comandos de `jboss-cli` están en la descri
 bash deploy/smoke-test.sh --rapido --resiliencia
 ```
 
-Muestra el legado caído (503), el video caído (503) y, con el circuito de la pasarela abierto, que un token que aprueba también da 502 sin llamarla; en el log, `Circuit breaker '…': ABIERTO…` y después `…: CERRADO, el sistema externo volvio.` Como el smoke ensucia la base, correrlo al final del bloque o después de la demo principal.
+Muestra el legado caído (la reserva sigue con la cobertura pendiente y confirmar da 503 sin cobrar), el video caído (confirmar da 200 con la sala pendiente, que se crea al volver el proveedor) y, con el circuito de la pasarela abierto, que un token que aprueba también da 502 sin llamarla; en el log, `Circuit breaker '…': ABIERTO…` y después `…: CERRADO, el sistema externo volvio.` Como el smoke ensucia la base, correrlo al final del bloque o después de la demo principal.
 
-> **`deploy/demo-circuit-breaker.sh` ya usa JWT** (DEF-16): con el sistema levantado con `docker compose`, `JBOSS_CLI` apunta a un script que ejecute `docker compose exec -T wildfly /opt/jboss/wildfly/bin/jboss-cli.sh "$@"`. El 29/11 dio 15 correctas y 0 fallidas (17 si además se define `SERVER_LOG`). La colección vieja `deploy/MediConecta.postman_collection.json` sigue con HTTP Basic y da 401: usar la de `postman/`, que ya usa JWT.
+> **`deploy/demo-circuit-breaker.sh`** (JWT desde DEF-16; escenario degradado de SCRUM-146): con el sistema levantado con `docker compose`, `JBOSS_CLI` apunta a un script que ejecute `docker compose exec -T wildfly /opt/jboss/wildfly/bin/jboss-cli.sh "$@"` (el del paso 1.3). Tira el proveedor de video y confirma cuatro turnos de telemedicina: cada confirmación da **200 (degradado)**, el turno queda `CONFIRMADO` y la sala `PENDIENTE`. Con el circuito abierto, otro paciente reserva y confirma un turno presencial, y mis turnos, listar usuarios y disponibilidad responden 200. Al volver el proveedor, `ReintentoDeSalas` (cada 15 s) crea las cuatro salas pendientes, el paciente tiene su enlace, pagó una sola vez y no hubo reembolsos. El 29/11, contra `docker compose up --build`, dio 15 correctas y 0 fallidas. Con `SERVER_LOG` (ruta del `server.log`) suma dos chequeos del log, la apertura del circuito (una vez) y su cierre: 17 en total. La colección vieja `deploy/MediConecta.postman_collection.json` sigue con HTTP Basic y da 401: usar la de `postman/`, que ya usa JWT.
 
 Antes de seguir: `:read-children-names(child-type=system-property)` no debe listar ninguna propiedad de simulación.
 
@@ -255,4 +254,4 @@ Frase: "Lo que decide si el turno se confirma (cobertura, cobro y sala) es sínc
 2. Base limpia (después del pre-flight se corrió `docker compose down -v && docker compose up -d`) y en el log de Node `Suscripcion durable activa…`.
 3. Las tres pestañas de la SPA logueadas, Postman con el entorno seleccionado y `00 - Setup` corrida, y `$PACI`, `$PROF` y `$ADMIN` cargados en la terminal (no vacíos: `echo ${#PACI}`).
 4. Sin propiedades de simulación: `docker compose exec -T wildfly /opt/jboss/wildfly/bin/jboss-cli.sh --connect ":read-children-names(child-type=system-property)"`.
-5. GitHub Actions del tag, SonarCloud y `accesibilidad/README.md` abiertos; los PR #79, #84 y #85 revisados: si alguno se mergeó, actualizar la sección "Pendiente de merge".
+5. GitHub Actions del tag, SonarCloud y `accesibilidad/README.md` abiertos; los PR #79 y #84 revisados: si alguno se mergeó, actualizar la sección "Pendiente de merge".

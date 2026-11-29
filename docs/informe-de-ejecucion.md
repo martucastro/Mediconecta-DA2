@@ -108,7 +108,9 @@ Los dos hallazgos están en el [registro de defectos](registro-de-defectos.md) (
 `ServicioDeUsuarios` es DEF-19 (Menor con la escala de la cátedra: el campo nunca se reasigna en
 producción; abierto, con plan de corrección) y la vulnerabilidad `S2077` es DEF-20 (no era explotable,
 porque el SQL se arma con identificadores del código y del catálogo; igual quedó corregida en el PR #85,
-que pasó a sentencias literales).
+commit `35abe6e`, que pasó a sentencias literales). El PR #85 ya está mergeado en `main` (`1011783`), pero
+la tabla de arriba es del análisis de `5dee829`: la vulnerabilidad debería dejar de figurar en el próximo
+análisis de SonarCloud sobre `main`, que todavía no se verificó en el dashboard.
 Los dos tests sin aserciones que marca SonarCloud (`java:S2699`) son DEF-21, corregido en la rama
 `chore/condiciones-g1-g9`.
 
@@ -178,7 +180,7 @@ Criterio: correr la suite 3 veces seguidas y obtener un resultado idéntico.
 
 | Brecha | Criterio del PDF | Estado | Seguimiento |
 |---|---|---|---|
-| Bug Critical `S8983` y vulnerabilidad `S2077` abiertos en SonarCloud; duplicación 7,3 %; ratings D/C | Eje B, Quality Gate; G9 | Registrados como DEF-19 y DEF-20 | Corregir DEF-19; marcar DEF-20 como revisado en SonarCloud |
+| Bug Critical `S8983` y vulnerabilidad `S2077` abiertos en SonarCloud; duplicación 7,3 %; ratings D/C | Eje B, Quality Gate; G9 | Registrados como DEF-19 y DEF-20 | Corregir DEF-19; DEF-20 corregido en el PR #85 (`35abe6e`, ya en `main`): verificar que el próximo análisis de `main` ya no lo reporte |
 | E2E automatizado en el pipeline | Eje A: ≥ 5 escenarios críticos en el pipeline | 0 escenarios; el E2E de la SPA es manual/headless ([plan](plan-de-pruebas.md), sección 3) | Sin issue en Jira identificado |
 | Newman en CI | Eje B: colección corrida en CI | La colección existe y no corre en el CI | — |
 | Pruebas de contrato (OpenAPI/WSDL) | Eje B | No hay validación automática | [Plan](plan-de-pruebas.md), sección 8 |

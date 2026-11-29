@@ -60,10 +60,10 @@ numeración era incorrecta y se corrigió al contrastarla con el PDF.
 | G1 | PARCIAL | El compose está en `main`; falta una corrida cronometrada desde un clon limpio, con el smoke en verde, registrada | SCRUM-148 (Finalizado) · Luca Perez Ciccone |
 | G2 | FALTA | No existe ningún tag; se crea el 07/12 antes del turno | SCRUM-149 · Juan Pablo Mantegazza |
 | G3 | CUMPLE (hoy) | Mantenerlo en verde sobre el commit del tag | SCRUM-149 · Juan Pablo Mantegazza |
-| G4 | FALTA | No existe el informe de ejecución; la entrega en Teams es un paso manual | A asignar (QA) |
+| G4 | PARCIAL | Los cuatro archivos existen, incluido el [informe de ejecución](informe-de-ejecucion.md); falta la entrega en Teams, un paso manual | A asignar (QA) |
 | G5 | NO VERIFICADO | Comprobar en Jira los casos de prueba y los defectos con estado, responsable y HU | Todo el equipo |
 | G6 | PARCIAL | gitleaks da "no leaks found"; falta mergear el paso del CI y su allowlist | SCRUM-150 (En curso) · mlopezscala |
-| G7 | PARCIAL | Guion en actualización; falta un ensayo cronometrado sobre el compose | SCRUM-115 (En curso) |
+| G7 | PARCIAL | Guion actualizado (incluye el fallback de SCRUM-146, ya en `main`); falta un ensayo cronometrado sobre el compose | SCRUM-115 (En curso) |
 | G8 | PARCIAL | La parte verificable está escrita; faltan la tabla de cada integrante y el plan de IA (8.2) | A asignar en Jira |
 | G9 | PARCIAL | Registro de defectos al día con lo encontrado el 29/11; quedan dos afirmaciones del plan por revisar | SCRUM-143 · QA |
 
@@ -112,7 +112,7 @@ numeración era incorrecta y se corrigió al contrastarla con el PDF.
   gate de JaCoCo), PIT, SonarCloud con `-Dsonar.qualitygate.wait=true` y publica los reportes.
 - **Evidencia hoy:**
   - `gh run list --branch main --limit 4`: las 4 `success`; la última, la corrida `46315197306` del
-    merge del PR #100 (`5dee829`), 2026-11-29, 3m30s.
+    merge del PR #100 (`5dee829`), 2026-11-29, 3 min 33 s.
   - Log de esa corrida: Vitest 77 pruebas en 7 archivos, Jest 27 en 3 suites, backend "Tests run:
     581, Failures: 0, Errors: 0, Skipped: 0", JaCoCo "All coverage checks have been met", PIT 627
     mutaciones y 543 muertas (87 %), y "QUALITY GATE STATUS: PASSED".
@@ -125,15 +125,15 @@ numeración era incorrecta y se corrigió al contrastarla con el PDF.
 - **Requisito:** "Plan de pruebas, matriz de trazabilidad, informe de ejecución y registro de
   defectos entregados en Teams antes de las 13:30."
 - **Cómo se cumple el 07/12:** subir a Teams, antes de la hora, el [plan de pruebas](plan-de-pruebas.md),
-  la [matriz de trazabilidad](matriz-de-trazabilidad.md), el informe de ejecución y el
+  la [matriz de trazabilidad](matriz-de-trazabilidad.md), el [informe de ejecución](informe-de-ejecucion.md) y el
   [registro de defectos](registro-de-defectos.md).
-- **Evidencia hoy:** existen el plan, la matriz y el registro. **No existe un informe de ejecución**
-  (`ls docs`: ningún archivo de informe; el PDF lo define como el Entregable #4: totales por nivel,
-  cobertura, mutation score, tiempos, performance y captura del Quality Gate). Las cifras para
-  armarlo están en el plan de pruebas §8 y en la corrida de CI `46315197306`. La subida a Teams es un
-  paso manual que no se puede verificar desde el repositorio.
-- **Estado:** FALTA.
-- **Brecha:** escribir el informe de ejecución y subir los cuatro archivos a Teams antes de las 13:30.
+- **Evidencia hoy:** existen los cuatro archivos: el plan, la matriz, el registro y el
+  [informe de ejecución](informe-de-ejecucion.md) (el Entregable #4 del PDF: totales por nivel,
+  cobertura, mutation score, tiempos, performance y captura del Quality Gate), con las cifras de la
+  corrida de CI `46315197306`. La subida a Teams es un paso manual que no se puede verificar desde el
+  repositorio.
+- **Estado:** PARCIAL.
+- **Brecha:** subir los cuatro archivos a Teams antes de las 13:30.
 - **Jira:** sin issue identificado; asignar al QA.
 
 ## G5 — Jira actualizado
@@ -148,14 +148,15 @@ numeración era incorrecta y se corrigió al contrastarla con el PDF.
     SCRUM-144 (IA) y SCRUM-148 (compose).
   - Abiertos (9): la épica SCRUM-56 "Mensajeria asincronica (checkpoint 19/10)", sin responsable, en
     "Por hacer"; SCRUM-115 (defensa) y SCRUM-150 (gitleaks) "En curso"; SCRUM-73, SCRUM-141,
-    SCRUM-146, SCRUM-149 y SCRUM-152 "En revisión"; SCRUM-155 (UI) "Por hacer".
+    SCRUM-146, SCRUM-149 y SCRUM-152 "En revisión"; SCRUM-155 (UI) "Por hacer". SCRUM-146 figura
+    "En revisión" en esa consulta, pero su PR (#85) ya está mergeado en `main` (`1011783`).
   - No se verificó si los casos de prueba y los defectos (DEF-01 a DEF-21) están cargados en Jira
     con estado, responsable y vínculo a la HU. El registro de defectos cita PR y commits, no issues de
     Jira, en la mayoría de los casos.
 - **Estado:** NO VERIFICADO.
 - **Brecha:** comprobar en Jira los casos y los defectos (y cargar los que falten); cerrar o
-  actualizar SCRUM-56; revisar si SCRUM-73 (en revisión desde el 16/11), SCRUM-141, SCRUM-146 y
-  SCRUM-152 ya están hechos; verificar que haya un QA designado en Jira (sección 1 del PDF).
+  actualizar SCRUM-56; pasar SCRUM-146 a Finalizado (su PR #85 ya está en `main`); revisar si SCRUM-73 (en revisión
+  desde el 16/11), SCRUM-141 y SCRUM-152 ya están hechos; verificar que haya un QA designado en Jira (sección 1 del PDF).
 - **Jira:** todo el equipo, cada uno sus issues.
 
 ## G6 — Sin secretos en el historial del repositorio
@@ -183,16 +184,19 @@ numeración era incorrecta y se corrigió al contrastarla con el PDF.
 ## G7 — Demo en vivo
 
 - **Requisito:** "Demo en vivo del flujo principal de punta a punta (no video, no capturas)."
-- **Cómo se cumple el 07/12:** el [guion de la demo final](guion-demo-final.md) (25 min, tres roles,
-  mensajería, SOAP/REST, fallas y circuit breaker) sobre el sistema levantado con G1, con
+- **Cómo se cumple el 07/12:** el [guion de la demo final](guion-demo-final.md) (30 min, tres roles,
+  mensajería, SOAP/REST, fallas con el fallback de SCRUM-146 y circuit breaker) sobre el sistema levantado con G1, con
   [`smoke-test.sh`](../deploy/smoke-test.sh) y la
   [colección de Postman](../postman/MediConecta-Demo.postman_collection.json) como red de seguridad.
 - **Evidencia hoy:** los tres archivos existen. El [plan de pruebas](plan-de-pruebas.md) §8 registra
   smoke 120 checks (140 con `--resiliencia`) y Newman 74 pedidos en verde. El smoke de `main` ya
-  prueba la IA (`/ia/especialidad`: 200, 400, 403 y 401). No se corrieron en este ensayo.
+  prueba la IA (`/ia/especialidad`: 200, 400, 403 y 401). No se corrieron en este ensayo. Sí se corrió,
+  el 29/11 contra `docker compose up --build`, [`demo-circuit-breaker.sh`](../deploy/demo-circuit-breaker.sh)
+  con el escenario degradado de SCRUM-146 (PR #85, ya en `main`): con el video caído, confirmar da 200,
+  el turno queda `CONFIRMADO` y la sala `PENDIENTE`; 15 correctas y 0 fallidas.
 - **Estado:** PARCIAL.
-- **Brecha:** el guion se está actualizando para arrancar con `docker compose`, usar JWT e incluir la
-  funcionalidad de IA. Falta un ensayo cronometrado completo sobre el sistema levantado con G1.
+- **Brecha:** el guion ya arranca con `docker compose`, usa JWT e incluye la funcionalidad de IA y
+  los fallbacks de SCRUM-146. Falta un ensayo cronometrado completo sobre el sistema levantado con G1.
 - **Jira:** SCRUM-115 (En curso), con SCRUM-148 y SCRUM-144 ya finalizados.
 
 ## G8 — Declaración de uso de IA
@@ -242,10 +246,10 @@ numeración era incorrecta y se corrigió al contrastarla con el PDF.
 |---|---|---|---|---|
 | 1 | Cronometrar `docker compose up --build` desde un clon limpio, correr el smoke y registrarlo | G1 | SCRUM-148 | Luca Perez Ciccone |
 | 2 | Horario del turno y hora de corte; tag `v1.0-final` | G2 | SCRUM-149 | Juan Pablo Mantegazza |
-| 3 | Escribir el informe de ejecución; subir plan, matriz, informe y registro a Teams antes de las 13:30 | G4 | A crear | QA |
+| 3 | Subir plan, matriz, [informe de ejecución](informe-de-ejecucion.md) y registro a Teams antes de las 13:30 | G4 | A crear | QA |
 | 4 | Casos de prueba y defectos en Jira con estado, responsable y HU; cerrar SCRUM-56; QA designado | G5 | — | Todo el equipo |
 | 5 | Mergear el paso de gitleaks y `.gitleaks.toml` | G6 | SCRUM-150 | mlopezscala |
-| 6 | Guion de la demo con `docker compose`, JWT e IA; ensayo cronometrado | G7 | SCRUM-115 | A confirmar en Jira |
+| 6 | Ensayo cronometrado del guion (ya con `docker compose`, JWT, IA y fallbacks) | G7 | SCRUM-115 | A confirmar en Jira |
 | 7 | Completar la tabla por integrante y el plan de IA (8.2) de la declaración | G8 | A crear | Cada integrante |
 | 8 | Revisar las dos afirmaciones viejas del plan de pruebas §1 y de la matriz | G9 | SCRUM-143 | QA |
 

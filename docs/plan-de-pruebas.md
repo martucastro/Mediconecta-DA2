@@ -206,7 +206,8 @@ ejecución salen del §8 del [documento final](documento-final.md) y de corridas
 - **Estado de la entidad central:** `TurnoEstadoTest` cubre las 16 celdas (estado × acción); toda
   transición inválida lanza `ConflictoDeNegocioException` → 409. Cumple el criterio del eje B.
 - **Integración desplegada:** `smoke-test.sh` 120 checks (140 con `--resiliencia`), Newman 74
-  pedidos / 121 aserciones, circuit breaker 17, todos en verde.
+  pedidos / 121 aserciones, `demo-circuit-breaker.sh` 15 (17 con `SERVER_LOG`; corrida del 29/11 con el
+  escenario degradado del video de SCRUM-146: confirmar da 200 y la sala queda `PENDIENTE`), todos en verde.
 - **Seguridad:** `security-test.sh --zap` 76 checks, **ZAP 0 High** (9 WARN, 59 PASS). JWT, roles,
   BOLA/BFLA, mass assignment, XXE, límite de intentos y headers de seguridad cubiertos.
 - **Carga:** k6 mide el flujo crítico y el escalado a dos nodos (hasta +93 % de throughput, sin
