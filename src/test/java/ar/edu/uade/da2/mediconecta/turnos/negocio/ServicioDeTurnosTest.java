@@ -1,6 +1,7 @@
 package ar.edu.uade.da2.mediconecta.turnos.negocio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -267,7 +268,7 @@ class ServicioDeTurnosTest {
     }
 
     @Test
-    void conElLegadoCaidoLaReservaFallaEnteraYElTurnoSigueDisponible() throws Exception {
+    void siElObservadorDeCoberturaLanzaLaReservaFallaEnteraYElTurnoSigueDisponible() throws Exception {
         Turno turno = turnoDisponible(13L);
         prepararReserva(turno);
         ServicioDeObrasSocialesLocal obrasSociales = mock(ServicioDeObrasSocialesLocal.class);
@@ -475,7 +476,7 @@ class ServicioDeTurnosTest {
     }
 
     @Test
-    void siElProveedorDeVideoNoRespondeFallaLaConfirmacionEntera() throws Exception {
+    void siElObservadorDeSalaLanzaFallaLaConfirmacionEntera() throws Exception {
         Turno turno = turnoEnHold(62L, ModalidadTurno.TELEMEDICINA);
         autenticadoComo(paciente);
         when(turnoDAO.buscarParaActualizar(62L)).thenReturn(turno);
@@ -665,6 +666,82 @@ class ServicioDeTurnosTest {
 
         assertEquals(List.of(ServicioDeUsuarios.ROL_PACIENTE, ServicioDeUsuarios.ROL_PROFESIONAL),
                 List.of(roles.value()));
+    }
+
+    // ---- Cobertura pendiente (SCRUM-146) ----------------------------------------
+
+    @Test
+    void aplicarCoberturaRevalidadaCompletaUnHoldPendiente() {
+        Turno turno = turnoEnHold(90L, ModalidadTurno.PRESENCIAL);
+        turno.setCoberturaPendiente(true);
+        turno.setCopago(new BigDecimal("20000.00"));
+        when(turnoDAO.buscarParaActualizar(90L)).thenReturn(turno);
+
+        boolean aplicada = servicio.aplicarCoberturaRevalidada(90L, true, new BigDecimal("70"),
+                new BigDecimal("6000.00"), "AUT-90");
+
+        assertTrue(aplicada);
+        assertEquals(new BigDecimal("6000.00"), turno.getCopago());
+        assertEquals(new BigDecimal("70"), turno.getCoberturaPorcentaje());
+        assertEquals(Boolean.TRUE, turno.getCoberturaAutorizada());
+        assertEquals("AUT-90", turno.getNumeroAutorizacion());
+        assertFalse(turno.isCoberturaPendiente());
+        verify(turnoDAO).actualizar(turno);
+    }
+
+    @Test
+    void aplicarCoberturaRevalidadaNoTocaUnTurnoQueYaNoEstaPendienteNiEnHold() {
+        Turno yaValidado = turnoEnHold(91L, ModalidadTurno.PRESENCIAL);
+        yaValidado.setCopago(new BigDecimal("1500.00"));
+        Turno liberado = turnoDisponible(92L);
+        liberado.setCoberturaPendiente(true);
+        Turno confirmado = turnoEnHold(93L, ModalidadTurno.PRESENCIAL);
+        confirmado.setCoberturaPendiente(true);
+        TurnoTestSupport.forzarEstado(confirmado, EstadoTurno.CONFIRMADO);
+        when(turnoDAO.buscarParaActualizar(91L)).thenReturn(yaValidado);
+        when(turnoDAO.buscarParaActualizar(92L)).thenReturn(liberado);
+        when(turnoDAO.buscarParaActualizar(93L)).thenReturn(confirmado);
+        when(turnoDAO.buscarParaActualizar(94L)).thenReturn(null);
+
+        assertFalse(servicio.aplicarCoberturaRevalidada(91L, true, BigDecimal.TEN, BigDecimal.ONE, "X"));
+        assertFalse(servicio.aplicarCoberturaRevalidada(92L, true, BigDecimal.TEN, BigDecimal.ONE, "X"));
+        assertFalse(servicio.aplicarCoberturaRevalidada(93L, true, BigDecimal.TEN, BigDecimal.ONE, "X"));
+        assertFalse(servicio.aplicarCoberturaRevalidada(94L, true, BigDecimal.TEN, BigDecimal.ONE, "X"));
+
+        assertEquals(new BigDecimal("1500.00"), yaValidado.getCopago());
+        verify(turnoDAO, never()).actualizar(any());
+    }
+
+    @Test
+    void listarConCoberturaPendienteYLecturaDelSistemaNoExigenUsuarioAutenticado() throws Exception {
+        List<Turno> pendientes = List.of(turnoEnHold(95L, ModalidadTurno.PRESENCIAL));
+        when(turnoDAO.listarConCoberturaPendiente()).thenReturn(pendientes);
+        when(turnoDAO.buscarPorId(95L)).thenReturn(pendientes.get(0));
+
+        assertSame(pendientes, servicio.listarConCoberturaPendiente());
+        assertSame(pendientes.get(0), servicio.obtenerTurnoDelSistema(95L));
+
+        // Los procesos en segundo plano corren sin principal: el @RolesAllowed de
+        // clase los rechazaria, asi que los tres metodos son @PermitAll.
+        for (String metodo : new String[] { "listarConCoberturaPendiente", "obtenerTurnoDelSistema",
+                "aplicarCoberturaRevalidada" }) {
+            boolean permitAll = java.util.Arrays.stream(ServicioDeTurnos.class.getMethods())
+                    .filter(m -> m.getName().equals(metodo))
+                    .allMatch(m -> m.isAnnotationPresent(jakarta.annotation.security.PermitAll.class));
+            assertTrue(permitAll, metodo + " debe ser @PermitAll");
+        }
+    }
+
+    @Test
+    void liberarUnHoldTambienSueltaLaMarcaDeCoberturaPendiente() {
+        // Si no, el proximo paciente que tome la franja heredaria una cobertura
+        // "pendiente" que no es suya y el revalidador la procesaria.
+        Turno turno = turnoEnHold(96L, ModalidadTurno.PRESENCIAL);
+        turno.setCoberturaPendiente(true);
+
+        turno.liberar();
+
+        assertFalse(turno.isCoberturaPendiente());
     }
 
     // ---- helpers ---------------------------------------------------------------

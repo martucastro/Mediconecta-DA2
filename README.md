@@ -334,7 +334,7 @@ contenedor libere el hold vencido. Toma las contraseñas de las mismas variables
 | Opción | Qué hace |
 |---|---|
 | `--rapido` | Saltea la espera de cinco minutos del hold. |
-| `--resiliencia` | Agrega la demo de fallas del legado de la obra social (reserva 503 y reintentos del reclamo) y del proveedor de video (503), y la prueba de XXE del lado del cliente contra `deploy/LegadoHostil.java` (necesita `java` en el PATH). Las provoca con system properties de WildFly, así que necesita `JBOSS_CLI` con la ruta a `jboss-cli.sh` o `jboss-cli.bat`; las quita siempre al terminar, incluso si el script se interrumpe. |
+| `--resiliencia` | Agrega la demo de fallas y de sus fallbacks (SCRUM-146): legado de la obra social (la reserva sigue con la cobertura pendiente y se revalida sola; reintentos del reclamo), proveedor de video (el turno se confirma y la sala se crea después) y pasarela (502 con el turno reservado y reintento ofrecido), y la prueba de XXE del lado del cliente contra `deploy/LegadoHostil.java` (necesita `java` en el PATH). Las provoca con system properties de WildFly, así que necesita `JBOSS_CLI` con la ruta a `jboss-cli.sh` o `jboss-cli.bat`; las quita siempre al terminar, incluso si el script se interrumpe. |
 | `--reinicio` | Agrega la prueba de que no se pierden mensajes si el servidor se reinicia (SCRUM-136): corta la entrega de los dos consumidores del tópico `TurnoConfirmado`, confirma un turno, hace un `reload` de WildFly y comprueba que después aparecen la notificación (una sola) y el reclamo. También necesita `JBOSS_CLI`. Usarla con `--rapido`. |
 
 ```bash
@@ -673,16 +673,18 @@ ser vigente si el turno se cancela o pasa a otro paciente; desde ese momento
 nadie recibe el enlace viejo. Solo un turno de
 `TELEMEDICINA` tomado por un paciente (`EN_HOLD` o `CONFIRMADO`) puede tener
 sala; uno presencial responde `409` sin llamar al proveedor. Si el proveedor no
-responde, `503` con `Retry-After`.
+responde, la sala queda `PENDIENTE` (`202` en el `POST`, `enlace` nulo en el
+`GET`) y se crea sola cuando el proveedor vuelve (SCRUM-146).
 
 **Al confirmar un turno de telemedicina la sala se crea sola** (SCRUM-95):
 `SalaAlConfirmar` observa `TurnoEnConfirmacion` y llama a `crearSesion` dentro
 de la misma transacción. La sala se crea al confirmar y nunca al reservar, así
 que un hold que vence no deja salas colgadas; un turno presencial no llama al
-proveedor. Si el proveedor de video no responde, **falla la confirmación
-entera**: `PUT /turnos/{id}/confirmar` responde `503` con `Retry-After`, el
-turno sigue `EN_HOLD` a nombre del paciente y puede reintentar mientras dure el
-hold (ver `docs/documento-tecnico.md`, sección 9.4). El `POST` de arriba sigue
+proveedor. Si el proveedor de video no responde, **la confirmación sigue**
+(SCRUM-146): el turno queda `CONFIRMADO`, la sala `PENDIENTE` y sin enlaces, y
+`ReintentoDeSalas` (cada 15 s) la crea cuando el proveedor vuelve; el copago
+cobrado queda firme, sin nada que compensar (ver `docs/adr/0012-fallbacks-ante-sistemas-externos-caidos.md`
+y `docs/documento-tecnico.md`, sección 9.4). El `POST` de arriba sigue
 sirviendo para crearla a pedido, por ejemplo desde Postman.
 
 **El proveedor de video simulado** (`externos/video`) es un tercero que vive en
@@ -909,4 +911,4 @@ Están acá a propósito: son decisiones de alcance de esta entrega, no descuido
 
 ## Resiliencia ante sistemas externos
 
-Los tres adaptadores externos (legado de obra social, pasarela de pago y proveedor de video) están protegidos con timeouts y un circuit breaker: tras 3 fallas seguidas se deja de llamar al sistema por 10 s y se responde al instante (`503` con `Retry-After` para el legado y el proveedor de video, `502` para la pasarela de pago); el resto de la plataforma sigue funcionando. Los reclamos usan reintentos y `ReclamosFacturacionDLQ`. Detalle en `docs/documento-tecnico.md` (sección 9.5). Para verlo en acción con el servidor desplegado: `bash deploy/demo-circuit-breaker.sh`.
+Los tres adaptadores externos (legado de obra social, pasarela de pago y proveedor de video) están protegidos con timeouts y un circuit breaker: tras 3 fallas seguidas se deja de llamar al sistema por 10 s y se responde al instante (`503` con `Retry-After` para el legado al confirmar con la cobertura pendiente, `502` para la pasarela de pago); y cada integración tiene un fallback (SCRUM-146, `docs/adr/0012-fallbacks-ante-sistemas-externos-caidos.md`): la reserva sigue con la cobertura pendiente de validación, la confirmación de telemedicina sigue con la sala pendiente y el pago no se cobra a ciegas pero el turno sigue reservado; el resto de la plataforma sigue funcionando. Los reclamos usan reintentos y `ReclamosFacturacionDLQ`. Detalle en `docs/documento-tecnico.md` (sección 9.5). Para verlo en acción con el servidor desplegado: `bash deploy/demo-circuit-breaker.sh`.

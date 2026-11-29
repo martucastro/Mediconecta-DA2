@@ -32,6 +32,7 @@ public class TurnoDTO {
     private BigDecimal coberturaPorcentaje;
     private BigDecimal copago;
     private String numeroAutorizacion;
+    private boolean coberturaPendiente;
 
     public TurnoDTO() {
     }
@@ -47,6 +48,7 @@ public class TurnoDTO {
         this.coberturaPorcentaje = turno.getCoberturaPorcentaje();
         this.copago = turno.getCopago();
         this.numeroAutorizacion = turno.getNumeroAutorizacion();
+        this.coberturaPendiente = turno.isCoberturaPendiente();
 
         if (turno.getProfesional() != null) {
             this.profesionalId = turno.getProfesional().getId();
@@ -168,5 +170,13 @@ public class TurnoDTO {
 
     public void setNumeroAutorizacion(String numeroAutorizacion) {
         this.numeroAutorizacion = numeroAutorizacion;
+    }
+
+    public boolean isCoberturaPendiente() {
+        return coberturaPendiente;
+    }
+
+    public void setCoberturaPendiente(boolean coberturaPendiente) {
+        this.coberturaPendiente = coberturaPendiente;
     }
 }

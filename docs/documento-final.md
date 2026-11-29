@@ -93,6 +93,7 @@ Las cuatro decisiones de arquitectura con más consecuencias están registradas 
 | [0001](adr/0001-estado-del-hold-en-la-fila-del-turno.md) | El hold vive en la fila del turno; la expiración, en un `@Singleton` | El hold en la memoria del bean: invisible para los demás pedidos, perdido en un reinicio y ausente en la instancia que confirma | Un `@Stateful` que casi no usa su estado; dos mecanismos de expiración |
 | [0002](adr/0002-topico-para-avisar-cola-para-el-reclamo.md) | Tópico `TurnoConfirmado` para avisar; cola `ReclamosFacturacion` para el reclamo | Procesar el reclamo en el suscriptor del tópico: la política de reentrega se configura por dirección y rige para todas las suscripciones, así que el reclamo no tendría reintentos ni DLQ propios | Consistencia eventual; cada consumidor debe ser idempotente |
 | [0003](adr/0003-puntos-de-extension-con-eventos-cdi-sincronicos.md) | Los pasos que pueden vetar un turno son observadores CDI síncronos `MANDATORY` | JMS o `@ObservesAsync`: llegan después del commit y ya no pueden impedir la confirmación | El rollback no alcanza a la pasarela ni al video: cobro huérfano (§6) |
+| [0012](adr/0012-fallbacks-ante-sistemas-externos-caidos.md) | Un fallback por integración ante un sistema externo caído (SCRUM-146) | Dejar que todo falle con rollback: el flujo afectado deja de funcionar. Cobrar el copago provisorio: obliga a un reembolso parcial | Cobertura provisoria visible, sala diferida sin aviso al paciente, dos procesos `@Schedule` más |
 | [0004](adr/0004-adapter-para-el-legado-soap.md) | Adapter propio para el legado SOAP, con timeouts y clasificación de faults | Usar el stub SOAP desde el negocio: los tipos SOAP se filtran y cada llamador clasificaría los faults a su manera | Una capa más; el código `Client` del fault depende de CXF |
 
 Otras decisiones, sin ADR propio: la SPA se sirve desde el mismo WAR (un origen, sin CORS) y el filtro `RutasDelFrontend` devuelve 200 en sus rutas; los componentes se referencian por id y no por entidad; todos los errores de la API responden Problem Details, RFC 9457 (§7).
@@ -149,9 +150,9 @@ Las tres integraciones síncronas con terceros comparten la misma defensa:
 
 - Una respuesta, con o sin cobertura, se convierte en una `Cobertura`.
 - Un fault `Client` es `DatosInvalidosException`, que responde 400.
-- Cualquier otra falla (fault `Server`, conexión rechazada, timeout, respuesta vacía o el circuito abierto) es `ObraSocialNoDisponibleException`, que responde 503 con `Retry-After: 30` y revierte la reserva.
+- Cualquier otra falla (fault `Server`, conexión rechazada, timeout, respuesta vacía o el circuito abierto) es `ObraSocialNoDisponibleException`, que responde 503 con `Retry-After: 30`. Al reservar, `cotizarReserva` la atrapa y la reserva sigue con la cobertura pendiente de validación (fallback de SCRUM-146, [ADR 0012](adr/0012-fallbacks-ante-sistemas-externos-caidos.md)); al confirmar un turno pendiente, sigue siendo 503 y no se cobra.
 
-El afiliado de prueba OS-5005 tarda 30 s; la reserva responde 503 a los 5 s.
+El afiliado de prueba OS-5005 tarda 30 s; a los 5 s la reserva sigue con el turno `EN_HOLD`, `coberturaPendiente = true` y el copago provisorio igual al arancel. Antes respondía 503. `RevalidadorDeCoberturas` (cada 10 s) completa el copago real cuando el legado vuelve, y `CoberturaAlConfirmar` revalida antes de cobrar: no se cobra un copago provisorio.
 
 ### 5.3 REST: pasarela de pago y proveedor de video
 
@@ -159,12 +160,12 @@ Los dos clientes usan Jakarta REST, con timeouts y URL leídas en cada llamada (
 
 - **Pasarela de pago.** `POST /api/externo/pagos` cobra y `POST /api/externo/pagos/{transactionId}/reembolsos` reembolsa. Los timeouts son 2 s de conexión y 5 s de respuesta.
     - Un `rejected` o un 4xx son un rechazo: el `Pago` queda `RECHAZADO` y el paciente recibe 409. Las excepciones son 408 y 429, que cuentan como caída.
-    - Un 5xx, un 408 o 429, un error de red, un timeout o el circuito abierto son `PasarelaNoDisponibleException`: 502.
+    - Un 5xx, un 408 o 429, un error de red, un timeout o el circuito abierto son `PasarelaNoDisponibleException`: 502. Al confirmar, `CobroAlConfirmar` la cambia por `TurnoReservadoSinCobroException` (fallback de SCRUM-146): sigue siendo 502, pero el cuerpo dice que no se cobró nada, que el turno sigue reservado y hasta cuándo (`reservaVenceEn`), con `Retry-After: 30`. No se cobra a ciegas.
     - **El cobro incierto.** Si el pedido de cobro salió pero no hubo respuesta (timeout de lectura o conexión cortada), no se sabe si se cobró. El `Pago` queda `INCIERTO` (en `REQUIRES_NEW`, con un `WARNING`) y el paciente recibe 502. No hay id de transacción para reembolsar, así que el administrador no puede reembolsarlo (409) y debe conciliarlo con la pasarela.
     - Un cobro aprobado sin id de transacción se rechaza como respuesta inválida, porque no se podría reembolsar.
 - **Proveedor de video.** `POST /api/externo/salas` crea la sala, con 3 s de conexión y 5 s de lectura, porque corre con la fila del turno bloqueada.
     - Un 4xx es `ConflictoDeNegocioException`: 409.
-    - Un 5xx, un timeout o el circuito abierto son `ProveedorDeVideoNoDisponibleException`: 503 con `Retry-After: 30`.
+    - Un 5xx, un timeout o el circuito abierto son `ProveedorDeVideoNoDisponibleException`: 503 con `Retry-After: 30`. Al confirmar, `crearSesion` la atrapa (fallback de SCRUM-146): el turno se confirma, la `SesionVideo` queda `PENDIENTE` sin enlaces y `ReintentoDeSalas` (cada 15 s) crea la sala cuando el proveedor vuelve.
     - `crearSesion` es idempotente por turno.
 
 El diagrama muestra la confirmación de un turno de telemedicina con copago: las dos llamadas REST, la publicación en el tópico y la compensación si la transacción no llega a confirmarse.
@@ -187,14 +188,17 @@ sequenceDiagram
         GW-->>SP: rechazo
         SP--xP: Pago RECHAZADO (REQUIRES_NEW), rollback, 409
     else 5xx, red o timeout
-        SP--xP: rollback, 502, el Pago queda PENDIENTE, o INCIERTO si el pedido salió
+        SP--xP: rollback, 502 con el turno reservado y reintento ofrecido, el Pago queda PENDIENTE, o INCIERTO si el pedido salió
     else approved con transactionId
         GW-->>SP: approved
         Note over SP: fire CobroAprobado
         ST->>SA: mismo evento, prioridad 200
         SA->>PV: POST /api/externo/salas (3 s y 5 s)
-        alt proveedor caído, sala o commit fallan
-            SA--xP: rollback, 503: el turno sigue EN_HOLD
+        alt proveedor caído
+            Note over SA,PV: SesionVideo PENDIENTE, la confirmación sigue (SCRUM-146)
+            ST-->>P: 200, CONFIRMADO; ReintentoDeSalas crea la sala después
+        else sala o commit fallan
+            SA--xP: rollback, 500: el turno sigue EN_HOLD
             Note over PV,CC: AFTER_FAILURE, fuera de la TX
             CC->>GW: POST .../reembolsos
             Note over PV,CC: Pago REEMBOLSADO, o COMPENSACION_PENDIENTE con WARNING (REQUIRES_NEW)
@@ -289,12 +293,14 @@ El evento se dispara antes de cambiar el estado. Ante cualquier falla, el turno 
 
 | Punto de falla | Respuesta | Estado tras el rollback | Fuera de la transacción |
 |---|---|---|---|
-| Legado caído (o su circuito abierto) al reservar | 503 con `Retry-After` | Turno `DISPONIBLE` | Nada |
+| Legado caído (o su circuito abierto) al reservar | 200, con `coberturaPendiente` | `EN_HOLD`, copago provisorio igual al arancel | La cobertura se revalida en segundo plano |
+| Legado caído al confirmar un turno con la cobertura pendiente | 503 con `Retry-After` | `EN_HOLD`, sin cobro | Nada |
 | Hold vencido | 409 | Turno liberado por `ExpiradorDeHolds` | La autorización del legado queda emitida |
 | Pago rechazado o 4xx de la pasarela | 409 | `EN_HOLD`; `Pago` `RECHAZADO` | Sin cobro |
-| Pasarela caída, timeout de conexión o circuito abierto | 502 | `EN_HOLD`; `Pago` `PENDIENTE` | Sin cobro |
+| Pasarela caída, timeout de conexión o circuito abierto | 502, con el turno reservado y el reintento ofrecido | `EN_HOLD`; `Pago` `PENDIENTE` | Sin cobro |
 | Cobro enviado y sin respuesta | 502 | `EN_HOLD`; `Pago` `INCIERTO` | **Desconocido:** conciliación manual con la pasarela |
-| Video caído, sala o commit fallan **después** del cobro | 503 o 500 | `EN_HOLD`, sin sala | **Compensado:** `Pago` `REEMBOLSADO`, o `COMPENSACION_PENDIENTE` |
+| Video caído | 200 | `CONFIRMADO`, sala `PENDIENTE` | Nada: el copago queda firme y la sala se crea después |
+| La sala o el commit fallan **después** del cobro | 500 | `EN_HOLD`, sin sala | **Compensado:** `Pago` `REEMBOLSADO`, o `COMPENSACION_PENDIENTE` |
 | Falla de un suscriptor después del commit | Reentrega | `CONFIRMADO`, intacto | Nada sobre la confirmación |
 | Cancelar un `CONFIRMADO` con la pasarela caída | 502 | Sigue `CONFIRMADO`, reclamo sin cambios | Sin reembolso |
 
@@ -319,12 +325,12 @@ La compensación termina antes de que el paciente reciba la respuesta. Si reinte
 
 **Demo de resiliencia (PR #60, #37 y #74).** `deploy/smoke-test.sh --resiliencia` y la carpeta `08` de Postman provocan cada falla con propiedades de sistema por `jboss-cli`, la muestran y la revierten:
 
-- pasarela caída: 502, con el turno `EN_HOLD`;
-- legado caído al reservar: 503;
+- pasarela caída: 502, con el turno `EN_HOLD`, y el cuerpo ofrece reintentar (SCRUM-146);
+- legado caído al reservar: 200, con la cobertura pendiente y el copago provisorio; confirmar da 503 hasta que el legado vuelve y se revalida solo (SCRUM-146);
 - legado caído al reclamar: la confirmación da 200 y el reclamo reintenta hasta `ENVIADO`;
-- video caído: 503, con el cobro compensado.
+- video caído: el turno se confirma con la sala `PENDIENTE` y la sala se crea sola cuando el proveedor vuelve, sin cobros que compensar (SCRUM-146).
 
-El smoke termina con el circuito de la pasarela. Tras tres cobros con la pasarela caída, una confirmación con una tarjeta válida también da 502, sin llamar a la pasarela. A los 11 s, la llamada de prueba confirma el turno. `deploy/demo-circuit-breaker.sh` hace lo mismo con el proveedor de video: con el circuito abierto, las confirmaciones de telemedicina responden 503 al instante, mientras los turnos presenciales y el resto de la API siguen respondiendo 200. En todos los casos, el resto de la plataforma sigue funcionando.
+El smoke termina con el circuito de la pasarela. Tras tres cobros con la pasarela caída, una confirmación con una tarjeta válida también da 502, sin llamar a la pasarela. A los 11 s, la llamada de prueba confirma el turno. `deploy/demo-circuit-breaker.sh` hace lo mismo con el proveedor de video: con el circuito abierto, las confirmaciones de telemedicina siguen respondiendo 200 al instante, con la sala pendiente, mientras los turnos presenciales y el resto de la API siguen respondiendo 200. En todos los casos, el resto de la plataforma sigue funcionando.
 
 ## 7. Seguridad
 
@@ -404,9 +410,9 @@ Lo arma un único helper, `ProblemDetails`, que usan los mappers de excepción y
 | Prueba | Resultado |
 |---|---|
 | `bash deploy/smoke-test.sh` | 120 correctas, 0 fallidas |
-| `deploy/smoke-test.sh --resiliencia` | 140 correctas, 0 fallidas |
+| `deploy/smoke-test.sh --resiliencia` | 162 correctas, 0 fallidas (corrida en vivo del 2026-11-28, con los pasos de fallback de SCRUM-146) |
 | `newman run` (carpetas 00–03, 05–07, 08a y 09) | 74 pedidos, 121 aserciones, 0 fallidas |
-| `deploy/demo-circuit-breaker.sh` | 17 correctas, 0 fallidas |
+| `deploy/demo-circuit-breaker.sh` | 17 correctas, 0 fallidas (corrida en vivo del 2026-11-28, reescrito para el fallback del video) |
 | XXE contra el legado (SCRUM-140), bloque "proteccion contra XXE" de `deploy/smoke-test.sh` | 7 correctas, 0 fallidas: Fault Client, entidad sin resolver (`file:///`, URL e interna) y el legado sigue atendiendo |
 | XXE del lado del cliente (SCRUM-140), paso 3b de `--resiliencia` con `deploy/LegadoHostil.java` | 5 correctas, 0 fallidas: la reserva falla y el legado hostil nunca recibe el pedido de la entidad |
 | Recorridos de la SPA en un navegador headless | 8 de 8 |
@@ -447,7 +453,7 @@ En máquinas separadas, los números serían algo distintos.
 
 | Desafío (§7 de la consigna) | Qué se hizo | Evidencia |
 |---|---|---|
-| Resiliencia ante fallas | Timeouts en los tres clientes externos; clasificación entre rechazo y caída; un circuit breaker por tercero (PR #37); reserva atómica con el legado caído; la confirmación no depende del legado (reclamo por cola); compensación del cobro huérfano | §6; `deploy/smoke-test.sh --resiliencia` (140/0); `deploy/demo-circuit-breaker.sh` (17/0); carpeta `08` de Postman |
+| Resiliencia ante fallas | Timeouts en los tres clientes externos; clasificación entre rechazo y caída; un circuit breaker por tercero (PR #37); fallback por integración con el sistema caído (SCRUM-146, [ADR 0012](adr/0012-fallbacks-ante-sistemas-externos-caidos.md)): cobertura pendiente, sala diferida y pago sin cobrar con reintento; la confirmación no depende del legado (reclamo por cola); compensación del cobro huérfano | §6; `deploy/smoke-test.sh --resiliencia` (162/0); `deploy/demo-circuit-breaker.sh` (17/0); carpeta `08` de Postman |
 | Heterogeneidad tecnológica | `ServicioDeRecordatorios` en Node.js + NestJS, integrado con el tópico por AMQP 1.0. Se eligió AMQP porque por STOMP el `MapMessage` llega como bytes del formato interno de Artemis | `recordatorios/README.md`; `docs/arquitectura.md`; PR #69 y #70 (verificado contra un WildFly propio: durabilidad con Node caído, reconexión tras un `reload`, clave errónea rechazada) |
 | Escalabilidad horizontal | Como el hold vive en la base (ADR 0001), dos WildFly con el mismo WAR comparten PostgreSQL. Con dos nodos iguales, el throughput subió entre 76 y 93 % y la latencia bajó a la mitad | §8; `load-tests/README.md` (PR #76) |
 | ADR | Cuatro ADR con alternativas y consecuencias | `docs/adr/` (PR #66) |

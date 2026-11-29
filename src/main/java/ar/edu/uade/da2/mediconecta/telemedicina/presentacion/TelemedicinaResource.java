@@ -1,6 +1,7 @@
 package ar.edu.uade.da2.mediconecta.telemedicina.presentacion;
 
 import ar.edu.uade.da2.mediconecta.ProblemDetails;
+import ar.edu.uade.da2.mediconecta.telemedicina.datos.EstadoSesionVideo;
 import ar.edu.uade.da2.mediconecta.telemedicina.negocio.EnlaceDeSesion;
 import ar.edu.uade.da2.mediconecta.telemedicina.negocio.ServicioDeTelemedicinaLocal;
 import ar.edu.uade.da2.mediconecta.telemedicina.negocio.SesionCreada;
@@ -41,7 +42,10 @@ public class TelemedicinaResource {
     @Produces(MediaType.APPLICATION_JSON)
     public Response crearSesion(@PathParam("turnoId") Long turnoId) {
         SesionCreada resultado = servicio.crearSesion(turnoId);
-        Response.Status estado = resultado.nueva() ? Response.Status.CREATED : Response.Status.OK;
+        // 202: la sala todavia no existe, se esta creando (el proveedor no respondio).
+        Response.Status estado = resultado.enlace().estado() == EstadoSesionVideo.PENDIENTE
+                ? Response.Status.ACCEPTED
+                : resultado.nueva() ? Response.Status.CREATED : Response.Status.OK;
         return Response.status(estado).entity(new EnlaceSesionDTO(resultado.enlace())).build();
     }
 

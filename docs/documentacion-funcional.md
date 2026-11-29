@@ -150,7 +150,7 @@ Una historia "Implementada" tiene endpoint y rol funcionando de punta a punta. "
 **Como** paciente **quiero** que al reservar un turno se consulte automáticamente mi cobertura con la obra social **para** saber de antemano si está autorizada y cuánto voy a pagar de copago.
 
 - El Adapter que hace esa consulta (`ServicioDeObrasSociales`, documento-tecnico.md sección 6.3) ya está enganchado a la reserva: `CoberturaEnLaReserva` observa `TurnoEnReserva` y completa la cobertura antes de retener el turno.
-- Si el legado de la obra social no responde, la reserva completa falla con `503` (no se reserva como particular sin aviso); un paciente sin afiliación se reserva igual, como particular, pagando el valor total.
+- Si el legado de la obra social no responde, la reserva sigue (SCRUM-146) con la cobertura pendiente de validación (`coberturaPendiente`) y un copago provisorio igual al arancel; no se cobra hasta que un proceso en segundo plano la valide, y confirmar antes responde `503` con el turno todavía reservado. Un paciente sin afiliación se reserva igual, como particular, pagando el valor total.
 
 **Estado:** Implementada (SCRUM-91, PR #19).
 **Endpoint:** no expone un endpoint propio; está integrada dentro de `POST /api/turnos`.
