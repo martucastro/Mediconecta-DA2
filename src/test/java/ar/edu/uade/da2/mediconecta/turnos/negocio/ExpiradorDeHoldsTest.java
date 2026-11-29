@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -16,7 +17,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -27,7 +27,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -69,7 +68,6 @@ class ExpiradorDeHoldsTest {
     @Mock
     private TimerService timerService;
 
-    @InjectMocks
     private ExpiradorDeHolds expirador;
 
     @BeforeEach
@@ -218,6 +216,38 @@ class ExpiradorDeHoldsTest {
     }
 
     @Test
+    void unHoldSinInicioRegistradoLoLiberaElTemporizador() {
+        Turno sinInicio = enHold(7L, null);
+        when(turnoDAO.buscarParaActualizar(7L)).thenReturn(sinInicio);
+
+        expirador.expirar(timerDe(7L));
+
+        assertLiberado(sinInicio);
+        verify(turnoDAO).actualizar(sinInicio);
+    }
+
+    @Test
+    void enProduccionElLimiteDelBarridoSaleDelRelojDelSistema() {
+        ExpiradorDeHolds conRelojDelSistema = new ExpiradorDeHolds(turnoDAO);
+        LocalDateTime antes = LocalDateTime.now().minusMinutes(5);
+
+        conRelojDelSistema.barrerHoldsVencidos();
+
+        ArgumentCaptor<LocalDateTime> limite = ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(turnoDAO).listarHoldsVencidos(limite.capture());
+        assertFalse(limite.getValue().isBefore(antes));
+        assertFalse(limite.getValue().isAfter(LocalDateTime.now().minusMinutes(5)));
+    }
+
+    @Test
+    void elConstructorDelProxyNoTraeColaboradores() {
+        // Solo lo usa el proxy de la vista sin interfaz: no atiende llamadas.
+        ExpiradorDeHolds delProxy = new ExpiradorDeHolds();
+
+        assertThrows(NullPointerException.class, () -> delProxy.cancelar(1L));
+    }
+
+    @Test
     void elTemporizadorLiberaElHoldDeSuTurno() {
         Turno vencido = enHold(4L, AHORA.minusMinutes(5));
         when(turnoDAO.buscarParaActualizar(4L)).thenReturn(vencido);
@@ -304,10 +334,9 @@ class ExpiradorDeHoldsTest {
 
     // ---- Ayudas -----------------------------------------------------------
 
-    private void relojEn(LocalDateTime instante) throws Exception {
-        Field campo = ExpiradorDeHolds.class.getDeclaredField("reloj");
-        campo.setAccessible(true);
-        campo.set(expirador, Clock.fixed(instante.atZone(ZONA).toInstant(), ZONA));
+    private void relojEn(LocalDateTime instante) {
+        expirador = new ExpiradorDeHolds(turnoDAO, timerService,
+                Clock.fixed(instante.atZone(ZONA).toInstant(), ZONA));
     }
 
     /**

@@ -20,8 +20,17 @@ import jakarta.ws.rs.core.MediaType;
 @RequestScoped
 public class NotificacionesResource {
 
+    private final ServicioDeNotificacionesLocal servicio;
+
     @Inject
-    private ServicioDeNotificacionesLocal servicio;
+    public NotificacionesResource(ServicioDeNotificacionesLocal servicio) {
+        this.servicio = servicio;
+    }
+
+    // El proxy del alcance de request necesita un constructor sin argumentos; no atiende pedidos.
+    protected NotificacionesResource() {
+        this(null);
+    }
 
     @GET
     @Path("/mias")

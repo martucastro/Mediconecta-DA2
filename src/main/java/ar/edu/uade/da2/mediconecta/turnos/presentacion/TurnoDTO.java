@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
+import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 
 /**
  * Vista de un turno hacia afuera del sistema.
@@ -14,169 +15,49 @@ import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
  * contrasena del paciente y del profesional en cada respuesta.
  *
  * De la relacion solo se exponen el id y el nombre, que es lo unico que la
- * capa de presentacion necesita mostrar.
+ * capa de presentacion necesita mostrar. Es un record: JSON-B lo serializa con
+ * los mismos nombres de propiedad, en el mismo orden y sin los null.
  */
-public class TurnoDTO {
-
-    private Long id;
-    private LocalDateTime fechaHora;
-    private String estado;
-    private Long profesionalId;
-    private String profesionalNombre;
-    private Long pacienteId;
-    private String pacienteNombre;
-    private LocalDateTime inicioHold;
-    private String modalidad;
-    private String consultorio;
-    private Boolean coberturaAutorizada;
-    private BigDecimal coberturaPorcentaje;
-    private BigDecimal copago;
-    private String numeroAutorizacion;
-    private boolean coberturaPendiente;
-
-    public TurnoDTO() {
-    }
+public record TurnoDTO(
+        Long id,
+        LocalDateTime fechaHora,
+        String estado,
+        Long profesionalId,
+        String profesionalNombre,
+        Long pacienteId,
+        String pacienteNombre,
+        LocalDateTime inicioHold,
+        String modalidad,
+        String consultorio,
+        Boolean coberturaAutorizada,
+        BigDecimal coberturaPorcentaje,
+        BigDecimal copago,
+        String numeroAutorizacion,
+        boolean coberturaPendiente) {
 
     public TurnoDTO(Turno turno) {
-        this.id = turno.getId();
-        this.fechaHora = turno.getFechaHora();
-        this.estado = turno.getEstado() != null ? turno.getEstado().name() : null;
-        this.inicioHold = turno.getInicioHold();
-        this.modalidad = turno.getModalidad() != null ? turno.getModalidad().name() : null;
-        this.consultorio = turno.getConsultorio();
-        this.coberturaAutorizada = turno.getCoberturaAutorizada();
-        this.coberturaPorcentaje = turno.getCoberturaPorcentaje();
-        this.copago = turno.getCopago();
-        this.numeroAutorizacion = turno.getNumeroAutorizacion();
-        this.coberturaPendiente = turno.isCoberturaPendiente();
-
-        if (turno.getProfesional() != null) {
-            this.profesionalId = turno.getProfesional().getId();
-            this.profesionalNombre = turno.getProfesional().getNombre();
-        }
-        if (turno.getPaciente() != null) {
-            this.pacienteId = turno.getPaciente().getId();
-            this.pacienteNombre = turno.getPaciente().getNombre();
-        }
+        this(turno.getId(),
+                turno.getFechaHora(),
+                turno.getEstado() != null ? turno.getEstado().name() : null,
+                idDe(turno.getProfesional()),
+                nombreDe(turno.getProfesional()),
+                idDe(turno.getPaciente()),
+                nombreDe(turno.getPaciente()),
+                turno.getInicioHold(),
+                turno.getModalidad() != null ? turno.getModalidad().name() : null,
+                turno.getConsultorio(),
+                turno.getCoberturaAutorizada(),
+                turno.getCoberturaPorcentaje(),
+                turno.getCopago(),
+                turno.getNumeroAutorizacion(),
+                turno.isCoberturaPendiente());
     }
 
-    public Long getId() {
-        return id;
+    private static Long idDe(Usuario usuario) {
+        return usuario != null ? usuario.getId() : null;
     }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public LocalDateTime getFechaHora() {
-        return fechaHora;
-    }
-
-    public void setFechaHora(LocalDateTime fechaHora) {
-        this.fechaHora = fechaHora;
-    }
-
-    public String getEstado() {
-        return estado;
-    }
-
-    public void setEstado(String estado) {
-        this.estado = estado;
-    }
-
-    public Long getProfesionalId() {
-        return profesionalId;
-    }
-
-    public void setProfesionalId(Long profesionalId) {
-        this.profesionalId = profesionalId;
-    }
-
-    public String getProfesionalNombre() {
-        return profesionalNombre;
-    }
-
-    public void setProfesionalNombre(String profesionalNombre) {
-        this.profesionalNombre = profesionalNombre;
-    }
-
-    public Long getPacienteId() {
-        return pacienteId;
-    }
-
-    public void setPacienteId(Long pacienteId) {
-        this.pacienteId = pacienteId;
-    }
-
-    public String getPacienteNombre() {
-        return pacienteNombre;
-    }
-
-    public void setPacienteNombre(String pacienteNombre) {
-        this.pacienteNombre = pacienteNombre;
-    }
-
-    public LocalDateTime getInicioHold() {
-        return inicioHold;
-    }
-
-    public void setInicioHold(LocalDateTime inicioHold) {
-        this.inicioHold = inicioHold;
-    }
-
-    public String getModalidad() {
-        return modalidad;
-    }
-
-    public void setModalidad(String modalidad) {
-        this.modalidad = modalidad;
-    }
-
-    public String getConsultorio() {
-        return consultorio;
-    }
-
-    public void setConsultorio(String consultorio) {
-        this.consultorio = consultorio;
-    }
-
-    public Boolean getCoberturaAutorizada() {
-        return coberturaAutorizada;
-    }
-
-    public void setCoberturaAutorizada(Boolean coberturaAutorizada) {
-        this.coberturaAutorizada = coberturaAutorizada;
-    }
-
-    public BigDecimal getCoberturaPorcentaje() {
-        return coberturaPorcentaje;
-    }
-
-    public void setCoberturaPorcentaje(BigDecimal coberturaPorcentaje) {
-        this.coberturaPorcentaje = coberturaPorcentaje;
-    }
-
-    public BigDecimal getCopago() {
-        return copago;
-    }
-
-    public void setCopago(BigDecimal copago) {
-        this.copago = copago;
-    }
-
-    public String getNumeroAutorizacion() {
-        return numeroAutorizacion;
-    }
-
-    public void setNumeroAutorizacion(String numeroAutorizacion) {
-        this.numeroAutorizacion = numeroAutorizacion;
-    }
-
-    public boolean isCoberturaPendiente() {
-        return coberturaPendiente;
-    }
-
-    public void setCoberturaPendiente(boolean coberturaPendiente) {
-        this.coberturaPendiente = coberturaPendiente;
+    private static String nombreDe(Usuario usuario) {
+        return usuario != null ? usuario.getNombre() : null;
     }
 }

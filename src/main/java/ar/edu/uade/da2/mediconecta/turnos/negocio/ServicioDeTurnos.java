@@ -50,39 +50,46 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
     @Resource
     private SessionContext contexto;
 
-    @Inject
-    private TurnoDAO turnoDAO;
+    private final TurnoDAO turnoDAO;
 
-    @Inject
-    private ExpiradorDeHolds expirador;
+    private final ExpiradorDeHolds expirador;
 
     // Facade hacia ServicioDeUsuarios: ServicioDeTurnos orquesta la validacion
     // del paciente antes de reservar.
-    @Inject
-    private ServicioDeUsuariosLocal servicioDeUsuarios;
+    private final ServicioDeUsuariosLocal servicioDeUsuarios;
 
     // Puntos de extension: obras sociales, pagos, telemedicina y el reclamo se
     // enganchan observando estos eventos, no con una dependencia desde aca.
     // Ver PuntosDeExtension para el orden y el porque.
-    @Inject
-    private Event<TurnoEnReserva> eventoReserva;
+    private final Event<TurnoEnReserva> eventoReserva;
 
-    @Inject
-    private Event<TurnoEnConfirmacion> eventoConfirmacion;
+    private final Event<TurnoEnConfirmacion> eventoConfirmacion;
 
-    @Inject
-    private Event<TurnoEnCancelacion> eventoCancelacion;
+    private final Event<TurnoEnCancelacion> eventoCancelacion;
 
     // JMSContext inyectado por el contenedor: participa de la misma transaccion
     // JTA que confirmarTurno (ver publicarTurnoConfirmado). No conoce el nombre
     // de ningun consumidor: publica en un topico y listo.
-    @Inject
-    private JMSContext jmsContext;
+    private final JMSContext jmsContext;
 
     @Resource(lookup = "java:/jms/topic/TurnoConfirmado")
     private Topic topicoTurnoConfirmado;
 
     private Long turnoEnCursoId;
+
+    @Inject
+    public ServicioDeTurnos(TurnoDAO turnoDAO, ExpiradorDeHolds expirador,
+            ServicioDeUsuariosLocal servicioDeUsuarios, Event<TurnoEnReserva> eventoReserva,
+            Event<TurnoEnConfirmacion> eventoConfirmacion, Event<TurnoEnCancelacion> eventoCancelacion,
+            JMSContext jmsContext) {
+        this.turnoDAO = turnoDAO;
+        this.expirador = expirador;
+        this.servicioDeUsuarios = servicioDeUsuarios;
+        this.eventoReserva = eventoReserva;
+        this.eventoConfirmacion = eventoConfirmacion;
+        this.eventoCancelacion = eventoCancelacion;
+        this.jmsContext = jmsContext;
+    }
 
     @PostConstruct
     public void iniciar() {

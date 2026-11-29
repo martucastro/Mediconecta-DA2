@@ -56,8 +56,12 @@ public class NotificacionMDB implements MessageListener {
 
     private static final Logger LOG = Logger.getLogger(NotificacionMDB.class.getName());
 
+    private final ServicioDeNotificacionesLocal servicio;
+
     @Inject
-    private ServicioDeNotificacionesLocal servicio;
+    public NotificacionMDB(ServicioDeNotificacionesLocal servicio) {
+        this.servicio = servicio;
+    }
 
     @Override
     public void onMessage(Message mensaje) {
