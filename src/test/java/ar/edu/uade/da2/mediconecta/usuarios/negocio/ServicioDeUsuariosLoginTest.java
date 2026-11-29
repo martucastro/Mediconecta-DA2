@@ -10,9 +10,9 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Spy;
@@ -38,8 +38,12 @@ class ServicioDeUsuariosLoginTest {
     @Spy
     private LimitadorDeIntentos intentos = new LimitadorDeIntentos();
 
-    @InjectMocks
     private ServicioDeUsuarios servicio;
+
+    @BeforeEach
+    void crear() {
+        servicio = new ServicioDeUsuarios(usuarioDAO, intentos, contexto);
+    }
 
     @Test
     void unEmailInexistenteTambienPagaUnaVerificacionPbkdf2() {

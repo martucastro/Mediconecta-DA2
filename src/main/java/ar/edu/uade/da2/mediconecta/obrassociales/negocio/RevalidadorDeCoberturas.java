@@ -41,11 +41,21 @@ public class RevalidadorDeCoberturas {
 
     private static final Logger LOGGER = Logger.getLogger(RevalidadorDeCoberturas.class.getName());
 
-    @Inject
-    private ServicioDeTurnosLocal servicioDeTurnos;
+    private final ServicioDeTurnosLocal servicioDeTurnos;
+
+    private final ServicioDeObrasSocialesLocal obrasSociales;
 
     @Inject
-    private ServicioDeObrasSocialesLocal obrasSociales;
+    public RevalidadorDeCoberturas(ServicioDeTurnosLocal servicioDeTurnos,
+            ServicioDeObrasSocialesLocal obrasSociales) {
+        this.servicioDeTurnos = servicioDeTurnos;
+        this.obrasSociales = obrasSociales;
+    }
+
+    // La vista sin interfaz del EJB es un proxy que necesita un constructor sin argumentos.
+    protected RevalidadorDeCoberturas() {
+        this(null, null);
+    }
 
     @Schedule(hour = "*", minute = "*", second = "*/10", persistent = false)
     @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)

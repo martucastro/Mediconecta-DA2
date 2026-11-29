@@ -28,14 +28,23 @@ import jakarta.ws.rs.core.UriInfo;
 @ApplicationScoped
 public class UsuariosResource {
 
-    @Inject
-    private ServicioDeUsuariosLocal servicio;
+    private final ServicioDeUsuariosLocal servicio;
 
-    @Inject
-    private TokenJwt tokenJwt;
+    private final TokenJwt tokenJwt;
 
     @Context
     private UriInfo uriInfo;
+
+    @Inject
+    public UsuariosResource(ServicioDeUsuariosLocal servicio, TokenJwt tokenJwt) {
+        this.servicio = servicio;
+        this.tokenJwt = tokenJwt;
+    }
+
+    // El proxy del alcance de aplicacion necesita un constructor sin argumentos; no atiende pedidos.
+    protected UsuariosResource() {
+        this(null, null);
+    }
 
     @RolesAllowed("ADMINISTRADOR")
     @GET

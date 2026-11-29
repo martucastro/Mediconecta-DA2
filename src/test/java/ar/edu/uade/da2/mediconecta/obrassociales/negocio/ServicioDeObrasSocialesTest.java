@@ -17,13 +17,13 @@ import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.LocalDateTime;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -64,8 +64,13 @@ class ServicioDeObrasSocialesTest {
     @Mock
     private SessionContext contexto;
 
-    @InjectMocks
     private ServicioDeObrasSociales servicio;
+
+    @BeforeEach
+    void crear() {
+        servicio = new ServicioDeObrasSociales(obraSocial, afiliacionDAO, autorizacionDAO,
+                servicioDeUsuarios, servicioDeTurnos, contexto);
+    }
 
     // ---- validarCobertura -----------------------------------------------------
 

@@ -16,12 +16,9 @@ import jakarta.json.bind.annotation.JsonbNillable;
 @JsonbNillable
 public class ProfesionalDTO {
 
-    private Long id;
-    private String nombre;
-    private Especialidad especialidad;
-
-    public ProfesionalDTO() {
-    }
+    private final Long id;
+    private final String nombre;
+    private final Especialidad especialidad;
 
     public ProfesionalDTO(Usuario usuario) {
         this.id = usuario.getId();
@@ -33,23 +30,11 @@ public class ProfesionalDTO {
         return id;
     }
 
-    public void setId(Long id) {
-        this.id = id;
-    }
-
     public String getNombre() {
         return nombre;
     }
 
-    public void setNombre(String nombre) {
-        this.nombre = nombre;
-    }
-
     public Especialidad getEspecialidad() {
         return especialidad;
-    }
-
-    public void setEspecialidad(Especialidad especialidad) {
-        this.especialidad = especialidad;
     }
 }

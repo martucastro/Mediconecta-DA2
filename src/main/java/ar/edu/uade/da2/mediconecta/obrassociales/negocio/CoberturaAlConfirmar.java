@@ -33,8 +33,18 @@ public class CoberturaAlConfirmar {
 
     private static final Logger LOGGER = Logger.getLogger(CoberturaAlConfirmar.class.getName());
 
+    private final ServicioDeObrasSocialesLocal obrasSociales;
+
     @Inject
-    private ServicioDeObrasSocialesLocal obrasSociales;
+    public CoberturaAlConfirmar(ServicioDeObrasSocialesLocal obrasSociales) {
+        this.obrasSociales = obrasSociales;
+    }
+
+    // El proxy del alcance de aplicacion necesita un constructor sin argumentos. Es
+    // publico porque las pruebas de turnos lo usan e inyectan por reflexion.
+    public CoberturaAlConfirmar() {
+        this(null);
+    }
 
     @Transactional(TxType.MANDATORY)
     public void alConfirmar(

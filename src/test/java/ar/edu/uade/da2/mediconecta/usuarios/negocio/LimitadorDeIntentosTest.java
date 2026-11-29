@@ -44,7 +44,7 @@ class LimitadorDeIntentosTest {
     void alVencerLaVentanaSeDesbloqueaYVuelveAContarDeCero() {
         fallar("ana@test.com", LimitadorDeIntentos.MAXIMO_FALLOS);
 
-        when(reloj.instant()).thenReturn(INICIO.plus(LimitadorDeIntentos.VENTANA));
+        when(reloj.instant()).thenReturn(INICIO.plus(LimitadorDeIntentos.VENTANA_POR_DEFECTO));
         assertFalse(limitador.estaBloqueado("ana@test.com"));
 
         fallar("ana@test.com", 1);
