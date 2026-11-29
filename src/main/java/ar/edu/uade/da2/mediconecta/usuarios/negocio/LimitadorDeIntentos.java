@@ -18,9 +18,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * depender de proxies ni de X-Forwarded-For. Un email inexistente se cuenta
  * igual que uno real, para que el bloqueo no delate que cuentas existen.
  *
- * Lo comparten el login (ServicioDeUsuarios) y el mecanismo Basic
- * (AutenticacionBasica): si solo lo usara el login, bastaria con probar
- * contraseñas en el encabezado Authorization de cualquier endpoint protegido.
+ * Lo usa el login (ServicioDeUsuarios.autenticar): con JWT (SCRUM-145) no hay
+ * otro endpoint donde probar contraseñas, porque AutenticacionJwt no valida
+ * credenciales, solo tokens ya firmados.
  *
  * ponytail: memoria de un solo nodo. Con dos instancias detras de un balanceador
  * cada una cuenta por su lado, y un reinicio borra los contadores. Si hace
@@ -38,7 +38,7 @@ public class LimitadorDeIntentos {
     // contadores. Con un store compartido el tope deja de hacer falta.
     static final int MAXIMO_EMAILS = 10_000;
 
-    /** La instancia del proceso: la usan el login y AutenticacionBasica. */
+    /** La instancia del proceso: la comparten todas las instancias pooled de ServicioDeUsuarios. */
     public static final LimitadorDeIntentos COMPARTIDO = new LimitadorDeIntentos();
 
     private record Fallos(int cantidad, Instant desde) {

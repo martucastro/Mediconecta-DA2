@@ -14,7 +14,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.uade.da2.mediconecta.ProblemDetails;
 import ar.edu.uade.da2.mediconecta.comun.negocio.DatosInvalidosException;
+import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 import ar.edu.uade.da2.mediconecta.usuarios.negocio.ServicioDeUsuarios;
+import ar.edu.uade.da2.mediconecta.usuarios.negocio.TokenJwt;
 import jakarta.ws.rs.core.Response;
 
 /**
@@ -27,6 +29,9 @@ class UsuariosResourceTest {
     @Mock
     private ServicioDeUsuarios servicio;
 
+    @Mock
+    private TokenJwt tokenJwt;
+
     @InjectMocks
     private UsuariosResource recurso;
 
@@ -38,6 +43,28 @@ class UsuariosResourceTest {
     @Test
     void loginSinCuerpoEsDatoInvalido() {
         assertThrows(DatosInvalidosException.class, () -> recurso.login(null));
+    }
+
+    // ---- Login y JWT (SCRUM-145) ----------------------------------------------
+
+    @Test
+    void loginCorrectoDevuelveLaSesionConElToken() {
+        LoginDTO credenciales = new LoginDTO();
+        credenciales.setEmail("paciente@mediconecta.com");
+        credenciales.setContrasena("cambiar123");
+        Usuario usuario = new Usuario("Paciente", "paciente@mediconecta.com", "PACIENTE", "hash-no-importa-aca");
+        when(servicio.autenticar("paciente@mediconecta.com", "cambiar123")).thenReturn(usuario);
+        when(tokenJwt.emitir("paciente@mediconecta.com", "PACIENTE")).thenReturn("un.jwt.emitido");
+        when(tokenJwt.expiraEn()).thenReturn(1_700_003_600L);
+
+        Response respuesta = recurso.login(credenciales);
+
+        assertEquals(200, respuesta.getStatus());
+        SesionDTO sesion = (SesionDTO) respuesta.getEntity();
+        assertEquals("paciente@mediconecta.com", sesion.getEmail());
+        assertEquals("PACIENTE", sesion.getRol());
+        assertEquals("un.jwt.emitido", sesion.getToken());
+        assertEquals(1_700_003_600L, sesion.getExpiraEn());
     }
 
     // ---- Errores en Problem Details (SCRUM-132 / SCRUM-137) -------------------

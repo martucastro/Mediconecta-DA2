@@ -4,6 +4,7 @@ import ar.edu.uade.da2.mediconecta.ProblemDetails;
 import ar.edu.uade.da2.mediconecta.comun.negocio.DatosInvalidosException;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 import ar.edu.uade.da2.mediconecta.usuarios.negocio.ServicioDeUsuariosLocal;
+import ar.edu.uade.da2.mediconecta.usuarios.negocio.TokenJwt;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -28,6 +29,9 @@ public class UsuariosResource {
 
     @Inject
     private ServicioDeUsuariosLocal servicio;
+
+    @Inject
+    private TokenJwt tokenJwt;
 
     @Context
     private UriInfo uriInfo;
@@ -91,6 +95,7 @@ public class UsuariosResource {
             return ProblemDetails.respuesta(Response.Status.UNAUTHORIZED, "Email o contraseña incorrectos.",
                     ProblemDetails.instanciaDe(uriInfo));
         }
-        return Response.ok(new UsuarioDTO(usuario)).build();
+        String token = tokenJwt.emitir(usuario.getEmail(), usuario.getRol());
+        return Response.ok(new SesionDTO(usuario, token, tokenJwt.expiraEn())).build();
     }
 }

@@ -51,9 +51,12 @@ end-if
 #
 # ESTE PASO NO ES OPCIONAL Y NO ES OBVIO.
 #
-# La autenticacion del sistema usa Jakarta Security (Soteria) con
-# @BasicAuthenticationMechanismDefinition y @DatabaseIdentityStoreDefinition,
-# declarados en usuarios/presentacion/ConfiguracionDeSeguridad.java.
+# La autenticacion del sistema usa Jakarta Security (Soteria) con un
+# HttpAuthenticationMechanism propio, AutenticacionJwt (SCRUM-145), en
+# usuarios/presentacion/AutenticacionJwt.java. Notifica el login al
+# contenedor directo (sin IdentityStore: la firma y el vencimiento del JWT
+# ya certifican la identidad), pero sigue corriendo bajo el dominio de
+# seguridad "other" de Undertow, asi que este paso sigue haciendo falta.
 #
 # Con la configuracion por defecto de WildFly, Elytron intenta autorizar contra
 # su propio realm la identidad que establecio Soteria, no la encuentra, y TODOS

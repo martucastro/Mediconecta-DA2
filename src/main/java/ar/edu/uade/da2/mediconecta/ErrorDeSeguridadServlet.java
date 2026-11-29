@@ -14,11 +14,11 @@ import jakarta.ws.rs.core.Response;
  * formato Problem Details (RFC 9457) desde SCRUM-137.
  *
  * Esos rechazos no pasan por JAX-RS ni por sus mappers: los produce la capa
- * web antes de llegar al recurso (AutenticacionBasica con responseUnauthorized,
+ * web antes de llegar al recurso (AutenticacionJwt con responseUnauthorized,
  * o un auth-constraint de web.xml que no incluye el rol del caller), y Undertow
  * respondia con su pagina HTML de error. web.xml manda aca esos dos codigos con
  * error-page. El despacho de error descarta solo el cuerpo: el encabezado
- * WWW-Authenticate que haya puesto AutenticacionBasica (o su ausencia, para el
+ * WWW-Authenticate que haya puesto AutenticacionJwt (o su ausencia, para el
  * SPA) llega igual al cliente.
  *
  * El cuerpo se concatena a mano, sin pasar por el Jsonb de JsonEstricto (este

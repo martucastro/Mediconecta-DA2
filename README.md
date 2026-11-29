@@ -118,6 +118,23 @@ set MEDICONECTA_PROFESIONAL_PASSWORD=cambiar123
 set MEDICONECTA_PACIENTE_PASSWORD=cambiar123
 ```
 
+Definí también `MEDICONECTA_JWT_SECRETO` (SCRUM-145): es la clave con la que
+`TokenJwt` firma y verifica los JWT de sesión (HS256), y tiene que tener al
+menos 32 caracteres. Sin ella, o más corta, el despliegue falla al arrancar
+con un mensaje claro, en vez de levantar con una clave débil o adivinable. No
+va en el repo ni en ningún archivo versionado: generá un valor propio, por
+ejemplo con `openssl rand -base64 32`, y guardalo en tu entorno local.
+
+```bash
+# Linux y macOS (ejemplo; generá tu propio valor, no uses este literal)
+export MEDICONECTA_JWT_SECRETO=cambiar-por-un-valor-propio-de-32-o-mas-caracteres
+```
+
+```bat
+:: Windows (cmd)
+set MEDICONECTA_JWT_SECRETO=cambiar-por-un-valor-propio-de-32-o-mas-caracteres
+```
+
 En la misma consola, fijá la zona horaria de la JVM. Las fechas viajan como
 `LocalDateTime`, sin zona: el backend decide qué es "ahora" (el vencimiento del
 hold, una franja en el pasado) con la zona de la JVM, y el navegador muestra las
@@ -261,7 +278,10 @@ de Postman, en cambio, generan fechas al azar y se pueden correr varias veces.
 y ahí se guardan los ids que la colección va creando.
 `deploy/MediConecta.postman_collection.json` es una colección anterior y más
 corta; también toma los ids de las respuestas, pero la de `postman/` cubre más
-casos: preferí esa.
+casos: preferí esa. Además, `deploy/MediConecta.postman_collection.json` quedó
+**desactualizada**: todavía autentica con HTTP Basic (SCRUM-145 lo reemplazó
+por JWT) y sus pedidos protegidos van a fallar con 401 contra el backend
+actual.
 
 Las pruebas de unidad corren sin servidor: 450 del backend (JUnit y Mockito),
 58 del frontend (Vitest) y 27 del componente Node.js `recordatorios` (Jest):
@@ -309,32 +329,35 @@ que lo esté indexando.
 
 #### Sesión
 
-El login (`POST /api/usuarios/login`) no crea sesión en el servidor: el frontend
-guarda el usuario y el header `Authorization: Basic` (el correo y la contraseña
-codificados en base64, que **no es un cifrado**) en `sessionStorage`, y lo manda
-en cada pedido a la API.
+El login (`POST /api/usuarios/login`) no crea sesión en el servidor: devuelve
+un JWT (SCRUM-145), firmado HS256 por `TokenJwt`, con el email como `sub`, el
+rol como `groups` y un vencimiento de 60 minutos (`mediconecta.jwt.ttlSegundos`).
+El frontend guarda el usuario y el token en `sessionStorage` y manda
+`Authorization: Bearer <token>` en cada pedido a la API.
 
-- Dura lo que dura la pestaña: sobrevive a un refresco, pero no a una pestaña
-  nueva ni a cerrar el navegador.
+- Dura lo que dura la pestaña, o hasta que el token venza (60 minutos): sobrevive
+  a un refresco, pero no a una pestaña nueva ni a cerrar el navegador.
 - Cada ruta exige un rol: un paciente que pide `/agenda` vuelve a `/home`, un
   profesional que pide `/home` vuelve a `/agenda`, y el administrador vuelve a
   `/admin`. Es solo para no mostrar
   pantallas que no le corresponden; la autorización real la hace el backend.
-- Un 401 en medio de la sesión (la credencial ya no vale) cierra la sesión y
-  vuelve al login. Esto depende de que el fetch pueda manejar la respuesta: la
-  API omite `WWW-Authenticate` cuando el pedido viene marcado con
+- Un 401 en medio de la sesión (el token venció, o ya no es válido) cierra la
+  sesión y vuelve al login. Esto depende de que el fetch pueda manejar la
+  respuesta: la API omite `WWW-Authenticate` cuando el pedido viene marcado con
   `X-Requested-With: XMLHttpRequest` (lo manda el frontend en cada llamada),
   así el navegador no abre su popup nativo de credenciales antes de que el
   código de arriba se ejecute. Un curl o un Postman que no manden ese
-  encabezado sí reciben `WWW-Authenticate`, como corresponde a HTTP Basic.
+  encabezado sí reciben `WWW-Authenticate: Bearer realm="MediConecta"`.
 - El administrador entra a `/admin`, el panel de reclamos de facturación
   (`GET /api/reclamos`): turno, monto, estado, intentos y última actualización,
   con un filtro por estado. Un reclamo aparece al confirmar un turno con
   cobertura y pasa a "Enviado" cuando la obra social lo acepta.
 
-Guardar la credencial en el navegador es lo que pide la card porque hoy el
-backend solo habla HTTP Basic. Reemplazarlo por un token con vencimiento
-requiere un cambio de backend y queda fuera de esta entrega.
+**Sin invalidación server-side.** Cerrar sesión en el frontend borra el token
+del `sessionStorage`, pero no hay sesión ni lista de revocación en el backend:
+el JWT sigue siendo válido hasta que vence por su cuenta. Es la contracara de
+no tener estado de sesión en el servidor; el vencimiento corto (60 minutos) es
+el único límite a cuánto dura un token filtrado.
 
 ---
 
@@ -369,7 +392,8 @@ El correo del administrador también se puede cambiar, con
 Base: `http://localhost:8080/mediconecta/api`
 
 Todo lo que no sea consultar disponibilidad o registrarse exige autenticación
-HTTP Basic.
+con JWT (`Authorization: Bearer <token>`, SCRUM-145): el token se obtiene con
+`POST /usuarios/login`.
 
 ### Turnos
 
@@ -579,20 +603,28 @@ formato de la operación `presentarReclamo`.
 ```bash
 BASE=http://localhost:8080/mediconecta/api
 
+# Login: devuelve el usuario y el JWT (SCRUM-145)
+PACIENTE_TOKEN=$(curl -s -H "Content-Type: application/json" \
+     -d '{"email":"paciente@mediconecta.com","contrasena":"cambiar123"}' \
+     $BASE/usuarios/login | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
+PROFESIONAL_TOKEN=$(curl -s -H "Content-Type: application/json" \
+     -d '{"email":"profesional@mediconecta.com","contrasena":"cambiar123"}' \
+     $BASE/usuarios/login | grep -o '"token":"[^"]*"' | cut -d'"' -f4)
+
 # El profesional abre una franja (presencial, o "modalidad":"TELEMEDICINA")
-curl -u profesional@mediconecta.com:cambiar123 \
+curl -H "Authorization: Bearer $PROFESIONAL_TOKEN" \
      -H "Content-Type: application/json" \
      -d '{"fechaHora":"2027-03-15T14:30:00","modalidad":"PRESENCIAL","consultorio":"Consultorio 3"}' \
      $BASE/turnos/disponibilidad
 
 # El paciente la reserva: queda EN_HOLD por 5 minutos
-curl -u paciente@mediconecta.com:cambiar123 \
+curl -H "Authorization: Bearer $PACIENTE_TOKEN" \
      -H "Content-Type: application/json" \
      -d '{"turnoId":1}' \
      $BASE/turnos
 
 # Y la confirma antes de que venza; si tiene copago, con una tarjeta de prueba
-curl -u paciente@mediconecta.com:cambiar123 -X PUT \
+curl -H "Authorization: Bearer $PACIENTE_TOKEN" -X PUT \
      -H "Content-Type: application/json" \
      -d '{"tokenMedioDePago":"tok_visa_demo"}' \
      $BASE/turnos/1/confirmar

@@ -96,7 +96,7 @@ flowchart LR
         vid[("Proveedor de video<br/>REST")]:::ext
     end
 
-    spa -->|"REST JSON con HTTP Basic"| api
+    spa -->|"REST JSON con JWT"| api
     api -->|"llamada local EJB"| tur
     api -->|"llamada local EJB"| pag
     api -->|"llamada local EJB"| fac

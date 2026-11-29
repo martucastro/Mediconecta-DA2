@@ -24,8 +24,14 @@
     }
   ],
   "variable": [
-    { "key": "base_url", "value": "http://localhost:8080/mediconecta/api" },
-    { "key": "soap_url", "value": "http://localhost:8080/mediconecta/legado/obrasocial" }
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080/mediconecta/api"
+    },
+    {
+      "key": "soap_url",
+      "value": "http://localhost:8080/mediconecta/legado/obrasocial"
+    }
   ],
   "item": [
     {
@@ -56,7 +62,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -64,10 +73,178 @@
             },
             "url": {
               "raw": "{{base_url}}/usuarios",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
             },
             "description": "Registro publico sin auth. Solo funciona sin credenciales porque rol=PACIENTE (ServicioDeUsuarios.registrarUsuario exige ser ADMINISTRADOR para crear PROFESIONAL/ADMINISTRADOR)."
+          }
+        },
+        {
+          "name": "Login ADMINISTRADOR",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.environment.set('admin_token', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"contrasena\": \"{{admin_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/usuarios/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "login"
+              ]
+            },
+            "description": "SCRUM-145: logea y guarda el JWT en admin_token, para usarlo como Bearer en el resto de la coleccion."
+          }
+        },
+        {
+          "name": "Login PROFESIONAL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.environment.set('profesional_token', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{profesional_email}}\",\n  \"contrasena\": \"{{profesional_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/usuarios/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "login"
+              ]
+            },
+            "description": "SCRUM-145: logea y guarda el JWT en profesional_token, para usarlo como Bearer en el resto de la coleccion."
+          }
+        },
+        {
+          "name": "Login PACIENTE A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.environment.set('pacienteA_token', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{pacienteA_email}}\",\n  \"contrasena\": \"{{pacienteA_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/usuarios/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "login"
+              ]
+            },
+            "description": "SCRUM-145: logea y guarda el JWT en pacienteA_token, para usarlo como Bearer en el resto de la coleccion."
+          }
+        },
+        {
+          "name": "Login PACIENTE B",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.environment.set('pacienteB_token', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{pacienteB_email}}\",\n  \"contrasena\": \"{{pacienteB_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/usuarios/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "login"
+              ]
+            },
+            "description": "SCRUM-145: logea y guarda el JWT en pacienteB_token, para usarlo como Bearer en el resto de la coleccion."
           }
         }
       ]
@@ -100,8 +277,12 @@
             "header": [],
             "url": {
               "raw": "{{base_url}}/usuarios",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
             },
             "description": "Sin header Authorization. Muestra falta de autenticacion."
           }
@@ -127,21 +308,28 @@
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "password-incorrecto", "type": "string" }
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/usuarios/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "login"
               ]
             },
-            "url": {
-              "raw": "{{base_url}}/usuarios",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios"]
-            },
-            "description": "Password invalido. Muestra que falla por credencial, no por rol."
+            "description": "SCRUM-145: sin Basic, el equivalente de un password incorrecto es que el login lo rechace. Muestra que falla por credencial, no por rol.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"contrasena\": \"password-incorrecto\"\n}"
+            }
           }
         },
         {
@@ -163,16 +351,23 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "{{admin_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
             },
             "description": "@RolesAllowed(ADMINISTRADOR). Rol correcto para operacion sensible."
           }
@@ -201,16 +396,23 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
             },
             "description": "@RolesAllowed declarativo bloqueando por rol."
           }
@@ -245,13 +447,20 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "GET",
             "header": [],
             "url": {
               "raw": "{{base_url}}/usuarios/profesionales",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios", "profesionales"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "profesionales"
+              ]
             },
             "description": "Endpoint publico (sin auth), SCRUM-81. Devuelve solo {id, nombre} de usuarios con rol PROFESIONAL, para que el paciente elija con quien reservar antes de loguearse."
           }
@@ -288,16 +497,23 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "{{admin_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
             },
             "description": "Prepara las requests de consulta por id: guarda admin_id y pacienteA_id, que dependen de la base de cada uno."
           }
@@ -326,8 +542,13 @@
             "header": [],
             "url": {
               "raw": "{{base_url}}/usuarios/{{pacienteA_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios", "{{pacienteA_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{pacienteA_id}}"
+              ]
             },
             "description": "SCRUM-102. Antes devolvia email y rol sin pedir credenciales; ahora web.xml exige estar autenticado."
           }
@@ -356,16 +577,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios/{{pacienteA_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios", "{{pacienteA_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{pacienteA_id}}"
+              ]
             },
             "description": "ServicioDeUsuarios.consultarUsuario deja pasar al paciente cuando el id pedido es el suyo."
           }
@@ -394,16 +623,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios/{{admin_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios", "{{admin_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{admin_id}}"
+              ]
             },
             "description": "Control de pertenencia programatico: @RolesAllowed solo dice que es PACIENTE, no que el id sea el suyo. Lo resuelve ServicioDeUsuarios.consultarUsuario."
           }
@@ -427,16 +664,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "{{admin_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios/{{pacienteA_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios", "{{pacienteA_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{pacienteA_id}}"
+              ]
             },
             "description": "El administrador puede consultar a cualquier usuario."
           }
@@ -465,16 +710,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "{{admin_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios/999999999",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios", "999999999"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "999999999"
+              ]
             },
             "description": "Solo el administrador distingue un id inexistente (404). Un paciente recibe 403 exista o no el id, para no revelar que ids estan ocupados."
           }
@@ -497,7 +750,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -505,8 +761,13 @@
             },
             "url": {
               "raw": "{{base_url}}/usuarios/login",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios", "login"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "login"
+              ]
             },
             "description": "SCRUM-102 no debe cerrar POST /api/usuarios/login: el constraint de web.xml es solo para GET."
           }
@@ -538,13 +799,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -553,8 +820,13 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos/disponibilidad",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "disponibilidad"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "disponibilidad"
+              ]
             },
             "description": "@RolesAllowed(PROFESIONAL) en ServicioDeTurnos.abrirDisponibilidad. Rol fino distinto del grueso de web.xml."
           }
@@ -589,13 +861,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{profesional_email}}", "type": "string" },
-                { "key": "password", "value": "{{profesional_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -604,8 +882,13 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos/disponibilidad",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "disponibilidad"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "disponibilidad"
+              ]
             },
             "description": "Rol correcto habilita la operacion. El test script guarda el id devuelto en turno_id."
           }
@@ -635,18 +918,29 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{profesional_email}}", "type": "string" },
-                { "key": "password", "value": "{{profesional_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/turnos/mios?fecha={{turno_fecha}}",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "mios"],
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "mios"
+              ],
               "query": [
-                { "key": "fecha", "value": "{{turno_fecha}}" }
+                {
+                  "key": "fecha",
+                  "value": "{{turno_fecha}}"
+                }
               ]
             },
             "description": "A diferencia de la vista del paciente, el profesional ve TODOS los estados de su propia agenda (DISPONIBLE incluido). ?fecha=YYYY-MM-DD es opcional; sin el parametro devuelve toda la agenda del profesional."
@@ -671,13 +965,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -686,8 +986,12 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos",
-              "host": ["{{base_url}}"],
-              "path": ["turnos"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos"
+              ]
             },
             "description": "ARRANCA EL HOLD (5 min, ExpiradorDeHolds/@Timeout). Turno pasa a EN_HOLD. Seguir con el resto de la demo mientras corre el timer en segundo plano."
           }
@@ -718,16 +1022,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/turnos/mios",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "mios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "mios"
+              ]
             },
             "description": "ServicioDeTurnos.misTurnos resuelve el paciente del caller autenticado, nunca de un parametro. Devuelve solo EN_HOLD/CONFIRMADO."
           }
@@ -757,16 +1069,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteB_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteB_password}}",
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
                   "type": "string"
                 }
               ]
@@ -806,23 +1113,35 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
             },
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteB_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteB_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/turnos/{{turno_id}}/confirmar",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "{{turno_id}}", "confirmar"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{turno_id}}",
+                "confirmar"
+              ]
             },
             "description": "Autorizacion PROGRAMATICA (ServicioDeTurnos.verificarQueElHoldEsDelCaller via SessionContext), no una simple anotacion de rol."
           }
@@ -845,23 +1164,35 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
             },
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/turnos/{{turno_id}}/confirmar",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "{{turno_id}}", "confirmar"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{turno_id}}",
+                "confirmar"
+              ]
             },
             "description": "NO correr esta request si el objetivo es mostrar el cierre stateful (carpeta 04) con este mismo turno_id. Son alternativos: o se confirma aca, o se deja expirar en 04. Si quieren mostrar ambos caminos, usar la carpeta 02b para reservar y confirmar un SEGUNDO turno."
           }
@@ -889,16 +1220,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "{{admin_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/turnos/mios",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "mios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "mios"
+              ]
             },
             "description": "misTurnos declara su propio @RolesAllowed({PACIENTE, PROFESIONAL}), sin ADMINISTRADOR: es la vista personal de un usuario sobre su propia agenda, no una consulta administrativa."
           }
@@ -925,11 +1264,18 @@
           "request": {
             "method": "GET",
             "header": [],
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{base_url}}/turnos/mios",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "mios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "mios"
+              ]
             },
             "description": "Sin header Authorization. El security-constraint de web.xml sobre /api/turnos/* exige autenticacion para toda la coleccion, /mios incluido."
           }
@@ -962,13 +1308,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{profesional_email}}", "type": "string" },
-                { "key": "password", "value": "{{profesional_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -977,8 +1329,13 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos/disponibilidad",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "disponibilidad"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "disponibilidad"
+              ]
             }
           }
         },
@@ -987,13 +1344,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteB_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteB_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -1002,8 +1365,12 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos",
-              "host": ["{{base_url}}"],
-              "path": ["turnos"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos"
+              ]
             }
           }
         },
@@ -1025,23 +1392,35 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
             },
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteB_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteB_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/turnos/{{turno_id_b}}/confirmar",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "{{turno_id_b}}", "confirmar"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{turno_id_b}}",
+                "confirmar"
+              ]
             }
           }
         }
@@ -1078,16 +1457,23 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "{{admin_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
             },
             "description": "Reusa el listado de ADMINISTRADOR para resolver el id del paciente A (necesario porque el pacienteId viaja en el path de /historias)."
           }
@@ -1118,16 +1504,25 @@
             "method": "POST",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{profesional_email}}", "type": "string" },
-                { "key": "password", "value": "{{profesional_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["historias", "paciente", "{{pacienteA_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}"
+              ]
             },
             "description": "@RolesAllowed(PROFESIONAL). Crea la HistoriaClinica del paciente si todavia no existe."
           }
@@ -1154,13 +1549,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{profesional_email}}", "type": "string" },
-                { "key": "password", "value": "{{profesional_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -1169,8 +1570,15 @@
             },
             "url": {
               "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}/consultas",
-              "host": ["{{base_url}}"],
-              "path": ["historias", "paciente", "{{pacienteA_id}}", "consultas"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}",
+                "consultas"
+              ]
             },
             "description": "Falta 'medicamento' en la receta a proposito -> EntradaClinicaFactory tira DatosInvalidosException -> 400. El seed crea el profesional con id=2."
           }
@@ -1193,13 +1601,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{profesional_email}}", "type": "string" },
-                { "key": "password", "value": "{{profesional_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -1208,8 +1622,15 @@
             },
             "url": {
               "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}/consultas",
-              "host": ["{{base_url}}"],
-              "path": ["historias", "paciente", "{{pacienteA_id}}", "consultas"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}",
+                "consultas"
+              ]
             },
             "description": "Transaccion declarativa (registrarConsulta) persistiendo diagnostico + receta juntos. El seed crea el profesional con id=2."
           }
@@ -1233,16 +1654,25 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["historias", "paciente", "{{pacienteA_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}"
+              ]
             },
             "description": "Caso permitido de la autorizacion fina (verificarQuePuedeLeerLaHistoria)."
           }
@@ -1270,16 +1700,25 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteB_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteB_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["historias", "paciente", "{{pacienteA_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}"
+              ]
             },
             "description": "verificarQuePuedeLeerLaHistoria: un PACIENTE no puede leer cualquier historia aunque el rol alcance para el endpoint."
           }
@@ -1296,10 +1735,17 @@
             "header": [],
             "url": {
               "raw": "{{base_url}}/turnos?profesionalId={{profesional_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["turnos"],
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos"
+              ],
               "query": [
-                { "key": "profesionalId", "value": "{{profesional_id}}" }
+                {
+                  "key": "profesionalId",
+                  "value": "{{profesional_id}}"
+                }
               ]
             },
             "description": "TurnosResource ahora expone GET /turnos/mios (ver carpeta 02), asi que ya no hace falta DBeaver para verificar el cierre del hold: la request de abajo, corrida antes y despues de los ~5 minutos, alcanza. La consulta a DBeaver queda como alternativa para quien prefiera mirar la fila directamente:\n\nSELECT id, paciente_id, profesional_id, estado, iniciohold FROM turnos WHERE id = {{turno_id}};\n\nDespues de ~5 minutos sin confirmar (ExpiradorDeHolds/@Timeout, DURACION_HOLD_MS=5min), estado deberia volver a DISPONIBLE y paciente_id/iniciohold a null, sin ninguna request de por medio. El seed crea admin=1, profesional=2, paciente=3, asi que el profesional de prueba es el 2."
@@ -1334,16 +1780,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/turnos/mios",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "mios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "mios"
+              ]
             },
             "description": "Correr esto DESPUES de esperar los ~5 minutos del hold (y solo si no se confirmo el turno en la carpeta 02). ExpiradorDeHolds ya lo devolvio a DISPONIBLE y le saco el paciente, asi que misTurnos ya no lo incluye: la ausencia del id es la prueba de que expiro."
           }
@@ -1376,13 +1830,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{profesional_email}}", "type": "string" },
-                { "key": "password", "value": "{{profesional_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -1391,8 +1851,13 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos/disponibilidad",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "disponibilidad"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "disponibilidad"
+              ]
             },
             "description": "Guarda el id de la franja en turno_id_async."
           }
@@ -1416,13 +1881,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -1431,8 +1902,12 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos",
-              "host": ["{{base_url}}"],
-              "path": ["turnos"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos"
+              ]
             },
             "description": "El hold dura 5 minutos: confirmar antes (pedido 3)."
           }
@@ -1458,13 +1933,19 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -1473,8 +1954,14 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos/{{turno_id_async}}/confirmar",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "{{turno_id_async}}", "confirmar"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{turno_id_async}}",
+                "confirmar"
+              ]
             },
             "description": "ServicioDeTurnos.confirmarTurno cobra, confirma y publica TurnoConfirmado en la misma transaccion. La respuesta vuelve sin esperar a NotificacionMDB."
           }
@@ -1510,16 +1997,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/notificaciones/mias",
-              "host": ["{{base_url}}"],
-              "path": ["notificaciones", "mias"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notificaciones",
+                "mias"
+              ]
             },
             "description": "Solo PACIENTE (otros roles: 403, sin credenciales: 401). Evidencia persistida de que NotificacionMDB consumio el mensaje, sin depender del log."
           }
@@ -1553,16 +2048,23 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "{{admin_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/reclamos",
-              "host": ["{{base_url}}"],
-              "path": ["reclamos"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reclamos"
+              ]
             },
             "description": "El segundo suscriptor del topico (TurnoConfirmadoFacturacionMDB) registra el reclamo y lo encola; ReclamoMDB lo presenta por SOAP. Solo ADMINISTRADOR. Si el paciente de la demo no tiene obra social, el turno puede no generar reclamo."
           }
@@ -1593,16 +2095,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -1651,16 +2148,11 @@
             "method": "PUT",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{admin_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{admin_password}}",
+                  "key": "token",
+                  "value": "{{admin_token}}",
                   "type": "string"
                 }
               ]
@@ -2144,16 +2636,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{profesional_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{profesional_password}}",
+                  "key": "token",
+                  "value": "{{profesional_token}}",
                   "type": "string"
                 }
               ]
@@ -2198,16 +2685,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2250,16 +2732,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2303,16 +2780,11 @@
             "method": "POST",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2353,16 +2825,11 @@
             "method": "POST",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2405,16 +2872,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{profesional_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{profesional_password}}",
+                  "key": "token",
+                  "value": "{{profesional_token}}",
                   "type": "string"
                 }
               ]
@@ -2454,16 +2916,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2543,16 +3000,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteB_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteB_password}}",
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
                   "type": "string"
                 }
               ]
@@ -2594,16 +3046,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{admin_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{admin_password}}",
+                  "key": "token",
+                  "value": "{{admin_token}}",
                   "type": "string"
                 }
               ]
@@ -2647,16 +3094,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{profesional_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{profesional_password}}",
+                  "key": "token",
+                  "value": "{{profesional_token}}",
                   "type": "string"
                 }
               ]
@@ -2700,16 +3142,11 @@
             "method": "POST",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{profesional_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{profesional_password}}",
+                  "key": "token",
+                  "value": "{{profesional_token}}",
                   "type": "string"
                 }
               ]
@@ -2753,16 +3190,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{profesional_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{profesional_password}}",
+                  "key": "token",
+                  "value": "{{profesional_token}}",
                   "type": "string"
                 }
               ]
@@ -2814,16 +3246,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2863,16 +3290,11 @@
             "method": "PUT",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2914,16 +3336,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2966,16 +3383,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -3015,23 +3427,21 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
             },
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -3072,16 +3482,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -3121,16 +3526,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{profesional_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{profesional_password}}",
+                  "key": "token",
+                  "value": "{{profesional_token}}",
                   "type": "string"
                 }
               ]
@@ -3172,16 +3572,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -3219,23 +3614,21 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
             },
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -3276,16 +3669,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -3342,16 +3730,11 @@
                   "raw": "{\n  \"fechaHora\": \"{{franja}}\",\n  \"modalidad\": \"PRESENCIAL\",\n  \"consultorio\": \"Consultorio 3\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{profesional_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{profesional_password}}",
+                      "key": "token",
+                      "value": "{{profesional_token}}",
                       "type": "string"
                     }
                   ]
@@ -3396,16 +3779,11 @@
                   "raw": "{\n  \"turnoId\": {{turno_id_falla}}\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3454,16 +3832,11 @@
                   "raw": "{\n  \"tokenMedioDePago\": \"caer_demo\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3514,16 +3887,11 @@
                   "raw": "{\n  \"tokenMedioDePago\": \"rechazar_demo\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3574,16 +3942,11 @@
                   "raw": "{}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3627,16 +3990,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3676,16 +4034,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3736,16 +4089,11 @@
                   "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3787,16 +4135,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3853,16 +4196,11 @@
                   "raw": "{\n  \"fechaHora\": \"{{franja}}\",\n  \"modalidad\": \"PRESENCIAL\",\n  \"consultorio\": \"Consultorio 3\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{profesional_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{profesional_password}}",
+                      "key": "token",
+                      "value": "{{profesional_token}}",
                       "type": "string"
                     }
                   ]
@@ -3942,16 +4280,11 @@
                   "raw": "{\n  \"turnoId\": {{turno_id_legado}}\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4065,16 +4398,11 @@
                   "raw": "{\n  \"turnoId\": {{turno_id_legado}}\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4110,16 +4438,11 @@
                 "method": "PUT",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4172,16 +4495,11 @@
                   "raw": "{\n  \"fechaHora\": \"{{franja}}\",\n  \"modalidad\": \"PRESENCIAL\",\n  \"consultorio\": \"Consultorio 3\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{profesional_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{profesional_password}}",
+                      "key": "token",
+                      "value": "{{profesional_token}}",
                       "type": "string"
                     }
                   ]
@@ -4226,16 +4544,11 @@
                   "raw": "{\n  \"turnoId\": {{turno_id_reintento}}\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4310,16 +4623,11 @@
                   "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4364,16 +4672,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{admin_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{admin_password}}",
+                      "key": "token",
+                      "value": "{{admin_token}}",
                       "type": "string"
                     }
                   ]
@@ -4445,16 +4748,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{admin_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{admin_password}}",
+                      "key": "token",
+                      "value": "{{admin_token}}",
                       "type": "string"
                     }
                   ]
@@ -4505,16 +4803,11 @@
                   "raw": "{\n  \"fechaHora\": \"{{franja}}\",\n  \"modalidad\": \"TELEMEDICINA\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{profesional_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{profesional_password}}",
+                      "key": "token",
+                      "value": "{{profesional_token}}",
                       "type": "string"
                     }
                   ]
@@ -4559,16 +4852,11 @@
                   "raw": "{\n  \"turnoId\": {{turno_id_tele_falla}}\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4648,16 +4936,11 @@
                   "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4701,16 +4984,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4749,16 +5027,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4840,16 +5113,11 @@
                   "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4888,16 +5156,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4956,16 +5219,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{admin_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{admin_password}}",
+                  "key": "token",
+                  "value": "{{admin_token}}",
                   "type": "string"
                 }
               ]
@@ -5008,16 +5266,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -5063,16 +5316,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]

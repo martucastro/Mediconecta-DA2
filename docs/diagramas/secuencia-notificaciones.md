@@ -49,7 +49,7 @@ sequenceDiagram
     end
 
     Note over FE,DAO: Consulta posterior del paciente
-    FE->>RS: GET /api/notificaciones/mias<br/>Authorization: Basic ...
+    FE->>RS: GET /api/notificaciones/mias<br/>Authorization: Bearer ...
     RS->>SN: ServicioDeUsuarios.obtenerPorEmail(caller)<br/>ServicioDeNotificaciones.listarMias(pacienteId)
     SN->>DAO: buscarPorPaciente(pacienteId)
     DAO-->>SN: lista de Notificacion (mas nuevas primero)

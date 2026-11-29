@@ -62,7 +62,7 @@ public class ServicioDeUsuarios implements ServicioDeUsuariosLocal {
     @Resource
     private SessionContext contexto;
 
-    // Compartido con AutenticacionBasica; un test lo reemplaza por uno propio.
+    // Compartido entre las instancias pooled de este bean; un test lo reemplaza por uno propio.
     private LimitadorDeIntentos intentos = LimitadorDeIntentos.COMPARTIDO;
 
     /**

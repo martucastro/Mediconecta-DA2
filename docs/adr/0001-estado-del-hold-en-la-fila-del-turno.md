@@ -9,7 +9,7 @@
 
 - Reservar retiene un turno 5 minutos a nombre del paciente. Confirmar o cancelar llega después, en otro pedido HTTP.
 - La consigna pide un componente stateful justificado. Turnos es el único proceso que es una conversación (reservar → confirmar o cancelar), así que `ServicioDeTurnos` es `@Stateful`.
-- La API no tiene sesión. La SPA se autentica con HTTP Basic en cada pedido (`AutenticacionBasica`). `TurnosResource` es `@RequestScoped` e inyecta el bean con `@Inject`, de modo que el contenedor crea una instancia de `ServicioDeTurnos` por pedido y la destruye al terminarlo (`@PostConstruct` y `@PreDestroy` lo registran en el log). La instancia que reserva no es la que confirma.
+- La API no tiene sesión. La SPA se autentica con un JWT en cada pedido (`AutenticacionJwt`, ADR 0005). `TurnosResource` es `@RequestScoped` e inyecta el bean con `@Inject`, de modo que el contenedor crea una instancia de `ServicioDeTurnos` por pedido y la destruye al terminarlo (`@PostConstruct` y `@PreDestroy` lo registran en el log). La instancia que reserva no es la que confirma.
 - Dos pacientes que quieren el mismo turno llegan en pedidos distintos y, por lo tanto, a instancias distintas.
 - El hold tiene que vencer solo. La especificación no permite timers en un stateful: el javadoc de `jakarta.ejb.TimerService` habilita solo a beans stateless, singleton, message-driven y entity 2.x. Una primera versión con el `TimerService` dentro de `ServicioDeTurnos` compilaba, pero devolvía `500` en la primera reserva.
 - Un reinicio de WildFly no puede dejar turnos retenidos para siempre.
@@ -79,6 +79,6 @@ Con el estado en la base, un `@Stateless` alcanzaría técnicamente. Se descart�
 - [`turnos/datos/TurnoDAO.java`](../../src/main/java/ar/edu/uade/da2/mediconecta/turnos/datos/TurnoDAO.java)
 - [`turnos/datos/EstadoTurno.java`](../../src/main/java/ar/edu/uade/da2/mediconecta/turnos/datos/EstadoTurno.java)
 - [`turnos/presentacion/TurnosResource.java`](../../src/main/java/ar/edu/uade/da2/mediconecta/turnos/presentacion/TurnosResource.java)
-- [`usuarios/presentacion/AutenticacionBasica.java`](../../src/main/java/ar/edu/uade/da2/mediconecta/usuarios/presentacion/AutenticacionBasica.java)
+- [`usuarios/presentacion/AutenticacionJwt.java`](../../src/main/java/ar/edu/uade/da2/mediconecta/usuarios/presentacion/AutenticacionJwt.java)
 - [`ExpiradorDeHoldsTest.java`](../../src/test/java/ar/edu/uade/da2/mediconecta/turnos/negocio/ExpiradorDeHoldsTest.java) y [`ServicioDeTurnosTest.java`](../../src/test/java/ar/edu/uade/da2/mediconecta/turnos/negocio/ServicioDeTurnosTest.java)
 - Documento técnico, secciones [6.1 y 9](../documento-tecnico.md)

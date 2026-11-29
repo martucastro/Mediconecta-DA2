@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { api, cerrarSesion, encabezadoBasic, guardarSesion, obtenerSesion, rutaInicial, type Sesion } from '../api'
+import { api, cerrarSesion, guardarSesion, obtenerSesion, rutaInicial, type Sesion } from '../api'
 import { ASSETS } from '../rutas'
 import { useTitulo } from '../useTitulo'
 
@@ -27,15 +27,15 @@ export default function LoginPage() {
     try {
       // Borrar la sesion anterior: si no, api() mandaria el Authorization viejo.
       cerrarSesion()
-      const usuario = await api<Sesion>('/usuarios/login', {
+      const sesion = await api<Sesion & { token: string }>('/usuarios/login', {
         method: 'POST',
         body: JSON.stringify({ email, contrasena: password }),
       })
 
-      // El backend no crea sesion: guardamos el usuario y el header Basic para
-      // mandarlo en cada pedido protegido de ahora en mas.
-      guardarSesion(usuario, encabezadoBasic(email, password))
-      navigate(rutaInicial(usuario.rol))
+      // El backend no guarda sesion: guardamos el usuario y el JWT (SCRUM-145)
+      // para mandarlo como Authorization: Bearer en cada pedido protegido.
+      guardarSesion(sesion, sesion.token)
+      navigate(rutaInicial(sesion.rol))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo iniciar sesión')
     } finally {
