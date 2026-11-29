@@ -94,8 +94,9 @@ describen el escenario.
 
 - **Backend:** JUnit 5, Mockito, Maven Surefire. Cobertura con **JaCoCo** (gate 80/70 sobre
   `*.negocio`) y mutación con **PIT** (`pitest-junit5-plugin`, gate 60 %), ambos corriendo en el CI.
-  Análisis estático con SonarCloud, preparado en el workflow, pendiente de conexión por el dueño del
-  repo.
+  Análisis estático con **SonarCloud** (organización `martucastro`, proyecto
+  `martucastro_Mediconecta-DA2`), ejecutado en el CI con `sonar:sonar` y el Quality Gate controlando
+  el build.
 - **Frontend:** Vitest (SPA React), Jest (`recordatorios`), ESLint.
 - **Integración / API:** scripts `bash` de `deploy/`, Postman + Newman.
 - **Carga:** k6 (`load-tests/`).
@@ -163,6 +164,8 @@ ejecución salen del §8 del [documento final](documento-final.md) y de corridas
   capa de negocio baja del umbral (verificado: sube el mínimo y el build falla).
 - **Mutation score (PIT, con gate 60 %):** capa de negocio **85 %** (549 mutaciones, 467 muertas,
   test strength 96 %), por encima del umbral.
+- **Análisis estático (SonarCloud):** proyecto `martucastro_Mediconecta-DA2` conectado; el CI corre
+  `sonar:sonar` en cada push/PR y el Quality Gate (eje B) queda reflejado en el badge del README.
 - **Estado de la entidad central:** `TurnoEstadoTest` cubre las 16 celdas (estado × acción); toda
   transición inválida lanza `ConflictoDeNegocioException` → 409. Cumple el criterio del eje B.
 - **Integración desplegada:** `smoke-test.sh` 120 checks (140 con `--resiliencia`), Newman 74
@@ -179,7 +182,6 @@ ejecución salen del §8 del [documento final](documento-final.md) y de corridas
 | Build con un comando (`docker compose up` ≤ 15 min) | G1, eliminatorio | **No hay `docker-compose.yml`.** Hoy el deploy es manual (WildFly + PostgreSQL). | `docker-compose.yml` con app, base, broker y mocks |
 | Integración con Testcontainers | Base y broker reales en contenedor | La integración existe por `smoke-test.sh` pero no corre en CI ni usa Testcontainers para los DAO. | Testcontainers para los `*DAO` |
 | Pruebas de contrato | Validar contra OpenAPI/WSDL | El WSDL existe (`docs/obrasocial.wsdl`); falta validación automática de contrato. | Schemathesis (REST) / SoapUI (SOAP) |
-| Quality Gate SonarCloud | Aprobado | **No integrado:** el workflow lo deja preparado, pero conectar el proyecto y cargar el `SONAR_TOKEN` lo tiene que hacer el dueño del repo (`martucastro`). | SonarCloud en el CI |
 | Secretos / gitleaks en el CI | G6, eliminatorio | Se escaneó a mano (diagnóstico); falta correrlo en cada push. | gitleaks como paso del workflow |
 
 ## 9. Uso de IA en el proceso de testing (declaración)

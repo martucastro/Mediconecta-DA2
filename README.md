@@ -1,6 +1,7 @@
 # MediConecta
 
 [![CI](https://github.com/martucastro/Mediconecta-DA2/actions/workflows/ci.yml/badge.svg)](https://github.com/martucastro/Mediconecta-DA2/actions/workflows/ci.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=martucastro_Mediconecta-DA2&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=martucastro_Mediconecta-DA2)
 
 Plataforma que conecta pacientes con profesionales de salud independientes y
 clínicas para turnos presenciales y telemedicina.
