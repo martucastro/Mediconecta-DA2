@@ -29,9 +29,9 @@
 set -u
 BASE="${BASE:-http://127.0.0.1:8080/mediconecta/api}"
 # Mismas variables que lee el seed de usuarios en el primer arranque (README, paso 3).
-ADMIN="admin@mediconecta.com:${MEDICONECTA_ADMIN_PASSWORD:-cambiar123}"
-PROF="profesional@mediconecta.com:${MEDICONECTA_PROFESIONAL_PASSWORD:-cambiar123}"
-PACI="paciente@mediconecta.com:${MEDICONECTA_PACIENTE_PASSWORD:-cambiar123}"
+ADMIN_EMAIL="admin@mediconecta.com"; ADMIN_PASSWORD="${MEDICONECTA_ADMIN_PASSWORD:-cambiar123}"
+PROF_EMAIL="profesional@mediconecta.com"; PROF_PASSWORD="${MEDICONECTA_PROFESIONAL_PASSWORD:-cambiar123}"
+PACI_EMAIL="paciente@mediconecta.com"; PACI_PASSWORD="${MEDICONECTA_PACIENTE_PASSWORD:-cambiar123}"
 # Confirmar cobra el copago (SCRUM-93) y el cuerpo es JSON. La pasarela simulada
 # aprueba cualquier token salvo los que empiezan con "rechazar" o "caer".
 PAGO=(-H "Content-Type: application/json" -d '{"tokenMedioDePago":"tok_visa_demo"}')
@@ -65,51 +65,127 @@ codigo() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 tipo() { curl -s -o /dev/null -w '%{content_type}' "$@" | cut -d';' -f1; }
 estado_del_cuerpo() { curl -s "$@" | grep -o '"status":[0-9]*' | grep -o '[0-9]*$'; } # el "status" del Problem Details
 
+# SCRUM-145: ya no hay Basic, asi que no hay "credencial" que mandar en cada
+# pedido. Se logea una vez por usuario y lo que se guarda es el JWT (el campo
+# "token" del cuerpo del login); el resto del script lo manda como
+# "Authorization: Bearer <token>".
+token_de() { # email, password -> token (vacio si el login fallo)
+  curl -s -H "Content-Type: application/json" -d "{\"email\":\"$1\",\"contrasena\":\"$2\"}" "$BASE/usuarios/login" \
+    | grep -o '"token":"[^"]*"' | sed 's/.*:"\(.*\)"/\1/'
+}
+
+ADMIN=$(token_de "$ADMIN_EMAIL" "$ADMIN_PASSWORD")
+PROF=$(token_de "$PROF_EMAIL" "$PROF_PASSWORD")
+PACI=$(token_de "$PACI_EMAIL" "$PACI_PASSWORD")
+if [ -z "$ADMIN" ] || [ -z "$PROF" ] || [ -z "$PACI" ]; then
+  echo "No se pudo obtener el token de alguno de los usuarios semilla."
+  echo "¿Esta el servidor arriba, con las contraseñas de MEDICONECTA_*_PASSWORD correctas (README, paso 3)?"
+  exit 2
+fi
+
 # Los consumidores de JMS corren despues de la respuesta HTTP, en otros hilos:
 # lo que dejan (notificacion, reclamo) puede tardar unos milisegundos en verse.
 # sondear reintenta el GET hasta que algun objeto del listado cumpla el patron.
-sondear() { # usuario, ruta, patron (grep -E sobre cada objeto JSON), reintentos de 0,5 s (30 por defecto)
+sondear() { # token, ruta, patron (grep -E sobre cada objeto JSON), reintentos de 0,5 s (30 por defecto)
   local i
   for i in $(seq 1 "${4:-30}"); do
-    if curl -s -u "$1" "$BASE$2" | tr '{' '\n' | grep -Eq "$3"; then echo si; return; fi
+    if curl -s -H "Authorization: Bearer $1" "$BASE$2" | tr '{' '\n' | grep -Eq "$3"; then echo si; return; fi
     sleep 0.5
   done
   echo no
 }
 
 # Confirma un turno ya reservado con el token de medio de pago indicado: devuelve el codigo HTTP.
-confirmar_con() { # usuario, turnoId, token
-  codigo -u "$1" -X PUT -H "Content-Type: application/json" -d "{\"tokenMedioDePago\":\"$3\"}" "$BASE/turnos/$2/confirmar"
+confirmar_con() { # token, turnoId, tokenMedioDePago
+  codigo -H "Authorization: Bearer $1" -X PUT -H "Content-Type: application/json" -d "{\"tokenMedioDePago\":\"$3\"}" "$BASE/turnos/$2/confirmar"
 }
 
 echo "MediConecta, verificacion de humo contra $BASE"
 echo
 echo "Autenticacion y autorizacion"
 comprobar "anonimo a historia clinica"        401 "$(codigo "$BASE/historias/paciente/3")"
-comprobar "credencial incorrecta"             401 "$(codigo -u "admin@mediconecta.com:mal" "$BASE/usuarios")"
-comprobar "admin lista usuarios"              200 "$(codigo -u "$ADMIN" "$BASE/usuarios")"
-comprobar "paciente NO lista usuarios"        403 "$(codigo -u "$PACI" "$BASE/usuarios")"
-comprobar "profesional NO lista usuarios"     403 "$(codigo -u "$PROF" "$BASE/usuarios")"
+comprobar "login con contraseña incorrecta"   401 "$(codigo -H "Content-Type: application/json" \
+                                                     -d '{"email":"admin@mediconecta.com","contrasena":"mal"}' "$BASE/usuarios/login")"
+comprobar "admin lista usuarios"              200 "$(codigo -H "Authorization: Bearer $ADMIN" "$BASE/usuarios")"
+comprobar "paciente NO lista usuarios"        403 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/usuarios")"
+comprobar "profesional NO lista usuarios"     403 "$(codigo -H "Authorization: Bearer $PROF" "$BASE/usuarios")"
 
 echo
 echo "Errores en Problem Details, RFC 9457 (SCRUM-132 / SCRUM-137)"
-comprobar "400 modalidad desconocida: problem+json" application/problem+json "$(tipo -u "$PROF" -H "Content-Type: application/json" \
+comprobar "400 modalidad desconocida: problem+json" application/problem+json "$(tipo -H "Authorization: Bearer $PROF" -H "Content-Type: application/json" \
                                                      -d '{"fechaHora":"2027-01-15T14:00:00","modalidad":"DOMICILIO"}' "$BASE/turnos/disponibilidad")"
-comprobar "400 modalidad desconocida: status 400"   400 "$(estado_del_cuerpo -u "$PROF" -H "Content-Type: application/json" \
+comprobar "400 modalidad desconocida: status 400"   400 "$(estado_del_cuerpo -H "Authorization: Bearer $PROF" -H "Content-Type: application/json" \
                                                      -d '{"fechaHora":"2027-01-15T14:00:00","modalidad":"DOMICILIO"}' "$BASE/turnos/disponibilidad")"
 comprobar "401 del contenedor"                application/problem+json "$(tipo "$BASE/turnos/mios")"
 comprobar "401 del contenedor: status 401"    401 "$(estado_del_cuerpo "$BASE/turnos/mios")"
-comprobar "403 del contenedor (web.xml)"      application/problem+json "$(tipo -u "$PACI" "$BASE/usuarios")"
-comprobar "403 del contenedor: status 403"    403 "$(estado_del_cuerpo -u "$PACI" "$BASE/usuarios")"
-comprobar "403 del componente"                application/problem+json "$(tipo -u "$PACI" "$BASE/usuarios/999999999")"
-comprobar "404 de un usuario inexistente"     application/problem+json "$(tipo -u "$ADMIN" "$BASE/usuarios/999999999")"
-comprobar "404 de un usuario inexistente: status 404" 404 "$(estado_del_cuerpo -u "$ADMIN" "$BASE/usuarios/999999999")"
+comprobar "403 del contenedor (web.xml)"      application/problem+json "$(tipo -H "Authorization: Bearer $PACI" "$BASE/usuarios")"
+comprobar "403 del contenedor: status 403"    403 "$(estado_del_cuerpo -H "Authorization: Bearer $PACI" "$BASE/usuarios")"
+comprobar "403 del componente"                application/problem+json "$(tipo -H "Authorization: Bearer $PACI" "$BASE/usuarios/999999999")"
+comprobar "404 de un usuario inexistente"     application/problem+json "$(tipo -H "Authorization: Bearer $ADMIN" "$BASE/usuarios/999999999")"
+comprobar "404 de un usuario inexistente: status 404" 404 "$(estado_del_cuerpo -H "Authorization: Bearer $ADMIN" "$BASE/usuarios/999999999")"
 comprobar "401 del login"                     application/problem+json "$(tipo -H "Content-Type: application/json" \
                                                      -d '{"email":"nadie@mediconecta.com","contrasena":"mal"}' "$BASE/usuarios/login")"
-# AutenticacionBasica (SCRUM-103): sin X-Requested-With se pide Basic; con el
-# encabezado del SPA, no (si no, el navegador muestra su popup).
-comprobar "401 de curl pide Basic"            si "$(curl -s -D - -o /dev/null "$BASE/turnos/mios" | grep -qi '^WWW-Authenticate: Basic' && echo si || echo no)"
-comprobar "401 del SPA no pide Basic"         si "$(curl -s -D - -o /dev/null -H 'X-Requested-With: XMLHttpRequest' "$BASE/turnos/mios" | grep -qi '^WWW-Authenticate' && echo no || echo si)"
+# AutenticacionJwt (SCRUM-103/SCRUM-145): sin X-Requested-With se pide Bearer;
+# con el encabezado del SPA, no (si no, el navegador muestra su popup).
+comprobar "401 de curl pide Bearer"           si "$(curl -s -D - -o /dev/null "$BASE/turnos/mios" | grep -qi '^WWW-Authenticate: Bearer' && echo si || echo no)"
+comprobar "401 del SPA no pide Bearer"        si "$(curl -s -D - -o /dev/null -H 'X-Requested-With: XMLHttpRequest' "$BASE/turnos/mios" | grep -qi '^WWW-Authenticate' && echo no || echo si)"
+
+echo
+echo "JWT: tokens invalidos (SCRUM-145)"
+# base64url sin relleno: lo mismo que arma TokenJwt, a mano, para forjar
+# tokens de prueba sin depender de ninguna libreria en el script.
+b64url() { printf '%s' "$1" | base64 | tr '+/' '-_' | tr -d '=\n'; }
+
+# Firma alterada: un token real (el del paciente), con el primer caracter de
+# la firma cambiado. Cambia cualquier firma valida con certeza.
+firma_alterada() { # token
+  local cabeza="${1%.*}" firma="${1##*.}" primero
+  primero="${firma:0:1}"
+  if [ "$primero" = "X" ]; then printf '%s.Y%s' "$cabeza" "${firma:1}"
+  else printf '%s.X%s' "$cabeza" "${firma:1}"
+  fi
+}
+TOKEN_ALTERADO=$(firma_alterada "$PACI")
+comprobar "firma alterada: 401"                      401 "$(codigo -H "Authorization: Bearer $TOKEN_ALTERADO" "$BASE/turnos/mios")"
+comprobar "firma alterada: problem+json"             application/problem+json "$(tipo -H "Authorization: Bearer $TOKEN_ALTERADO" "$BASE/turnos/mios")"
+
+# alg=none: header y payload propios, sin terceras parte (sin firma, a proposito).
+HEADER_NONE=$(b64url '{"alg":"none","typ":"JWT"}')
+PAYLOAD_NONE=$(b64url '{"sub":"paciente@mediconecta.com","groups":["PACIENTE"],"iss":"mediconecta","exp":9999999999}')
+TOKEN_ALG_NONE="$HEADER_NONE.$PAYLOAD_NONE."
+comprobar "alg=none: 401"                            401 "$(codigo -H "Authorization: Bearer $TOKEN_ALG_NONE" "$BASE/turnos/mios")"
+comprobar "alg=none: problem+json"                   application/problem+json "$(tipo -H "Authorization: Bearer $TOKEN_ALG_NONE" "$BASE/turnos/mios")"
+
+# Mal formado: ni tiene forma de JWT.
+comprobar "token mal formado: 401"                   401 "$(codigo -H "Authorization: Bearer esto-no-es-un-jwt" "$BASE/turnos/mios")"
+comprobar "token mal formado: problem+json"          application/problem+json "$(tipo -H "Authorization: Bearer esto-no-es-un-jwt" "$BASE/turnos/mios")"
+
+# Sin token: el mismo caso que "401 del contenedor" mas arriba, repetido aca
+# para tener las variantes invalidas juntas.
+comprobar "sin token: 401"                           401 "$(codigo "$BASE/turnos/mios")"
+comprobar "sin token: problem+json"                  application/problem+json "$(tipo "$BASE/turnos/mios")"
+
+# Token valido sin el rol requerido: lo decide @RolesAllowed/web.xml con el
+# grupo que publico AutenticacionJwt, no el mecanismo. Mismo caso que
+# "paciente NO lista usuarios", repetido aca junto a los demas de esta tarjeta.
+comprobar "token valido sin el rol requerido: 403"   403 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/usuarios")"
+
+# Vencido, con firma valida: hace falta la MISMA clave que usa el servidor
+# para firmarlo, asi que sin ella no se puede forjar (a proposito: si se
+# pudiera, cualquiera podria firmar tokens). Se salta, sin fallar, si
+# MEDICONECTA_JWT_SECRETO no esta en el entorno de quien corre el script.
+if [ -n "${MEDICONECTA_JWT_SECRETO:-}" ] && command -v openssl >/dev/null 2>&1; then
+  HEADER_HS256=$(b64url '{"alg":"HS256","typ":"JWT"}')
+  PAYLOAD_VENCIDO=$(b64url '{"sub":"paciente@mediconecta.com","groups":["PACIENTE"],"iss":"mediconecta","iat":1,"exp":2}')
+  FIRMA_VENCIDO=$(printf '%s' "$HEADER_HS256.$PAYLOAD_VENCIDO" \
+    | openssl dgst -sha256 -hmac "$MEDICONECTA_JWT_SECRETO" -binary \
+    | base64 | tr '+/' '-_' | tr -d '=\n')
+  TOKEN_VENCIDO="$HEADER_HS256.$PAYLOAD_VENCIDO.$FIRMA_VENCIDO"
+  comprobar "vencido (firma valida): 401"              401 "$(codigo -H "Authorization: Bearer $TOKEN_VENCIDO" "$BASE/turnos/mios")"
+  comprobar "vencido: problem+json"                    application/problem+json "$(tipo -H "Authorization: Bearer $TOKEN_VENCIDO" "$BASE/turnos/mios")"
+else
+  echo "  SALTEADO  vencido con firma valida: MEDICONECTA_JWT_SECRETO no esta en el entorno de este script (o falta openssl)"
+fi
 
 echo
 echo "Rutas del frontend (SCRUM-134)"
@@ -121,36 +197,36 @@ comprobar "el panel del administrador da 200" 200 "$(codigo "$APP/admin")"
 comprobar "un archivo inexistente sigue en 404" 404 "$(codigo "$APP/assets/no-existe.js")"
 # Con credenciales: asi el 404 lo da JAX-RS y no depende de que la ruta quede
 # fuera de los security-constraint (las protegidas responden 401 sin credencial).
-comprobar "una ruta de la API inexistente, 404" 404 "$(codigo -u "$ADMIN" "$BASE/no-existe")"
-comprobar "ese 404 es Problem Details, no el index.html" application/problem+json "$(tipo -u "$ADMIN" "$BASE/no-existe")"
+comprobar "una ruta de la API inexistente, 404" 404 "$(codigo -H "Authorization: Bearer $ADMIN" "$BASE/no-existe")"
+comprobar "ese 404 es Problem Details, no el index.html" application/problem+json "$(tipo -H "Authorization: Bearer $ADMIN" "$BASE/no-existe")"
 
 
 echo
 echo "Consulta de usuario por id (SCRUM-102)"
 # Los ids dependen de la base de cada uno: se piden al listado del administrador.
-LISTA=$(curl -s -u "$ADMIN" "$BASE/usuarios")
+LISTA=$(curl -s -H "Authorization: Bearer $ADMIN" "$BASE/usuarios")
 id_de() { printf '%s' "$LISTA" | grep -o "\"email\":\"$1\",\"id\":[0-9]*" | grep -o '[0-9]*$'; }
-ID_ADMIN=$(id_de "${ADMIN%%:*}")
-ID_PACI=$(id_de "${PACI%%:*}")
+ID_ADMIN=$(id_de "$ADMIN_EMAIL")
+ID_PACI=$(id_de "$PACI_EMAIL")
 comprobar "se resolvieron los ids de admin y paciente" "si" "$([ -n "$ID_ADMIN" ] && [ -n "$ID_PACI" ] && echo si || echo no)"
 comprobar "anonimo NO consulta un usuario"            401 "$(codigo "$BASE/usuarios/$ID_PACI")"
-comprobar "credencial incorrecta NO consulta"         401 "$(codigo -u "${PACI%%:*}:mal" "$BASE/usuarios/$ID_PACI")"
-comprobar "paciente consulta su propio usuario"       200 "$(codigo -u "$PACI" "$BASE/usuarios/$ID_PACI")"
-comprobar "paciente NO consulta a otro usuario"       403 "$(codigo -u "$PACI" "$BASE/usuarios/$ID_ADMIN")"
-comprobar "profesional NO consulta a un paciente"     403 "$(codigo -u "$PROF" "$BASE/usuarios/$ID_PACI")"
-comprobar "admin consulta a cualquier usuario"        200 "$(codigo -u "$ADMIN" "$BASE/usuarios/$ID_PACI")"
-comprobar "admin con un id inexistente"               404 "$(codigo -u "$ADMIN" "$BASE/usuarios/999999999")"
-comprobar "paciente con id inexistente tambien 403"   403 "$(codigo -u "$PACI" "$BASE/usuarios/999999999")"
+comprobar "login del paciente con clave incorrecta"   401 "$(codigo -H "Content-Type: application/json" \
+                                                             -d "{\"email\":\"$PACI_EMAIL\",\"contrasena\":\"mal\"}" "$BASE/usuarios/login")"
+comprobar "paciente consulta su propio usuario"       200 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/usuarios/$ID_PACI")"
+comprobar "paciente NO consulta a otro usuario"       403 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/usuarios/$ID_ADMIN")"
+comprobar "profesional NO consulta a un paciente"     403 "$(codigo -H "Authorization: Bearer $PROF" "$BASE/usuarios/$ID_PACI")"
+comprobar "admin consulta a cualquier usuario"        200 "$(codigo -H "Authorization: Bearer $ADMIN" "$BASE/usuarios/$ID_PACI")"
+comprobar "admin con un id inexistente"               404 "$(codigo -H "Authorization: Bearer $ADMIN" "$BASE/usuarios/999999999")"
+comprobar "paciente con id inexistente tambien 403"   403 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/usuarios/999999999")"
 comprobar "profesionales sigue siendo publico"        200 "$(codigo "$BASE/usuarios/profesionales")"
 comprobar "el login sigue siendo publico"             200 "$(codigo -H "Content-Type: application/json" \
-                                                             -d "{\"email\":\"${PACI%%:*}\",\"contrasena\":\"${PACI#*:}\"}" \
+                                                             -d "{\"email\":\"$PACI_EMAIL\",\"contrasena\":\"$PACI_PASSWORD\"}" \
                                                              "$BASE/usuarios/login")"
-# SCRUM-132: el email no distingue mayusculas, ni en el login ni en Basic.
-PACI_MAYUS="$(printf '%s' "${PACI%%:*}" | tr '[:lower:]' '[:upper:]')"
+# SCRUM-132: el email no distingue mayusculas en el login.
+PACI_MAYUS="$(printf '%s' "$PACI_EMAIL" | tr '[:lower:]' '[:upper:]')"
 comprobar "login con el email en mayusculas"          200 "$(codigo -H "Content-Type: application/json" \
-                                                             -d "{\"email\":\"$PACI_MAYUS\",\"contrasena\":\"${PACI#*:}\"}" \
+                                                             -d "{\"email\":\"$PACI_MAYUS\",\"contrasena\":\"$PACI_PASSWORD\"}" \
                                                              "$BASE/usuarios/login")"
-comprobar "Basic con el email en mayusculas"          200 "$(codigo -u "$PACI_MAYUS:${PACI#*:}" "$BASE/turnos/mios")"
 comprobar "el registro sigue siendo publico"         201 "$(codigo -H "Content-Type: application/json" \
                                                              -d "{\"nombre\":\"Registro publico\",\"email\":\"smoke-reg-$(date +%s)@mediconecta.com\",\"rol\":\"PACIENTE\",\"contrasena\":\"cambiar123\"}" \
                                                              "$BASE/usuarios")"
@@ -166,57 +242,57 @@ comprobar "tras 5 fallos el login responde 429"       429 "$(codigo -H "Content-
 
 echo
 echo "Turnos"
-NUEVO=$(curl -s -u "$PROF" -H "Content-Type: application/json" \
+NUEVO=$(curl -s -H "Authorization: Bearer $PROF" -H "Content-Type: application/json" \
         -d '{"fechaHora":"2027-01-15T10:00:00"}' "$BASE/turnos/disponibilidad")
 ID=$(printf '%s' "$NUEVO" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
 # El id del profesional sale de la franja que abrio, no de suponer el de la semilla.
 ID_PROF=$(printf '%s' "$NUEVO" | sed -n 's/.*"profesionalId":\([0-9]*\).*/\1/p')
 comprobar "profesional abre disponibilidad"   "si" "$([ -n "$ID" ] && [ -n "$ID_PROF" ] && echo si || echo no)"
 comprobar "sin modalidad la franja es PRESENCIAL" "si" "$(printf '%s' "$NUEVO" | grep -q '"modalidad":"PRESENCIAL"' && echo si || echo no)"
-TELE=$(curl -s -u "$PROF" -H "Content-Type: application/json" \
+TELE=$(curl -s -H "Authorization: Bearer $PROF" -H "Content-Type: application/json" \
        -d '{"fechaHora":"2027-01-15T12:00:00","modalidad":"TELEMEDICINA"}' "$BASE/turnos/disponibilidad")
 comprobar "abre una franja de telemedicina"   "si" "$(printf '%s' "$TELE" | grep -q '"modalidad":"TELEMEDICINA"' && echo si || echo no)"
-comprobar "telemedicina con consultorio"      400 "$(codigo -u "$PROF" -H "Content-Type: application/json" \
+comprobar "telemedicina con consultorio"      400 "$(codigo -H "Authorization: Bearer $PROF" -H "Content-Type: application/json" \
                                                      -d '{"fechaHora":"2027-01-15T13:00:00","modalidad":"TELEMEDICINA","consultorio":"3"}' \
                                                      "$BASE/turnos/disponibilidad")"
-comprobar "modalidad desconocida"             400 "$(codigo -u "$PROF" -H "Content-Type: application/json" \
+comprobar "modalidad desconocida"             400 "$(codigo -H "Authorization: Bearer $PROF" -H "Content-Type: application/json" \
                                                      -d '{"fechaHora":"2027-01-15T14:00:00","modalidad":"DOMICILIO"}' \
                                                      "$BASE/turnos/disponibilidad")"
-comprobar "paciente NO abre disponibilidad"   403 "$(codigo -u "$PACI" -H "Content-Type: application/json" \
+comprobar "paciente NO abre disponibilidad"   403 "$(codigo -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" \
                                                      -d '{"fechaHora":"2027-01-15T11:00:00"}' "$BASE/turnos/disponibilidad")"
 # SCRUM-132: JSON-B ya no convierte tipos en silencio (1.5 era 1, 123 era "123").
-comprobar "turnoId con decimales"             400 "$(codigo -u "$PACI" -H "Content-Type: application/json" \
+comprobar "turnoId con decimales"             400 "$(codigo -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" \
                                                      -d '{"turnoId":1.5}' "$BASE/turnos")"
-comprobar "turnoId fuera de rango"            400 "$(codigo -u "$PACI" -H "Content-Type: application/json" \
+comprobar "turnoId fuera de rango"            400 "$(codigo -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" \
                                                      -d '{"turnoId":99999999999999999999}' "$BASE/turnos")"
-comprobar "token de pago numerico"            400 "$(codigo -u "$PACI" -X PUT -H "Content-Type: application/json" \
+comprobar "token de pago numerico"            400 "$(codigo -H "Authorization: Bearer $PACI" -X PUT -H "Content-Type: application/json" \
                                                      -d '{"tokenMedioDePago":123}' "$BASE/turnos/999999999/confirmar")"
 
 # Un hold vigente por paciente (SCRUM-132): la teleconsulta se reserva y se
 # suelta antes de reservar $ID.
 ID_TELE=$(printf '%s' "$TELE" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
-RESERVA_TELE=$(curl -s -u "$PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$ID_TELE}" "$BASE/turnos")
+RESERVA_TELE=$(curl -s -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$ID_TELE}" "$BASE/turnos")
 comprobar "telemedicina se cotiza como teleconsulta" "si" "$(printf '%s' "$RESERVA_TELE" | grep -q '"copago":4500.00' && echo si || echo no)"
-comprobar "cancelar libera el turno de telemedicina" 200 "$(codigo -u "$PACI" -X PUT "$BASE/turnos/$ID_TELE/cancelar")"
-RESERVA=$(curl -s -u "$PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$ID}" "$BASE/turnos")
+comprobar "cancelar libera el turno de telemedicina" 200 "$(codigo -H "Authorization: Bearer $PACI" -X PUT "$BASE/turnos/$ID_TELE/cancelar")"
+RESERVA=$(curl -s -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$ID}" "$BASE/turnos")
 comprobar "reservar deja el turno EN_HOLD"    "si" "$(printf '%s' "$RESERVA" | grep -q EN_HOLD && echo si || echo no)"
 comprobar "la respuesta NO filtra el hash"    "si" "$(printf '%s' "$RESERVA" | grep -q contrasena && echo no || echo si)"
 # El paciente semilla es afiliado al plan medio (70%): una CONSULTA de 20000 le deja 6000.
 comprobar "la reserva calcula el copago del 70%"  "si" "$(printf '%s' "$RESERVA" | grep -q '"copago":6000.00' && echo si || echo no)"
 comprobar "la reserva guarda la autorizacion"     "si" "$(printf '%s' "$RESERVA" | grep -q '"numeroAutorizacion":"AUT-OS-2002-CONSULTA"' && echo si || echo no)"
-comprobar "un segundo hold del paciente: 409"     409 "$(codigo -u "$PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$ID_TELE}" "$BASE/turnos")"
-comprobar "otro usuario NO confirma el hold"  403 "$(codigo -u "$PROF" -X PUT "${PAGO[@]}" "$BASE/turnos/$ID/confirmar")"
+comprobar "un segundo hold del paciente: 409"     409 "$(codigo -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$ID_TELE}" "$BASE/turnos")"
+comprobar "otro usuario NO confirma el hold"  403 "$(codigo -H "Authorization: Bearer $PROF" -X PUT "${PAGO[@]}" "$BASE/turnos/$ID/confirmar")"
 # Copago rechazado: la transaccion de confirmarTurno se revierte entera.
-comprobar "copago con tarjeta rechazada"      409 "$(codigo -u "$PACI" -X PUT -H "Content-Type: application/json" \
+comprobar "copago con tarjeta rechazada"      409 "$(codigo -H "Authorization: Bearer $PACI" -X PUT -H "Content-Type: application/json" \
                                                      -d '{"tokenMedioDePago":"rechazar_demo"}' "$BASE/turnos/$ID/confirmar")"
-comprobar "el rechazo deja el turno EN_HOLD"  "si" "$(curl -s -u "$PACI" "$BASE/turnos/mios" | tr '{' '\n' | grep "\"id\":$ID[,}]" | grep -q EN_HOLD && echo si || echo no)"
-comprobar "el paciente confirma el suyo"      200 "$(codigo -u "$PACI" -X PUT "${PAGO[@]}" "$BASE/turnos/$ID/confirmar")"
+comprobar "el rechazo deja el turno EN_HOLD"  "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/turnos/mios" | tr '{' '\n' | grep "\"id\":$ID[,}]" | grep -q EN_HOLD && echo si || echo no)"
+comprobar "el paciente confirma el suyo"      200 "$(codigo -H "Authorization: Bearer $PACI" -X PUT "${PAGO[@]}" "$BASE/turnos/$ID/confirmar")"
 comprobar "anonimo NO ve notificaciones"      401 "$(codigo "$BASE/notificaciones/mias")"
-comprobar "profesional NO ve notificaciones"  403 "$(codigo -u "$PROF" "$BASE/notificaciones/mias")"
+comprobar "profesional NO ve notificaciones"  403 "$(codigo -H "Authorization: Bearer $PROF" "$BASE/notificaciones/mias")"
 # La notificacion la crea un consumidor JMS: llega un instante despues de confirmar.
 NOTIFICADO=no
 for i in 1 2 3 4 5; do
-  if curl -s -u "$PACI" "$BASE/notificaciones/mias" | grep -q "\"turnoId\":$ID[,}]"; then
+  if curl -s -H "Authorization: Bearer $PACI" "$BASE/notificaciones/mias" | grep -q "\"turnoId\":$ID[,}]"; then
     NOTIFICADO=si
     break
   fi
@@ -226,49 +302,50 @@ comprobar "el paciente ve la notificacion del turno" "si" "$NOTIFICADO"
 
 echo
 echo "Pagos (copago de la confirmacion)"
-PAGOS=$(curl -s -u "$PACI" "$BASE/pagos?turnoId=$ID")
+PAGOS=$(curl -s -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=$ID")
 comprobar "el copago quedo APROBADO"          "si" "$(printf '%s' "$PAGOS" | grep -q '"estado":"APROBADO"' && echo si || echo no)"
 comprobar "el copago cobrado es de 6000"      "si" "$(printf '%s' "$PAGOS" | grep -q '"monto":6000.00' && echo si || echo no)"
 comprobar "el intento rechazado quedo registrado" "si" "$(printf '%s' "$PAGOS" | grep -q '"estado":"RECHAZADO"' && echo si || echo no)"
 comprobar "pagos sin credenciales"            401 "$(codigo "$BASE/pagos?turnoId=$ID")"
 # SCRUM-132: devolver el copago de un turno que sigue confirmado lo dejaba sin pago.
 ID_PAGO=$(printf '%s' "$PAGOS" | tr '{' '\n' | grep '"estado":"APROBADO"' | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
-comprobar "admin NO reembolsa un turno confirmado" 409 "$(codigo -u "$ADMIN" -X PUT "$BASE/pagos/$ID_PAGO/reembolso")"
-comprobar "ese 409 es Problem Details"             application/problem+json "$(tipo -u "$ADMIN" -X PUT "$BASE/pagos/$ID_PAGO/reembolso")"
-comprobar "ese 409 trae status 409"                409 "$(estado_del_cuerpo -u "$ADMIN" -X PUT "$BASE/pagos/$ID_PAGO/reembolso")"
+comprobar "admin NO reembolsa un turno confirmado" 409 "$(codigo -H "Authorization: Bearer $ADMIN" -X PUT "$BASE/pagos/$ID_PAGO/reembolso")"
+comprobar "ese 409 es Problem Details"             application/problem+json "$(tipo -H "Authorization: Bearer $ADMIN" -X PUT "$BASE/pagos/$ID_PAGO/reembolso")"
+comprobar "ese 409 trae status 409"                409 "$(estado_del_cuerpo -H "Authorization: Bearer $ADMIN" -X PUT "$BASE/pagos/$ID_PAGO/reembolso")"
 
 echo
 echo "Mis turnos (resueltos desde el usuario autenticado)"
 FECHA_ID=$(printf '%s' "$NUEVO" | sed -n 's/.*"fechaHora":"\([0-9-]*\)T.*/\1/p')
 comprobar "mis turnos sin credenciales"       401 "$(codigo "$BASE/turnos/mios")"
-comprobar "mis turnos como ADMINISTRADOR"     403 "$(codigo -u "$ADMIN" "$BASE/turnos/mios")"
-comprobar "el paciente ve su turno"           "si" "$(curl -s -u "$PACI" "$BASE/turnos/mios" | grep -q "\"id\":$ID[,}]" && echo si || echo no)"
-comprobar "el profesional lo ve en su agenda" "si" "$(curl -s -u "$PROF" "$BASE/turnos/mios?fecha=$FECHA_ID" | grep -q "\"id\":$ID[,}]" && echo si || echo no)"
-comprobar "fecha mal formada"                 400 "$(codigo -u "$PROF" "$BASE/turnos/mios?fecha=15-01-2027")"
-OTRO_PACI="smoke-$(date +%s)@mediconecta.com:cambiar123"
+comprobar "mis turnos como ADMINISTRADOR"     403 "$(codigo -H "Authorization: Bearer $ADMIN" "$BASE/turnos/mios")"
+comprobar "el paciente ve su turno"           "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/turnos/mios" | grep -q "\"id\":$ID[,}]" && echo si || echo no)"
+comprobar "el profesional lo ve en su agenda" "si" "$(curl -s -H "Authorization: Bearer $PROF" "$BASE/turnos/mios?fecha=$FECHA_ID" | grep -q "\"id\":$ID[,}]" && echo si || echo no)"
+comprobar "fecha mal formada"                 400 "$(codigo -H "Authorization: Bearer $PROF" "$BASE/turnos/mios?fecha=15-01-2027")"
+OTRO_PACI_EMAIL="smoke-$(date +%s)@mediconecta.com"; OTRO_PACI_PASSWORD="cambiar123"
 curl -s -o /dev/null -H "Content-Type: application/json" \
-     -d "{\"nombre\":\"Otro paciente\",\"email\":\"${OTRO_PACI%%:*}\",\"rol\":\"PACIENTE\",\"contrasena\":\"cambiar123\"}" \
+     -d "{\"nombre\":\"Otro paciente\",\"email\":\"$OTRO_PACI_EMAIL\",\"rol\":\"PACIENTE\",\"contrasena\":\"$OTRO_PACI_PASSWORD\"}" \
      "$BASE/usuarios"
-comprobar "otro paciente NO ve ese turno"     "si" "$(curl -s -u "$OTRO_PACI" "$BASE/turnos/mios" | grep -q "\"id\":$ID[,}]" && echo no || echo si)"
+OTRO_PACI=$(token_de "$OTRO_PACI_EMAIL" "$OTRO_PACI_PASSWORD")
+comprobar "otro paciente NO ve ese turno"     "si" "$(curl -s -H "Authorization: Bearer $OTRO_PACI" "$BASE/turnos/mios" | grep -q "\"id\":$ID[,}]" && echo no || echo si)"
 
 echo
 echo "Pagos (SCRUM-127: el mismo 403 para un id inexistente que para uno ajeno)"
-comprobar "paciente con un pago inexistente da 403"  403 "$(codigo -u "$PACI" "$BASE/pagos/999999999")"
-comprobar "paciente con un turno inexistente da 403" 403 "$(codigo -u "$PACI" "$BASE/pagos?turnoId=999999999")"
-comprobar "admin con un pago inexistente da 404"     404 "$(codigo -u "$ADMIN" "$BASE/pagos/999999999")"
+comprobar "paciente con un pago inexistente da 403"  403 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/pagos/999999999")"
+comprobar "paciente con un turno inexistente da 403" 403 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=999999999")"
+comprobar "admin con un pago inexistente da 404"     404 "$(codigo -H "Authorization: Bearer $ADMIN" "$BASE/pagos/999999999")"
 # SCRUM-132: el reembolso de un pago inexistente era 400; ahora 404, como el GET.
-comprobar "admin reembolsa un pago inexistente: 404" 404 "$(codigo -u "$ADMIN" -X PUT "$BASE/pagos/999999999/reembolso")"
+comprobar "admin reembolsa un pago inexistente: 404" 404 "$(codigo -H "Authorization: Bearer $ADMIN" -X PUT "$BASE/pagos/999999999/reembolso")"
 
 echo
 echo "Afiliaciones a la obra social (ServicioDeObrasSociales)"
 # Se registran los mismos datos del seed (plan medio): el copago del 70% que
 # verifica el bloque de turnos no cambia.
 AFILIACION=(-H "Content-Type: application/json" -d "{\"pacienteId\":$ID_PACI,\"dni\":\"30333444\",\"numeroAfiliado\":\"OS-2002\"}")
-comprobar "admin registra una afiliacion"     200 "$(codigo -u "$ADMIN" "${AFILIACION[@]}" "$BASE/afiliaciones")"
-comprobar "paciente NO registra afiliaciones" 403 "$(codigo -u "$PACI" "${AFILIACION[@]}" "$BASE/afiliaciones")"
+comprobar "admin registra una afiliacion"     200 "$(codigo -H "Authorization: Bearer $ADMIN" "${AFILIACION[@]}" "$BASE/afiliaciones")"
+comprobar "paciente NO registra afiliaciones" 403 "$(codigo -H "Authorization: Bearer $PACI" "${AFILIACION[@]}" "$BASE/afiliaciones")"
 comprobar "anonimo NO ve una afiliacion"      401 "$(codigo "$BASE/afiliaciones/mia")"
-comprobar "el paciente ve su afiliacion"      "si" "$(curl -s -u "$PACI" "$BASE/afiliaciones/mia" | grep -q '"numeroAfiliado":"OS-2002"' && echo si || echo no)"
-comprobar "un paciente sin obra social da 404" 404 "$(codigo -u "$OTRO_PACI" "$BASE/afiliaciones/mia")"
+comprobar "el paciente ve su afiliacion"      "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/afiliaciones/mia" | grep -q '"numeroAfiliado":"OS-2002"' && echo si || echo no)"
+comprobar "un paciente sin obra social da 404" 404 "$(codigo -H "Authorization: Bearer $OTRO_PACI" "$BASE/afiliaciones/mia")"
 
 echo
 echo "Telemedicina (proveedor de video simulado y componente)"
@@ -277,40 +354,41 @@ comprobar "el proveedor simulado crea una sala" "si" "$(printf '%s' "$SALA" | gr
 comprobar "el proveedor simulado caido"       503 "$(codigo -H "Content-Type: application/json" -d '{"reference":"caer"}' "$BASE/externo/salas")"
 # Franja propia: la de $TELE la reserva y la cancela el bloque de turnos, y un
 # turno CANCELADO no se puede volver a reservar.
-SALA_TELE=$(curl -s -u "$PROF" -H "Content-Type: application/json" \
+SALA_TELE=$(curl -s -H "Authorization: Bearer $PROF" -H "Content-Type: application/json" \
             -d '{"fechaHora":"2027-01-15T15:00:00","modalidad":"TELEMEDICINA"}' \
             "$BASE/turnos/disponibilidad")
 IDT=$(printf '%s' "$SALA_TELE" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
-curl -s -o /dev/null -u "$PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDT}" "$BASE/turnos"
-comprobar "sin sesion todavia"                404 "$(codigo -u "$PACI" "$BASE/telemedicina/turno/$IDT")"
-SESION=$(curl -s -u "$PACI" -X POST "$BASE/telemedicina/turno/$IDT")
+curl -s -o /dev/null -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDT}" "$BASE/turnos"
+comprobar "sin sesion todavia"                404 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/telemedicina/turno/$IDT")"
+SESION=$(curl -s -H "Authorization: Bearer $PACI" -X POST "$BASE/telemedicina/turno/$IDT")
 comprobar "el paciente crea la sesion"        "si" "$(printf '%s' "$SESION" | grep -q '"rol":"PACIENTE"' && echo si || echo no)"
-ENLACE_PROF=$(curl -s -u "$PROF" "$BASE/telemedicina/turno/$IDT")
-comprobar "crear de nuevo devuelve la misma (200)" 200 "$(codigo -u "$PROF" -X POST "$BASE/telemedicina/turno/$IDT")"
+ENLACE_PROF=$(curl -s -H "Authorization: Bearer $PROF" "$BASE/telemedicina/turno/$IDT")
+comprobar "crear de nuevo devuelve la misma (200)" 200 "$(codigo -H "Authorization: Bearer $PROF" -X POST "$BASE/telemedicina/turno/$IDT")"
 comprobar "el profesional ve su enlace"       "si" "$(printf '%s' "$ENLACE_PROF" | grep -q '"rol":"PROFESIONAL"' && echo si || echo no)"
 comprobar "cada uno recibe un enlace distinto" "si" "$([ "$(printf '%s' "$SESION" | sed -n 's/.*"enlace":"\([^"]*\)".*/\1/p')" != "$(printf '%s' "$ENLACE_PROF" | sed -n 's/.*"enlace":"\([^"]*\)".*/\1/p')" ] && echo si || echo no)"
 comprobar "sin credenciales NO ve la sala"    401 "$(codigo "$BASE/telemedicina/turno/$IDT")"
-comprobar "un turno inexistente da 403"       403 "$(codigo -u "$PACI" "$BASE/telemedicina/turno/999999999")"
-comprobar "el administrador NO ve la sala"    403 "$(codigo -u "$ADMIN" "$BASE/telemedicina/turno/$IDT")"
-AJENO="smoke-tele-$(date +%s)@mediconecta.com:cambiar123"
+comprobar "un turno inexistente da 403"       403 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/telemedicina/turno/999999999")"
+comprobar "el administrador NO ve la sala"    403 "$(codigo -H "Authorization: Bearer $ADMIN" "$BASE/telemedicina/turno/$IDT")"
+AJENO_EMAIL="smoke-tele-$(date +%s)@mediconecta.com"; AJENO_PASSWORD="cambiar123"
 curl -s -o /dev/null -H "Content-Type: application/json" \
-     -d "{\"nombre\":\"Paciente ajeno\",\"email\":\"${AJENO%%:*}\",\"rol\":\"PACIENTE\",\"contrasena\":\"cambiar123\"}" \
+     -d "{\"nombre\":\"Paciente ajeno\",\"email\":\"$AJENO_EMAIL\",\"rol\":\"PACIENTE\",\"contrasena\":\"$AJENO_PASSWORD\"}" \
      "$BASE/usuarios"
-comprobar "un paciente ajeno NO ve la sala"   403 "$(codigo -u "$AJENO" "$BASE/telemedicina/turno/$IDT")"
-comprobar "un turno presencial no lleva sala" 409 "$(codigo -u "$PROF" -X POST "$BASE/telemedicina/turno/$ID")"
+AJENO=$(token_de "$AJENO_EMAIL" "$AJENO_PASSWORD")
+comprobar "un paciente ajeno NO ve la sala"   403 "$(codigo -H "Authorization: Bearer $AJENO" "$BASE/telemedicina/turno/$IDT")"
+comprobar "un turno presencial no lleva sala" 409 "$(codigo -H "Authorization: Bearer $PROF" -X POST "$BASE/telemedicina/turno/$ID")"
 # SCRUM-95: confirmar crea la sala sola; confirmar un presencial no crea nada.
-CONF_TELE=$(curl -s -u "$PROF" -H "Content-Type: application/json" \
+CONF_TELE=$(curl -s -H "Authorization: Bearer $PROF" -H "Content-Type: application/json" \
             -d '{"fechaHora":"2027-01-15T16:00:00","modalidad":"TELEMEDICINA"}' \
             "$BASE/turnos/disponibilidad")
 IDC=$(printf '%s' "$CONF_TELE" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
 # Un hold vigente por paciente: se suelta el de $IDT antes de reservar $IDC.
-comprobar "soltar el hold de la sala anterior" 200 "$(codigo -u "$PACI" -X PUT "$BASE/turnos/$IDT/cancelar")"
-curl -s -o /dev/null -u "$PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDC}" "$BASE/turnos"
-comprobar "reservar NO crea la sala"          404 "$(codigo -u "$PACI" "$BASE/telemedicina/turno/$IDC")"
-comprobar "confirmar telemedicina"            200 "$(codigo -u "$PACI" -X PUT "${PAGO[@]}" "$BASE/turnos/$IDC/confirmar")"
-comprobar "al confirmar el paciente tiene enlace" "si" "$(curl -s -u "$PACI" "$BASE/telemedicina/turno/$IDC" | grep -q '"rol":"PACIENTE"' && echo si || echo no)"
-comprobar "al confirmar el profesional tiene enlace" "si" "$(curl -s -u "$PROF" "$BASE/telemedicina/turno/$IDC" | grep -q '"rol":"PROFESIONAL"' && echo si || echo no)"
-comprobar "confirmar un presencial no crea sala" 404 "$(codigo -u "$PACI" "$BASE/telemedicina/turno/$ID")"
+comprobar "soltar el hold de la sala anterior" 200 "$(codigo -H "Authorization: Bearer $PACI" -X PUT "$BASE/turnos/$IDT/cancelar")"
+curl -s -o /dev/null -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDC}" "$BASE/turnos"
+comprobar "reservar NO crea la sala"          404 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/telemedicina/turno/$IDC")"
+comprobar "confirmar telemedicina"            200 "$(codigo -H "Authorization: Bearer $PACI" -X PUT "${PAGO[@]}" "$BASE/turnos/$IDC/confirmar")"
+comprobar "al confirmar el paciente tiene enlace" "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/telemedicina/turno/$IDC" | grep -q '"rol":"PACIENTE"' && echo si || echo no)"
+comprobar "al confirmar el profesional tiene enlace" "si" "$(curl -s -H "Authorization: Bearer $PROF" "$BASE/telemedicina/turno/$IDC" | grep -q '"rol":"PROFESIONAL"' && echo si || echo no)"
+comprobar "confirmar un presencial no crea sala" 404 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/telemedicina/turno/$ID")"
 
 echo
 echo "Mensajeria asincronica (topico TurnoConfirmado: notificacion y reclamo)"
@@ -318,24 +396,24 @@ echo "Mensajeria asincronica (topico TurnoConfirmado: notificacion y reclamo)"
 comprobar "el paciente recibe la notificacion"  "si" "$(sondear "$PACI" /notificaciones/mias "quedo confirmado.*\"turnoId\":$ID[,}]")"
 comprobar "la teleconsulta tambien notifica"    "si" "$(sondear "$PACI" /notificaciones/mias "quedo confirmado.*\"turnoId\":$IDC[,}]")"
 comprobar "notificaciones sin credenciales"     401 "$(codigo "$BASE/notificaciones/mias")"
-comprobar "el profesional NO ve notificaciones" 403 "$(codigo -u "$PROF" "$BASE/notificaciones/mias")"
-comprobar "el administrador NO ve notificaciones" 403 "$(codigo -u "$ADMIN" "$BASE/notificaciones/mias")"
+comprobar "el profesional NO ve notificaciones" 403 "$(codigo -H "Authorization: Bearer $PROF" "$BASE/notificaciones/mias")"
+comprobar "el administrador NO ve notificaciones" 403 "$(codigo -H "Authorization: Bearer $ADMIN" "$BASE/notificaciones/mias")"
 comprobar "el reclamo a la obra social se envia" "si" "$(sondear "$ADMIN" /reclamos "\"estado\":\"ENVIADO\".*\"turnoId\":$ID[,}]")"
-comprobar "el paciente NO lista reclamos"       403 "$(codigo -u "$PACI" "$BASE/reclamos")"
+comprobar "el paciente NO lista reclamos"       403 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/reclamos")"
 comprobar "reclamos sin credenciales"           401 "$(codigo "$BASE/reclamos")"
 
 echo
 echo "Falla de la pasarela de pago (la confirmacion se revierte entera)"
-FALLA=$(curl -s -u "$PROF" -H "Content-Type: application/json" \
+FALLA=$(curl -s -H "Authorization: Bearer $PROF" -H "Content-Type: application/json" \
         -d '{"fechaHora":"2027-01-17T10:00:00"}' "$BASE/turnos/disponibilidad")
 IDF=$(printf '%s' "$FALLA" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
-curl -s -o /dev/null -u "$PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDF}" "$BASE/turnos"
+curl -s -o /dev/null -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDF}" "$BASE/turnos"
 comprobar "pasarela caida: 502"                 502 "$(confirmar_con "$PACI" "$IDF" caer_demo)"
-comprobar "la falla deja el turno EN_HOLD"      "si" "$(curl -s -u "$PACI" "$BASE/turnos/mios" | tr '{' '\n' | grep "\"id\":$IDF[,}]" | grep -q EN_HOLD && echo si || echo no)"
-PAGOS_F=$(curl -s -u "$PACI" "$BASE/pagos?turnoId=$IDF")
+comprobar "la falla deja el turno EN_HOLD"      "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/turnos/mios" | tr '{' '\n' | grep "\"id\":$IDF[,}]" | grep -q EN_HOLD && echo si || echo no)"
+PAGOS_F=$(curl -s -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=$IDF")
 comprobar "queda el intento PENDIENTE"          "si" "$(printf '%s' "$PAGOS_F" | grep -q '"estado":"PENDIENTE"' && echo si || echo no)"
 comprobar "y no se cobro nada (ningun APROBADO)" "si" "$(printf '%s' "$PAGOS_F" | grep -q '"estado":"APROBADO"' && echo no || echo si)"
-comprobar "copago sin medio de pago: 400"       400 "$(codigo -u "$PACI" -X PUT -H "Content-Type: application/json" -d '{}' "$BASE/turnos/$IDF/confirmar")"
+comprobar "copago sin medio de pago: 400"       400 "$(codigo -H "Authorization: Bearer $PACI" -X PUT -H "Content-Type: application/json" -d '{}' "$BASE/turnos/$IDF/confirmar")"
 comprobar "al volver la pasarela se confirma"   200 "$(confirmar_con "$PACI" "$IDF" tok_visa_demo)"
 
 echo
@@ -438,10 +516,10 @@ rm -f "$CANARIO_ARCHIVO"
 if [ "$RAPIDO" != "si" ]; then
   echo
   echo "Expiracion del hold (el contenedor libera el turno a los 5 minutos)"
-  OTRO=$(curl -s -u "$PROF" -H "Content-Type: application/json" \
+  OTRO=$(curl -s -H "Authorization: Bearer $PROF" -H "Content-Type: application/json" \
          -d '{"fechaHora":"2027-01-16T10:00:00"}' "$BASE/turnos/disponibilidad")
   ID2=$(printf '%s' "$OTRO" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
-  curl -s -o /dev/null -u "$PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$ID2}" "$BASE/turnos"
+  curl -s -o /dev/null -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$ID2}" "$BASE/turnos"
   echo "  turno $ID2 retenido, esperando hasta 7 minutos..."
 
   # consultarDisponibilidad solo devuelve turnos DISPONIBLE: si el turno vuelve
@@ -450,7 +528,7 @@ if [ "$RAPIDO" != "si" ]; then
   inicio=$(date +%s)
   for i in $(seq 1 28); do
     sleep 15
-    if curl -s -u "$PACI" "$BASE/turnos?profesionalId=$ID_PROF" | grep -q "\"id\":$ID2[,}]"; then
+    if curl -s -H "Authorization: Bearer $PACI" "$BASE/turnos?profesionalId=$ID_PROF" | grep -q "\"id\":$ID2[,}]"; then
       liberado=si
       echo "  liberado a los $(( $(date +%s) - inicio )) segundos"
       break
@@ -493,22 +571,22 @@ if [ "$RESILIENCIA" = "si" ]; then
   restaurar   # parte de un estado limpio, por si quedo algo de una corrida anterior
 
   abrir() { # fechaHora, modalidad -> id de la franja
-    curl -s -u "$PROF" -H "Content-Type: application/json" \
+    curl -s -H "Authorization: Bearer $PROF" -H "Content-Type: application/json" \
          -d "{\"fechaHora\":\"$1\",\"modalidad\":\"$2\"}" "$BASE/turnos/disponibilidad" | sed -n 's/.*"id":\([0-9]*\).*/\1/p'
   }
-  reservar() { codigo -u "$PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$1}" "$BASE/turnos"; }
+  reservar() { codigo -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$1}" "$BASE/turnos"; }
 
   # 1. Legado caido: la reserva consulta la cobertura por SOAP y no puede seguir.
   IDL=$(abrir 2027-01-18T10:00:00 PRESENCIAL)
   cli "/system-property=$PROP_LEGADO:add(value=\"http://127.0.0.1:1/x\")"
   comprobar "legado caido: la reserva da 503"          503 "$(reservar "$IDL")"
-  comprobar "legado caido: problem+json"               application/problem+json "$(tipo -u "$PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDL}" "$BASE/turnos")"
-  comprobar "legado caido: status 503"                 503 "$(estado_del_cuerpo -u "$PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDL}" "$BASE/turnos")"
-  comprobar "la franja sigue DISPONIBLE"              "si" "$(curl -s -u "$PACI" "$BASE/turnos?profesionalId=$ID_PROF" | grep -q "\"id\":$IDL[,}]" && echo si || echo no)"
+  comprobar "legado caido: problem+json"               application/problem+json "$(tipo -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDL}" "$BASE/turnos")"
+  comprobar "legado caido: status 503"                 503 "$(estado_del_cuerpo -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDL}" "$BASE/turnos")"
+  comprobar "la franja sigue DISPONIBLE"              "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/turnos?profesionalId=$ID_PROF" | grep -q "\"id\":$IDL[,}]" && echo si || echo no)"
   cli "/system-property=$PROP_LEGADO:remove"
   comprobar "legado de vuelta: la reserva funciona"    200 "$(reservar "$IDL")"
   # Un hold vigente por paciente: se suelta antes de reservar el siguiente.
-  comprobar "se suelta ese hold"                      200 "$(codigo -u "$PACI" -X PUT "$BASE/turnos/$IDL/cancelar")"
+  comprobar "se suelta ese hold"                      200 "$(codigo -H "Authorization: Bearer $PACI" -X PUT "$BASE/turnos/$IDL/cancelar")"
 
   # 2. Reintentos de la cola: se reserva con el legado arriba, se rompe y se confirma.
   #    La confirmacion no depende del legado; el reclamo si, y se reintenta solo.
@@ -523,7 +601,7 @@ if [ "$RESILIENCIA" = "si" ]; then
   # ya, en paralelo con la comprobacion siguiente, y se informa cuanto tardo.
   cli "/system-property=$PROP_LEGADO:remove" &
   QUITAR=$!
-  RECLAMO_R=$(curl -s -u "$ADMIN" "$BASE/reclamos" | tr '{' '\n' | grep "\"turnoId\":$IDR[,}]")
+  RECLAMO_R=$(curl -s -H "Authorization: Bearer $ADMIN" "$BASE/reclamos" | tr '{' '\n' | grep "\"turnoId\":$IDR[,}]")
   comprobar "y todavia no se envio"                   "si" "$([ -n "$RECLAMO_R" ] && ! printf '%s' "$RECLAMO_R" | grep -q ENVIADO && echo si || echo no)"
   wait "$QUITAR"
   echo "  legado restaurado a los $(( $(date +%s) - T_CONFIRMAR )) s de confirmar (si pasa de ~30 s, el quinto intento puede ganar)"
@@ -535,13 +613,13 @@ if [ "$RESILIENCIA" = "si" ]; then
   reservar "$IDV" >/dev/null
   cli "/system-property=$PROP_VIDEO:add(value=true)"
   comprobar "video caido: confirmar da 503"            503 "$(confirmar_con "$PACI" "$IDV" tok_visa_demo)"
-  comprobar "el turno sigue EN_HOLD"                  "si" "$(curl -s -u "$PACI" "$BASE/turnos/mios" | tr '{' '\n' | grep "\"id\":$IDV[,}]" | grep -q EN_HOLD && echo si || echo no)"
+  comprobar "el turno sigue EN_HOLD"                  "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/turnos/mios" | tr '{' '\n' | grep "\"id\":$IDV[,}]" | grep -q EN_HOLD && echo si || echo no)"
   # El copago ya se habia cobrado cuando fallo la sala: CompensacionDeCobro lo
   # devuelve despues del rollback, antes de que llegue el 503.
-  comprobar "el cobro huerfano se reembolsa"          "si" "$(curl -s -u "$PACI" "$BASE/pagos?turnoId=$IDV" | grep -q '"estado":"REEMBOLSADO"' && echo si || echo no)"
+  comprobar "el cobro huerfano se reembolsa"          "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=$IDV" | grep -q '"estado":"REEMBOLSADO"' && echo si || echo no)"
   cli "/system-property=$PROP_VIDEO:remove"
   comprobar "video de vuelta: se confirma y hay sala" 200 "$(confirmar_con "$PACI" "$IDV" tok_visa_demo)"
-  comprobar "el paciente paga una sola vez"           1 "$(curl -s -u "$PACI" "$BASE/pagos?turnoId=$IDV" | grep -o '"estado":"APROBADO"' | wc -l | tr -d ' ')"
+  comprobar "el paciente paga una sola vez"           1 "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=$IDV" | grep -o '"estado":"APROBADO"' | wc -l | tr -d ' ')"
 
   # 3b. XXE del lado del cliente (SCRUM-140): un legado hostil contesta con un
   #     DOCTYPE cuya entidad externa apunta a si mismo (deploy/LegadoHostil.java).
@@ -573,7 +651,7 @@ if [ "$RESILIENCIA" = "si" ]; then
     kill "$PID_HOSTIL" 2>/dev/null; wait "$PID_HOSTIL" 2>/dev/null
     rm -f "$LOG_HOSTIL"
     comprobar "legado de vuelta tras el XXE: la reserva funciona" 200 "$(reservar "$IDX")"
-    comprobar "se suelta ese hold"                          200 "$(codigo -u "$PACI" -X PUT "$BASE/turnos/$IDX/cancelar")"
+    comprobar "se suelta ese hold"                          200 "$(codigo -H "Authorization: Bearer $PACI" -X PUT "$BASE/turnos/$IDX/cancelar")"
   else
     echo "  (sin java en el PATH: se omite la prueba de XXE del cliente)"
   fi
@@ -589,7 +667,7 @@ if [ "$RESILIENCIA" = "si" ]; then
     comprobar "pasarela caida, intento $i: 502"        502 "$(confirmar_con "$PACI" "$IDP" caer_demo)"
   done
   comprobar "circuito abierto: 502 sin llamarla"       502 "$(confirmar_con "$PACI" "$IDP" tok_visa_demo)"
-  comprobar "y no se cobro nada"                       0 "$(curl -s -u "$PACI" "$BASE/pagos?turnoId=$IDP" | grep -o '"estado":"APROBADO"' | wc -l | tr -d ' ')"
+  comprobar "y no se cobro nada"                       0 "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=$IDP" | grep -o '"estado":"APROBADO"' | wc -l | tr -d ' ')"
   echo "  esperando que venza el tiempo de apertura del circuito (11 s)..."
   sleep 11
   comprobar "vencido, la llamada de prueba confirma"   200 "$(confirmar_con "$PACI" "$IDP" tok_visa_demo)"
@@ -615,14 +693,14 @@ if [ "$REINICIO" = "si" ]; then
   cli_r "$MDB=NotificacionMDB:stop-delivery"
   cli_r "$MDB=TurnoConfirmadoFacturacionMDB:stop-delivery"
 
-  NUEVO_R=$(curl -s -u "$PROF" -H "Content-Type: application/json" \
+  NUEVO_R=$(curl -s -H "Authorization: Bearer $PROF" -H "Content-Type: application/json" \
             -d '{"fechaHora":"2027-01-19T10:00:00"}' "$BASE/turnos/disponibilidad")
   IDK=$(printf '%s' "$NUEVO_R" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
-  comprobar "se reserva el turno del reinicio"       200 "$(codigo -u "$PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDK}" "$BASE/turnos")"
+  comprobar "se reserva el turno del reinicio"       200 "$(codigo -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDK}" "$BASE/turnos")"
   comprobar "se confirma con los consumidores cortados" 200 "$(confirmar_con "$PACI" "$IDK" tok_visa_demo)"
   sleep 3
-  comprobar "todavia no hay notificacion"            "si" "$(curl -s -u "$PACI" "$BASE/notificaciones/mias" | grep -q "\"turnoId\":$IDK[,}]" && echo no || echo si)"
-  comprobar "ni reclamo"                             "si" "$(curl -s -u "$ADMIN" "$BASE/reclamos" | grep -q "\"turnoId\":$IDK[,}]" && echo no || echo si)"
+  comprobar "todavia no hay notificacion"            "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/notificaciones/mias" | grep -q "\"turnoId\":$IDK[,}]" && echo no || echo si)"
+  comprobar "ni reclamo"                             "si" "$(curl -s -H "Authorization: Bearer $ADMIN" "$BASE/reclamos" | grep -q "\"turnoId\":$IDK[,}]" && echo no || echo si)"
 
   echo "  reiniciando WildFly (reload: se apaga y se vuelve a levantar el broker)..."
   cli_r ":reload"
@@ -637,7 +715,7 @@ if [ "$REINICIO" = "si" ]; then
   comprobar "el reclamo aparece tras el reinicio"    "si" "$(sondear "$ADMIN" /reclamos "\"estado\":\"ENVIADO\".*\"turnoId\":$IDK[,}]" 60)"
   # La entrega es "al menos una vez": una sola notificacion por turno, aunque el
   # mensaje se reentregue (UNIQUE en notificaciones.turnoid).
-  comprobar "y es una sola notificacion"             1 "$(curl -s -u "$PACI" "$BASE/notificaciones/mias" | tr '{' '\n' | grep -c "\"turnoId\":$IDK[,}]")"
+  comprobar "y es una sola notificacion"             1 "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/notificaciones/mias" | tr '{' '\n' | grep -c "\"turnoId\":$IDK[,}]")"
 fi
 
 echo

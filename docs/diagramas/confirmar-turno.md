@@ -21,7 +21,7 @@ sequenceDiagram
     participant F as TurnoConfirmadoFacturacionMDB
     participant Q as Cola JMS<br/>ReclamosFacturacion
 
-    P->>R: PUT /api/turnos/{id}/confirmar (HTTP Basic, web.xml autentica)
+    P->>R: PUT /api/turnos/{id}/confirmar (JWT Bearer, web.xml autentica)
     R->>T: confirmarTurno(id) (@RolesAllowed PACIENTE)
 
     rect rgba(46, 160, 67, 0.12)

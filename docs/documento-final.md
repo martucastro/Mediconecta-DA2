@@ -39,7 +39,7 @@ Cada componente vive en `ar.edu.uade.da2.mediconecta.<componente>` y publica una
 
 ```mermaid
 flowchart TB
-    spa["SPA React"] -->|"REST + HTTP Basic"| api["API JAX-RS /api<br/>un recurso por componente"]
+    spa["SPA React"] -->|"REST + JWT"| api["API JAX-RS /api<br/>un recurso por componente"]
     subgraph wf["WildFly 41: WAR mediconecta"]
         api --> tur["Turnos (stateful)"]
         api ~~~ usu["Usuarios"]
@@ -68,7 +68,7 @@ Cada componente tiene tres subpaquetes: `presentacion` (recursos JAX-RS, MDB y D
 
 | Componente | Presentación | Negocio | Datos |
 |---|---|---|---|
-| Usuarios | `UsuariosResource`, `AutenticacionBasica`, `ConfiguracionDeSeguridad` | `ServicioDeUsuarios`, `LimitadorDeIntentos` | `UsuarioDAO` |
+| Usuarios | `UsuariosResource`, `AutenticacionJwt` | `ServicioDeUsuarios`, `LimitadorDeIntentos`, `TokenJwt` | `UsuarioDAO` |
 | Turnos | `TurnosResource` | `ServicioDeTurnos`, `ExpiradorDeHolds`, `PuntosDeExtension` | `TurnoDAO` |
 | Historia clínica | `HistoriaClinicaResource` | `ServicioDeHistoriaClinica`, `EntradaClinicaFactory` | `HistoriaClinicaDAO`, `EntradaClinicaDAO` |
 | Obras sociales | `AfiliacionesResource` | `ServicioDeObrasSociales`, `CoberturaEnLaReserva`, `SistemaDeObraSocialSoap` | `AfiliacionDAO`, `AutorizacionDAO` |
@@ -134,7 +134,7 @@ El canal sale de cuatro preguntas: si quien llama necesita la respuesta para dec
 | Sala de video → proveedor | REST / JSON | Síncrono | Todo turno de telemedicina confirmado tiene su enlace |
 | Turno confirmado → 3 suscriptores | Tópico JMS (AMQP para Node) | Asincrónico | Hecho consumado con varios interesados independientes |
 | Reclamo → legado | Cola JMS + SOAP | Asincrónico | Una vez, con reintentos y DLQ; el paciente no espera a la obra social |
-| SPA → API | REST + HTTP Basic | Síncrono | Cliente propio; JSON nativo |
+| SPA → API | REST + JWT | Síncrono | Cliente propio; JSON nativo |
 | Turnos → otros componentes | Evento CDI `@Observes` | Síncrono, misma transacción | Tienen que poder vetar el paso |
 
 Las tres integraciones síncronas con terceros comparten la misma defensa:
@@ -328,7 +328,7 @@ El smoke termina con el circuito de la pasarela. Tras tres cobros con la pasarel
 
 ## 7. Seguridad
 
-**Autenticación.** `ConfiguracionDeSeguridad` declara un `@DatabaseIdentityStoreDefinition` sobre el datasource. Las contraseñas se guardan con PBKDF2 y HMAC-SHA256, con salt por usuario, y el rol se publica como grupo. El mecanismo es HTTP Basic (`AutenticacionBasica`), que omite `WWW-Authenticate` en los pedidos AJAX de la SPA para evitar el popup del navegador. El login es público.
+**Autenticación (SCRUM-145, ADR 0005).** El login (`POST /usuarios/login`, público) valida la contraseña con PBKDF2 y HMAC-SHA256, salt por usuario (`PasswordUtil`), y devuelve un JWT firmado HS256 (`TokenJwt`): `sub` el email, `groups` el rol, `iat`/`exp` con vencimiento de 60 minutos. `AutenticacionJwt` verifica ese token en cada pedido protegido (firma, algoritmo exactamente HS256, vencimiento) y notifica el login al contenedor sin consultar la base: la firma y el vencimiento ya certifican la identidad. Omite `WWW-Authenticate` en los pedidos AJAX de la SPA para evitar el popup del navegador; para el resto, ese encabezado dice `Bearer`.
 
 **Autorización en dos capas.** `web.xml` restringe por URL y método con `security-constraint`, y cada operación de negocio declara `@RolesAllowed`. Donde la regla depende del dato, se decide con el `SessionContext`:
 
@@ -347,9 +347,9 @@ Un rol no permitido produce `EJBAccessException`, que se traduce en 403; sin cre
 
 **Endurecimiento (PR #71, SCRUM-127 y SCRUM-132).**
 
-- **Límite de intentos.** `LimitadorDeIntentos`: 5 fallos en 15 minutos bloquean ese email con 429. Lo comparten el login y `AutenticacionBasica`, para que la fuerza bruta no pueda usar el encabezado `Authorization` de otro endpoint.
+- **Límite de intentos.** `LimitadorDeIntentos`: 5 fallos en 15 minutos bloquean ese email con 429. Lo aplica el login; con JWT no hay otro endpoint donde probar contraseñas, porque `AutenticacionJwt` no valida credenciales, solo tokens ya firmados.
 - **Sin enumeración de cuentas.** Un email inexistente igual verifica PBKDF2 contra un hash de relleno. Los mensajes de error son genéricos, y en pagos un no administrador recibe el mismo 403 si el pago no existe o si es ajeno.
-- **Email y esquema.** El email se guarda en minúsculas y las consultas normalizan el parámetro. El esquema Basic no distingue mayúsculas (RFC 7235).
+- **Email y mayúsculas.** El email se guarda en minúsculas y las consultas normalizan el parámetro, tanto al loguear como al verificar el `sub` del JWT.
 - **JSON estricto.** `JsonEstricto` rechaza con 400 un número decimal donde va un entero, un desborde o un número donde va un texto.
 
 **XXE en la integración SOAP (SCRUM-140).** Ni el endpoint del legado ni el cliente que consume sus respuestas resuelven DTD ni entidades externas. No hay código propio para esto: el CXF 4.1.8 de WildFly 41 deshabilita DTD y entidades externas por defecto (`StaxUtils`), salvo que alguien active `org.apache.cxf.stax.allowInsecureParser`, y el repo no la activa. Además, el binding SOAP rechaza un `<!DOCTYPE>` antes de leer el cuerpo (`Received event DTD, instead of START_ELEMENT`), así que la protección no depende de esa sola propiedad. Un sobre con DOCTYPE vuelve como SOAP Fault de código Client y HTTP 500, sin leer el archivo ni pedir la URL. Hasta ahora ninguna prueba lo demostraba: `deploy/smoke-test.sh` envía sobres hostiles a `/legado/obrasocial` (entidad `file:///`, entidad por URL y entidad interna), y con `--resiliencia` apunta el cliente a `deploy/LegadoHostil.java`, que contesta con una entidad externa dirigida a sí mismo, y comprueba que nunca recibe ese pedido. La regla operativa es no definir `org.apache.cxf.stax.allowInsecureParser` en ningún entorno. `/legado/obrasocial` sigue sin `security-constraint`, a propósito: simula a un tercero.
@@ -471,7 +471,7 @@ Así el efecto externo irreversible ocurre solo después del commit, y la peor f
 Estos son los límites conocidos, todos documentados en el código, en los ADR o en los PR:
 
 - **Temporizadores por instancia (ADR 0001).** El timer de un hold vive en la JVM que lo creó. Con un balanceador round-robin, la cancelación puede caer en la otra instancia, y el timer viejo sigue vivo: puede liberar antes de tiempo un hold nuevo del mismo turno. Solución: guardar `inicioHold` en el `info` del timer y compararlo al vencer. El estado del circuit breaker también es por instancia.
-- **PBKDF2 en cada pedido.** No hay sesión ni token: cada pedido con Basic verifica la contraseña con PBKDF2 de 120.000 iteraciones. Es el límite de escala que midió k6. Pagarlo solo en el login, con una sesión o un token, bajaría el costo por pedido.
+- **Sin invalidación de sesión server-side (SCRUM-145, ADR 0005).** El JWT no tiene lista de revocación ni refresh token: cerrar sesión en el frontend borra el token del navegador, pero el token sigue siendo válido en el servidor hasta que vence por su cuenta. El vencimiento corto (60 minutos) es el único límite a cuánto dura un token filtrado.
 - **Sin clave de idempotencia hacia la pasarela.** Un pago `INCIERTO` se concilia a mano, y un reintento del paciente hace un cobro nuevo aunque el anterior se haya hecho. Una clave por intento de cobro lo resolvería.
 - **Mensajería por instancia.** Artemis está embebido en cada WildFly, así que con dos instancias las colas y el tópico no se comparten. Haría falta un broker externo o un clúster.
 - **Suscripciones durables huérfanas.** Los dos MDB del tópico usan suscripciones durables (SCRUM-136). Si se cambia un `clientId` o un `subscriptionName`, la suscripción anterior queda en el broker acumulando mensajes que nadie consume, y hay que borrarla a mano con jboss-cli.

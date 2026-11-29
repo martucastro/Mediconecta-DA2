@@ -56,6 +56,8 @@ En Windows (cmd), cambiá `\` por `^` al final de cada línea, o escribí todo e
 
 `setup()` no entra en las métricas que importan: sus requests llevan la etiqueta `operacion:setup`, y los umbrales solo miran `disponibilidad`, `reservar` y `cancelar`.
 
+**Autenticación (SCRUM-145).** `setup()` logea al profesional y a cada paciente una sola vez (`POST /usuarios/login`) y reutiliza el JWT de cada uno durante toda la corrida, sin relogin. El token dura 60 minutos por defecto (`mediconecta.jwt.ttlSegundos`): de sobra para `DURACION_MAXIMA` por defecto, pero si se corre con una duración mayor a 60 minutos los tokens vencen a mitad de camino y las requests posteriores empiezan a dar `401`, invalidando la medición.
+
 ## Medición 1: una instancia
 
 1. Levantá WildFly como siempre (`standalone.sh -c standalone-full.xml`), con el WAR desplegado.
