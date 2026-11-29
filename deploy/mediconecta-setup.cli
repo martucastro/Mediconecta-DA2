@@ -32,14 +32,20 @@ end-if
 #
 # El nombre JNDI tiene que coincidir exactamente con el <jta-data-source> de
 # src/main/resources/META-INF/persistence.xml.
+#
+# Servidor, base, usuario y clave son expresiones ${env.VARIABLE:defecto} que
+# WildFly resuelve al arrancar, no el CLI al correr este script (SCRUM-148).
+# Sin las variables quedan los valores de siempre (localhost, mediconecta,
+# postgres/postgres); docker-compose.yml las define para apuntar al contenedor
+# de la base sin tocar este archivo.
 # ---------------------------------------------------------------------------
 if (outcome != success) of /subsystem=datasources/data-source=MediConectaDS:read-resource
     data-source add --name=MediConectaDS \
         --jndi-name=java:/MediConectaDS \
         --driver-name=postgresql \
-        --connection-url=jdbc:postgresql://localhost:5432/mediconecta \
-        --user-name=postgres \
-        --password=postgres \
+        --connection-url=jdbc:postgresql://${env.MEDICONECTA_DB_HOST:localhost}:${env.MEDICONECTA_DB_PORT:5432}/${env.MEDICONECTA_DB_NAME:mediconecta} \
+        --user-name=${env.MEDICONECTA_DB_USER:postgres} \
+        --password=${env.MEDICONECTA_DB_PASSWORD:postgres} \
         --use-ccm=true \
         --background-validation=true \
         --valid-connection-checker-class-name=org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLValidConnectionChecker \

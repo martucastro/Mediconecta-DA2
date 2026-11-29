@@ -1,0 +1,94 @@
+# MediConecta completo con un solo comando (SCRUM-148):
+#
+#   docker compose up --build
+#
+# Levanta PostgreSQL, WildFly 41 (standalone-full, con el Artemis embebido y los
+# sistemas externos simulados dentro del WAR) y ServicioDeRecordatorios (Node).
+# La API queda en http://localhost:8080/mediconecta/api y el frontend en
+# http://localhost:8080/mediconecta/.
+#
+# Las claves salen de .env (copiar .env.example). Sin .env se usan los valores
+# de ejemplo de abajo, los mismos que esperan el smoke test y Postman: sirven
+# para una base local de prueba, no para un entorno compartido.
+
+name: mediconecta
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: mediconecta
+      POSTGRES_USER: ${POSTGRES_USER:-mediconecta}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mediconecta}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d mediconecta"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  wildfly:
+    build:
+      context: .
+      dockerfile: docker/wildfly/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Datasource (mediconecta-setup.cli los lee con ${env.MEDICONECTA_DB_*}).
+      MEDICONECTA_DB_HOST: db
+      MEDICONECTA_DB_USER: ${POSTGRES_USER:-mediconecta}
+      MEDICONECTA_DB_PASSWORD: ${POSTGRES_PASSWORD:-mediconecta}
+      # Usuarios de prueba: el seed las lee solo con la base vacia.
+      MEDICONECTA_ADMIN_PASSWORD: ${MEDICONECTA_ADMIN_PASSWORD:-cambiar123}
+      MEDICONECTA_PROFESIONAL_PASSWORD: ${MEDICONECTA_PROFESIONAL_PASSWORD:-cambiar123}
+      MEDICONECTA_PACIENTE_PASSWORD: ${MEDICONECTA_PACIENTE_PASSWORD:-cambiar123}
+      # Clave HS256 de los JWT de sesion (SCRUM-145): 32 bytes o mas. Sin ella
+      # el WAR no despliega. El valor por defecto es solo para la demo local.
+      MEDICONECTA_JWT_SECRETO: ${MEDICONECTA_JWT_SECRETO:-cambiar-por-un-valor-propio-de-32-o-mas-caracteres}
+      # Clave de la API de Claude para la sugerencia de especialidad (SCRUM-144).
+      # Vacia, la IA responde con el clasificador de respaldo (fuente RESPALDO).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Usuarios de WildFly que crea docker/wildfly/arrancar.sh.
+      RECORDATORIOS_CLAVE: ${RECORDATORIOS_CLAVE:-recordatorios123}
+      WILDFLY_ADMIN_CLAVE: ${WILDFLY_ADMIN_CLAVE:-}
+      # Las fechas viajan sin zona: la JVM tiene que estar en la hora de
+      # Argentina (ver README). America/Buenos_Aires y no
+      # America/Argentina/Buenos_Aires, que PostgreSQL 18 rechaza.
+      JAVA_TOOL_OPTIONS: -Duser.timezone=America/Buenos_Aires
+    ports:
+      - "8080:8080"
+      # Consola de administracion, solo desde esta maquina.
+      - "127.0.0.1:9990:9990"
+    healthcheck:
+      # El WAR esta desplegado y la base responde: el listado publico de
+      # profesionales lee de la base.
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/mediconecta/api/usuarios/profesionales > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  recordatorios:
+    build:
+      context: recordatorios
+    depends_on:
+      wildfly:
+        condition: service_healthy
+    environment:
+      ARTEMIS_HOST: wildfly
+      ARTEMIS_CLAVE: ${RECORDATORIOS_CLAVE:-recordatorios123}
+      # Escucha en todas las interfaces del contenedor, pero el puerto se
+      # publica solo en esta maquina: la API de recordatorios no tiene
+      # autenticacion.
+      HOST: 0.0.0.0
+      TZ: America/Argentina/Buenos_Aires
+    volumes:
+      - recordatorios-data:/app/data
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  db-data:
+  recordatorios-data:

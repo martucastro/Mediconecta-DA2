@@ -46,7 +46,78 @@ arquitectura, con sus alternativas descartadas, están en
 
 ---
 
-## Requisitos
+## Arranque con Docker (un solo comando)
+
+Es la forma recomendada: no hace falta instalar JDK, Maven, WildFly, PostgreSQL
+ni Node. Solo se necesita Docker con Compose v2 (Docker Desktop, o Docker Engine
+con el plugin `compose`).
+
+```bash
+git clone https://github.com/martucastro/Mediconecta-DA2.git
+cd Mediconecta-DA2
+docker compose up --build
+```
+
+La primera vez construye las imágenes: compila el backend y el frontend con el
+Maven Wrapper (`mvnw`) y descarga lo que necesita, así que tarda unos minutos.
+El sistema está listo cuando el contenedor `wildfly` aparece como `healthy`
+(`docker compose ps`):
+
+| Qué | Dónde |
+|---|---|
+| Frontend | http://localhost:8080/mediconecta/ |
+| API REST | http://localhost:8080/mediconecta/api |
+| Legado SOAP de la obra social (simulado) | http://localhost:8080/mediconecta/legado/obrasocial?wsdl |
+| API de recordatorios (Node) | http://localhost:3000/recordatorios (solo desde esta máquina) |
+| Consola de WildFly | http://localhost:9990 (solo si se define `WILDFLY_ADMIN_CLAVE`) |
+
+Con el sistema arriba, en otra terminal (Git Bash en Windows). El smoke test usa la misma clave de los JWT que el servidor; si se cambió `MEDICONECTA_JWT_SECRETO`, hay que exportar el mismo valor antes de correrlo (sin ella se saltea el chequeo del token vencido):
+
+```bash
+export MEDICONECTA_JWT_SECRETO=cambiar-por-un-valor-propio-de-32-o-mas-caracteres
+bash deploy/smoke-test.sh --rapido
+```
+
+Para que la sugerencia de especialidad use el modelo real, definir `ANTHROPIC_API_KEY` en el `.env` (nunca en el repositorio). Sin ella, la IA responde en modo respaldo.
+
+Qué levanta `docker-compose.yml`:
+
+| Servicio | Imagen | Qué hace |
+|---|---|---|
+| `db` | `postgres:18-alpine` | La base `mediconecta`, en el volumen `db-data` |
+| `wildfly` | `docker/wildfly/Dockerfile` | WildFly 41 con `standalone-full.xml`: al construir la imagen aplica `deploy/mediconecta-setup.cli` (driver, datasource, Jakarta Security, tópico, cola y acceptor AMQP); al arrancar crea los usuarios de WildFly y despliega el WAR. Incluye el broker (Artemis embebido) y los sistemas externos simulados (SOAP, pasarela y video) |
+| `recordatorios` | `recordatorios/Dockerfile` | `ServicioDeRecordatorios`, suscripto al tópico por AMQP |
+
+**Claves.** Salen de `.env`, que no se commitea. Sin `.env` se usan valores de
+ejemplo, los mismos que esperan el smoke test y Postman. Para cambiarlas:
+
+```bash
+cp .env.example .env    # y editar .env
+```
+
+Las claves de los usuarios de prueba (`MEDICONECTA_*_PASSWORD`) se aplican solo
+la primera vez, con la base vacía. Para empezar de cero, con una base nueva:
+
+```bash
+docker compose down -v
+```
+
+**Zona horaria.** La JVM de WildFly corre en `America/Buenos_Aires`
+(`JAVA_TOOL_OPTIONS` en `docker-compose.yml`), por lo mismo que en la
+instalación manual (paso 3).
+
+**Si algo falla.**
+
+- **Puerto 8080 ocupado:** un WildFly local u otro servicio lo está usando. Hay que detenerlo antes de `docker compose up`.
+- **Para ver qué pasó:** `docker compose logs wildfly`.
+
+La instalación manual de abajo sigue funcionando igual: el script de
+configuración usa `localhost` y `postgres/postgres` mientras no se definan las
+variables `MEDICONECTA_DB_*`.
+
+---
+
+## Requisitos (instalación manual)
 
 | | Versión usada | De dónde |
 |---|---|---|
