@@ -102,6 +102,34 @@ public class Turno {
         this.numeroAutorizacion = null;
     }
 
+    public void verificarReservable() {
+        estado.verificarReservable(this);
+    }
+
+    public void verificarConfirmable() {
+        estado.verificarConfirmable(this);
+    }
+
+    public void reservar() {
+        estado.reservar(this);
+    }
+
+    public void confirmar() {
+        estado.confirmar(this);
+    }
+
+    public void cancelar() {
+        estado.cancelar(this);
+    }
+
+    public void expirar() {
+        estado.expirar(this);
+    }
+
+    void pasarA(EstadoTurno nuevoEstado) {
+        this.estado = nuevoEstado;
+    }
+
     // Getters y setters
     public Long getId() {
         return id;
@@ -137,10 +165,6 @@ public class Turno {
 
     public EstadoTurno getEstado() {
         return estado;
-    }
-
-    public void setEstado(EstadoTurno estado) {
-        this.estado = estado;
     }
 
     public LocalDateTime getInicioHold() {

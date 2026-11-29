@@ -63,7 +63,7 @@ sequenceDiagram
             S-->>T: return
         end
 
-        T->>T: turno.setEstado(CONFIRMADO)
+        T->>T: turno.confirmar() (patrón State: EN_HOLD → CONFIRMADO)
         T->>E: cancelar(turnoId) (cancela el timer del hold)
         T->>DB: turnoDAO.actualizar(turno)
         T->>TOP: publicarTurnoConfirmado: MapMessage<br/>{turnoId, pacienteId, profesionalId, fechaHora}

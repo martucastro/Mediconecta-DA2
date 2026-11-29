@@ -9,11 +9,12 @@ Cada ADR registra una decisión de arquitectura relevante de MediConecta: el pro
 | [0003](0003-puntos-de-extension-con-eventos-cdi-sincronicos.md) | Puntos de extensión del turno con eventos CDI sincrónicos, no con JMS | Aceptada | 2026-09-28 |
 | [0004](0004-adapter-para-el-legado-soap.md) | Adapter propio para el legado SOAP de la obra social | Aceptada | 2026-09-28 |
 | [0005](0005-jwt-en-vez-de-http-basic.md) | JWT en vez de HTTP Basic para autenticar a la SPA | Aceptada | 2026-11-28 |
+| [0006](0006-patron-state-en-la-entidad-turno.md) | Patrón State en la entidad `Turno`, con el enum `EstadoTurno` como portador del comportamiento | Aceptada | 2026-11-29 |
 
 La fecha es la de la decisión. Los primeros cuatro ADR se redactaron el 2026-11-17, a partir del código y de los documentos técnicos; el 0005 se redactó el mismo día de la decisión.
 
 ## Cómo leerlos
 
-- **Por dónde empezar.** 0001 explica el componente stateful. 0002 y 0003 son las dos caras de la misma línea divisoria: lo que decide si un paso del turno ocurre es síncrono y comparte su transacción (0003); lo que reacciona a un hecho ya confirmado es asincrónico y corre en su propia transacción (0002). 0004 es la integración con el tercero que impone su contrato. 0005 reemplaza el mecanismo de autenticación que usan todas las demás.
+- **Por dónde empezar.** 0001 explica el componente stateful. 0002 y 0003 son las dos caras de la misma línea divisoria: lo que decide si un paso del turno ocurre es síncrono y comparte su transacción (0003); lo que reacciona a un hecho ya confirmado es asincrónico y corre en su propia transacción (0002). 0004 es la integración con el tercero que impone su contrato. 0005 reemplaza el mecanismo de autenticación que usan todas las demás. 0006 mete el ciclo de vida del turno dentro de la entidad con el patrón State, y se apoya en el orden de los eventos que fija 0003.
 - **Formato.** Es el de Michael Nygard: título, estado, fecha, contexto, decisión, alternativas consideradas (cada una con el motivo del descarte) y consecuencias, positivas y negativas. Cada ADR cierra con las referencias al código.
 - **Un ADR no se reescribe.** Si una decisión cambia, se agrega un ADR nuevo con el número siguiente, y el anterior pasa a estado "Reemplazada por ADR NNNN".

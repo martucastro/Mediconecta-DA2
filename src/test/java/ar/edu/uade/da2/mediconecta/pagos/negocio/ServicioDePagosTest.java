@@ -34,6 +34,7 @@ import ar.edu.uade.da2.mediconecta.pagos.datos.EstadoPago;
 import ar.edu.uade.da2.mediconecta.pagos.datos.Pago;
 import ar.edu.uade.da2.mediconecta.pagos.datos.PagoDAO;
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
+import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoTestSupport;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
 import ar.edu.uade.da2.mediconecta.turnos.negocio.ServicioDeTurnosLocal;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
@@ -325,7 +326,7 @@ class ServicioDePagosTest {
         pago.setId(pagoId);
         Turno turno = new Turno(null, LocalDateTime.now().plusDays(1));
         turno.setId(TURNO);
-        turno.setEstado(estadoTurno);
+        TurnoTestSupport.forzarEstado(turno, estadoTurno);
         when(contexto.isCallerInRole(ServicioDeUsuarios.ROL_ADMINISTRADOR)).thenReturn(true);
         when(pagoDAO.buscarPorId(pagoId)).thenReturn(pago);
         lenient().when(servicioDeTurnos.obtenerTurno(TURNO)).thenReturn(turno);
