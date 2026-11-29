@@ -6,6 +6,19 @@
          version="6.0">
 
     <!--
+      El SDK de Claude (SCRUM-144) trae Jackson y anotaciones de Jackson en
+      WEB-INF/lib. Al verlas, WildFly apaga JSON-B en todo el deployment
+      (WFLYRS0018) y la API deja de leer y escribir JSON como antes: se pierden
+      los chequeos de tipos y los Problem Details ante JSON invalido. Este
+      parametro mantiene JSON-B como proveedor de la API; el SDK usa su propio
+      Jackson internamente y no pasa por JAX-RS.
+    -->
+    <context-param>
+        <param-name>resteasy.preferJacksonOverJsonB</param-name>
+        <param-value>false</param-value>
+    </context-param>
+
+    <!--
       Sistema legado de la obra social (simulado). Se mapea a mano para que la
       URL del WSDL sea estable: /mediconecta/legado/obrasocial?wsdl.
       No lleva security-constraint a proposito: representa a un tercero, que
@@ -220,6 +233,23 @@
     </security-constraint>
 
     <!--
+      Operacion sensible 10: la sugerencia de especialidad por IA (SCRUM-144).
+      Los sintomas son datos de salud, asi que nunca es anonima: sin token, 401.
+      Que sea solo del PACIENTE lo decide @RolesAllowed sobre ServicioDeIA, asi
+      un profesional o un administrador reciben 403 desde el componente.
+    -->
+    <security-constraint>
+        <web-resource-collection>
+            <web-resource-name>Sugerencia de especialidad por IA</web-resource-name>
+            <url-pattern>/api/ia/*</url-pattern>
+        </web-resource-collection>
+        <auth-constraint>
+            <role-name>PACIENTE</role-name>
+            <role-name>PROFESIONAL</role-name>
+            <role-name>ADMINISTRADOR</role-name>
+        </auth-constraint>
+    </security-constraint>
+    <!--
       Las pantallas del frontend (/home, /agenda, /admin...) no existen como
       archivos: las sirve con index.html y status 200 el filtro
       web.RutasDelFrontend (SCRUM-134). Antes lo hacia una error-page de 404,
@@ -227,12 +257,13 @@
     -->
 
     <!--
-      Los 401 y 403 que arma el contenedor (credencial invalida o ausente en
-      AutenticacionBasica, o un auth-constraint de este archivo que no incluye
+      Los 401 y 403 que arma el contenedor (token invalido o ausente en
+      AutenticacionJwt, o un auth-constraint de este archivo que no incluye
       el rol del caller) no pasan por JAX-RS: sin esto Undertow responde con su
-      pagina HTML. ErrorDeSeguridadServlet devuelve el mismo {"error": "..."}
-      que el resto de la API (SCRUM-132). Solo /api/* tiene restricciones, asi
-      que estos codigos no aparecen en las pantallas del frontend.
+      pagina HTML. ErrorDeSeguridadServlet devuelve el mismo Problem Details
+      (RFC 9457) que el resto de la API (SCRUM-132, formato desde SCRUM-137).
+      Solo /api/* tiene restricciones, asi que estos codigos no aparecen en
+      las pantallas del frontend.
     -->
     <error-page>
         <error-code>401</error-code>

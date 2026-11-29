@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
+import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoTestSupport;
 import ar.edu.uade.da2.mediconecta.turnos.datos.ModalidadTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
 import ar.edu.uade.da2.mediconecta.turnos.negocio.PuntosDeExtension;
@@ -79,6 +80,33 @@ class CoberturaEnLaReservaTest {
     }
 
     @Test
+    void unaCoberturaPendienteDejaElCopagoProvisorioYMarcaElTurno() {
+        // SCRUM-146: el legado no respondio y la reserva sigue.
+        Turno turno = turno(ModalidadTurno.PRESENCIAL);
+        when(obrasSociales.cotizarReserva(PACIENTE_ID, Prestacion.CONSULTA))
+                .thenReturn(Cobertura.pendiente(Prestacion.CONSULTA.getArancel()));
+
+        observador.alReservar(new TurnoEnReserva(turno));
+
+        assertTrue(turno.isCoberturaPendiente());
+        assertEquals(Boolean.FALSE, turno.getCoberturaAutorizada());
+        assertEquals(Prestacion.CONSULTA.getArancel(), turno.getCopago());
+        assertNull(turno.getNumeroAutorizacion());
+    }
+
+    @Test
+    void unaCoberturaResueltaNoMarcaElTurnoComoPendiente() {
+        Turno turno = turno(ModalidadTurno.PRESENCIAL);
+        turno.setCoberturaPendiente(true);
+        when(obrasSociales.cotizarReserva(PACIENTE_ID, Prestacion.CONSULTA)).thenReturn(
+                new Cobertura(true, 70, new BigDecimal("6000.00"), "AUT-1", "ok"));
+
+        observador.alReservar(new TurnoEnReserva(turno));
+
+        assertEquals(false, turno.isCoberturaPendiente());
+    }
+
+    @Test
     void siLaObraSocialNoRespondeLaExcepcionSaleYElTurnoNoSeToca() {
         Turno turno = turno(ModalidadTurno.PRESENCIAL);
         when(obrasSociales.cotizarReserva(PACIENTE_ID, Prestacion.CONSULTA))
@@ -107,7 +135,7 @@ class CoberturaEnLaReservaTest {
         Turno turno = new Turno(new Usuario("Prof", "d@mediconecta.com", "PROFESIONAL", "hash"),
                 LocalDateTime.now().plusDays(2), modalidad, null);
         turno.setPaciente(paciente);
-        turno.setEstado(EstadoTurno.DISPONIBLE);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.DISPONIBLE);
         return turno;
     }
 }

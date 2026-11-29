@@ -31,6 +31,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
+import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoTestSupport;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoDAO;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
@@ -174,7 +175,7 @@ class ExpiradorDeHoldsTest {
         Turno turno = enHold(10L, AHORA.minusMinutes(6));
         when(turnoDAO.listarHoldsVencidos(LIMITE)).thenReturn(List.of(turno));
         when(turnoDAO.buscarParaActualizar(10L)).thenAnswer(invocacion -> {
-            turno.setEstado(EstadoTurno.CONFIRMADO);
+            TurnoTestSupport.forzarEstado(turno, EstadoTurno.CONFIRMADO);
             return turno;
         });
 
@@ -339,7 +340,7 @@ class ExpiradorDeHoldsTest {
     private static Turno enHold(Long id, LocalDateTime inicioHold) {
         Turno turno = new Turno(null, AHORA.plusDays(1));
         turno.setId(id);
-        turno.setEstado(EstadoTurno.EN_HOLD);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.EN_HOLD);
         turno.setPaciente(paciente());
         turno.setInicioHold(inicioHold);
         turno.setCoberturaAutorizada(true);
@@ -351,7 +352,7 @@ class ExpiradorDeHoldsTest {
 
     private static Turno confirmado(Long id) {
         Turno turno = enHold(id, AHORA.minusMinutes(6));
-        turno.setEstado(EstadoTurno.CONFIRMADO);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.CONFIRMADO);
         return turno;
     }
 

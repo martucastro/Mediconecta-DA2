@@ -1,0 +1,15 @@
+# Contexto de la imagen de WildFly (docker/wildfly/Dockerfile): solo hace falta
+# el pom, el wrapper, src/, frontend/ y deploy/. Lo demas solo agranda el
+# contexto, y .env no tiene que entrar nunca a una imagen.
+.git
+.env
+target
+frontend/node_modules
+frontend/dist
+recordatorios
+load-tests
+postman
+docs
+src/main/webapp/index.html
+src/main/webapp/assets
+deploy/postgresql.jar

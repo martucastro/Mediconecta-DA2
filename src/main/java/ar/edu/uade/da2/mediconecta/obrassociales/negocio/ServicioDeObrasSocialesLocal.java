@@ -34,6 +34,8 @@ public interface ServicioDeObrasSocialesLocal {
      */
     Cobertura cotizarReserva(Long pacienteId, Prestacion prestacion);
 
+    boolean revalidarCobertura(Long turnoId, Long pacienteId, Prestacion prestacion);
+
     /**
      * Presenta ante la obra social una prestación ya autorizada, para que
      * facturación pueda cobrarle su parte.

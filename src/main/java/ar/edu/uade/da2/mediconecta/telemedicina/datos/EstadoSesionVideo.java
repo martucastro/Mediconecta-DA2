@@ -7,6 +7,12 @@ package ar.edu.uade.da2.mediconecta.telemedicina.datos;
  * curso, finalizada) se suman cuando haya algo que los registre.
  */
 public enum EstadoSesionVideo {
+    /**
+     * SCRUM-146: el turno esta confirmado pero el proveedor de video no
+     * respondio, asi que todavia no hay sala ni enlaces. ReintentoDeSalas la
+     * crea cuando el proveedor vuelve y la sesion pasa a CREADA.
+     */
+    PENDIENTE,
     CREADA,
     CANCELADA
 }

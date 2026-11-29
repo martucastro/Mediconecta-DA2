@@ -15,25 +15,13 @@ Viene de los Criterios de Testing del TP (eje C, "Carga"): **50 usuarios concurr
 - **El escenario por defecto es el objetivo.** `k6 run load-tests/reserva-turnos.js`, sin variables, corre 50 usuarios virtuales constantes durante 5 minutos (`constant-vus`, sin pausas entre iteraciones).
 - **Umbrales:** p95 < 500 ms en cada uno de los 3 endpoints, `http_req_failed` < 1 % y `checks` > 99 %. Si alguno se rompe, k6 termina con código distinto de 0. Antes eran 800 ms para disponibilidad y cancelación y 1000 ms para reservar.
 
-### Por qué hizo falta un cambio en el código
+### Qué cambió desde la medición 3
 
-En la medición 3 de SCRUM-119, con 50 VUs, el flujo dio un p95 de **1074 ms con un nodo** y de 690 ms con dos. El límite era la CPU: cada pedido con Basic verificaba la contraseña con PBKDF2 de 120.000 iteraciones (ver "Conclusión general"). Bajar el umbral sin cambiar nada solo habría dejado la prueba en rojo.
+En la medición 3 de SCRUM-119, con 50 VUs, el flujo dio un p95 de **1074 ms con un nodo** y de 690 ms con dos. El límite era la CPU: cada pedido con HTTP Basic verificaba la contraseña con PBKDF2 de 120.000 iteraciones (ver "Conclusión general"), que cuesta **unos 38 ms** por verificación (microbenchmark en una máquina de 8 núcleos con JDK 20). Cada iteración del flujo hace tres pedidos, así que eran tres PBKDF2 por iteración.
 
-**Caché de verificaciones (`CacheDeVerificaciones`, en `HashDeContrasena`).** PBKDF2 corre una vez por usuario cada 5 minutos, y los demás pedidos cuestan un HMAC:
+**Con JWT (SCRUM-145) eso ya no pasa.** PBKDF2 corre una sola vez por usuario, en el login, que el script hace en `setup()`, fuera de las métricas. Cada pedido del flujo valida la firma del token con HS256, que es un HMAC: microsegundos, no decenas de milisegundos. Por eso la carga objetivo se mide sobre el código con JWT.
 
-| Verificación | Costo medido |
-| --- | --- |
-| PBKDF2, 120.000 iteraciones | unos 38 ms |
-| Desde la caché (HMAC-SHA-256) | unos 8 µs, unas 4000 veces menos |
-
-Los costos salen de un microbenchmark sobre `HashDeContrasena`, en una máquina de 8 núcleos con JDK 20, después de calentar el JIT. En la medición 3, cada iteración del flujo hacía tres pedidos, y por lo tanto tres verificaciones PBKDF2. Con la caché, la verificación deja de pesar en la CPU. Cuánto baja el p95 hay que medirlo: puede aparecer otro límite, como la base o el lock de la fila del turno.
-
-Es una decisión de seguridad. Estos son sus límites:
-
-- **Fuerza bruta.** Solo se guardan las verificaciones exitosas: un intento fallido paga PBKDF2 completo, así que su costo no cambia, y el limitador de intentos sigue contando los fallos igual.
-- **Lo que hay en memoria.** No se guarda ni la contraseña ni el hash: la clave es un HMAC-SHA-256 del hash guardado y la contraseña, con una clave aleatoria que existe solo en memoria y cambia en cada arranque.
-- **Cambio de contraseña.** El hash guardado es parte de la clave: al cambiar la contraseña, la entrada vieja ya no coincide. No hay que invalidar nada.
-- **Vencimiento.** Cada entrada vence a los 5 minutos de verificarse. Hay un tope de 10.000 entradas por instancia.
+Cuánto baja el p95 hay que medirlo. Sin PBKDF2 en cada pedido puede aparecer otro límite, como la base o el lock de la fila del turno.
 
 ### Resultado de la carga objetivo
 
@@ -49,7 +37,7 @@ k6 run --summary-export=load-tests/resultados/objetivo-50vus-5m.json \
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | | | 50 | 5 min | | | | | | |
 
-Para comparar contra el comportamiento anterior a la caché, se puede correr con `UMBRAL_P95_MS=1000` o sobre un build anterior.
+Para comparar contra los umbrales de SCRUM-119, se puede correr con `UMBRAL_P95_MS=1000`.
 
 ## Qué mide
 
@@ -109,6 +97,8 @@ En Windows (cmd), cambiá `\` por `^` al final de cada línea, o escribí todo e
 | `DURACION_MAXIMA` | `10m` | Corta la medición si se cuelga |
 
 `setup()` no entra en las métricas que importan: sus requests llevan la etiqueta `operacion:setup`, y los umbrales solo miran `disponibilidad`, `reservar` y `cancelar`.
+
+**Autenticación (SCRUM-145).** `setup()` logea al profesional y a cada paciente una sola vez (`POST /usuarios/login`) y reutiliza el JWT de cada uno durante toda la corrida, sin relogin. El token dura 60 minutos por defecto (`mediconecta.jwt.ttlSegundos`): de sobra para `DURACION_MAXIMA` por defecto, pero si se corre con una duración mayor a 60 minutos los tokens vencen a mitad de camino y las requests posteriores empiezan a dar `401`, invalidando la medición.
 
 ## Medición 1: una instancia
 

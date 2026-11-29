@@ -151,8 +151,7 @@ public class ExpiradorDeHolds {
         if (turno.getInicioHold() != null && turno.getInicioHold().isAfter(limite)) {
             return;
         }
-        turno.setEstado(EstadoTurno.DISPONIBLE);
-        turno.liberar();
+        turno.expirar();
         turnoDAO.actualizar(turno);
         LOGGER.info("Hold vencido (" + origen + "): el turno " + turnoId
                 + " vuelve a estar disponible.");

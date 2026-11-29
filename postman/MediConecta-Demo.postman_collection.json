@@ -24,8 +24,14 @@
     }
   ],
   "variable": [
-    { "key": "base_url", "value": "http://localhost:8080/mediconecta/api" },
-    { "key": "soap_url", "value": "http://localhost:8080/mediconecta/legado/obrasocial" }
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080/mediconecta/api"
+    },
+    {
+      "key": "soap_url",
+      "value": "http://localhost:8080/mediconecta/legado/obrasocial"
+    }
   ],
   "item": [
     {
@@ -56,7 +62,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -64,10 +73,178 @@
             },
             "url": {
               "raw": "{{base_url}}/usuarios",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
             },
             "description": "Registro publico sin auth. Solo funciona sin credenciales porque rol=PACIENTE (ServicioDeUsuarios.registrarUsuario exige ser ADMINISTRADOR para crear PROFESIONAL/ADMINISTRADOR)."
+          }
+        },
+        {
+          "name": "Login ADMINISTRADOR",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.environment.set('admin_token', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"contrasena\": \"{{admin_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/usuarios/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "login"
+              ]
+            },
+            "description": "SCRUM-145: logea y guarda el JWT en admin_token, para usarlo como Bearer en el resto de la coleccion."
+          }
+        },
+        {
+          "name": "Login PROFESIONAL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.environment.set('profesional_token', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{profesional_email}}\",\n  \"contrasena\": \"{{profesional_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/usuarios/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "login"
+              ]
+            },
+            "description": "SCRUM-145: logea y guarda el JWT en profesional_token, para usarlo como Bearer en el resto de la coleccion."
+          }
+        },
+        {
+          "name": "Login PACIENTE A",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.environment.set('pacienteA_token', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{pacienteA_email}}\",\n  \"contrasena\": \"{{pacienteA_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/usuarios/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "login"
+              ]
+            },
+            "description": "SCRUM-145: logea y guarda el JWT en pacienteA_token, para usarlo como Bearer en el resto de la coleccion."
+          }
+        },
+        {
+          "name": "Login PACIENTE B",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.environment.set('pacienteB_token', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{pacienteB_email}}\",\n  \"contrasena\": \"{{pacienteB_password}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/usuarios/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "login"
+              ]
+            },
+            "description": "SCRUM-145: logea y guarda el JWT en pacienteB_token, para usarlo como Bearer en el resto de la coleccion."
           }
         }
       ]
@@ -86,8 +263,9 @@
                   "pm.test('401 Unauthorized', function () {",
                   "    pm.response.to.have.status(401);",
                   "});",
-                  "pm.test('El error viene en JSON (SCRUM-132)', function () {",
-                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-132 / SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "    pm.expect(pm.response.json().error).to.be.a('string');",
                   "});"
                 ]
@@ -99,8 +277,12 @@
             "header": [],
             "url": {
               "raw": "{{base_url}}/usuarios",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
             },
             "description": "Sin header Authorization. Muestra falta de autenticacion."
           }
@@ -116,8 +298,9 @@
                   "pm.test('401 Unauthorized', function () {",
                   "    pm.response.to.have.status(401);",
                   "});",
-                  "pm.test('El error viene en JSON (SCRUM-132)', function () {",
-                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-132 / SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "    pm.expect(pm.response.json().error).to.be.a('string');",
                   "});"
                 ]
@@ -125,21 +308,28 @@
             }
           ],
           "request": {
-            "method": "GET",
-            "header": [],
-            "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "password-incorrecto", "type": "string" }
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/usuarios/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "login"
               ]
             },
-            "url": {
-              "raw": "{{base_url}}/usuarios",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios"]
-            },
-            "description": "Password invalido. Muestra que falla por credencial, no por rol."
+            "description": "SCRUM-145: sin Basic, el equivalente de un password incorrecto es que el login lo rechace. Muestra que falla por credencial, no por rol.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"contrasena\": \"password-incorrecto\"\n}"
+            }
           }
         },
         {
@@ -161,16 +351,23 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "{{admin_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
             },
             "description": "@RolesAllowed(ADMINISTRADOR). Rol correcto para operacion sensible."
           }
@@ -186,8 +383,9 @@
                   "pm.test('403 Forbidden', function () {",
                   "    pm.response.to.have.status(403);",
                   "});",
-                  "pm.test('El error viene en JSON (SCRUM-132)', function () {",
-                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-132 / SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "    pm.expect(pm.response.json().error).to.be.a('string');",
                   "});"
                 ]
@@ -198,16 +396,23 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
             },
             "description": "@RolesAllowed declarativo bloqueando por rol."
           }
@@ -242,13 +447,20 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "GET",
             "header": [],
             "url": {
               "raw": "{{base_url}}/usuarios/profesionales",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios", "profesionales"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "profesionales"
+              ]
             },
             "description": "Endpoint publico (sin auth), SCRUM-81. Devuelve solo {id, nombre} de usuarios con rol PROFESIONAL, para que el paciente elija con quien reservar antes de loguearse."
           }
@@ -285,16 +497,23 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "{{admin_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
             },
             "description": "Prepara las requests de consulta por id: guarda admin_id y pacienteA_id, que dependen de la base de cada uno."
           }
@@ -309,6 +528,10 @@
                 "exec": [
                   "pm.test('401 Unauthorized', function () {",
                   "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -319,8 +542,13 @@
             "header": [],
             "url": {
               "raw": "{{base_url}}/usuarios/{{pacienteA_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios", "{{pacienteA_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{pacienteA_id}}"
+              ]
             },
             "description": "SCRUM-102. Antes devolvia email y rol sin pedir credenciales; ahora web.xml exige estar autenticado."
           }
@@ -349,16 +577,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios/{{pacienteA_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios", "{{pacienteA_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{pacienteA_id}}"
+              ]
             },
             "description": "ServicioDeUsuarios.consultarUsuario deja pasar al paciente cuando el id pedido es el suyo."
           }
@@ -374,8 +610,9 @@
                   "pm.test('403 Forbidden', function () {",
                   "    pm.response.to.have.status(403);",
                   "});",
-                  "pm.test('El error viene en JSON (SCRUM-132)', function () {",
-                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-132 / SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "    pm.expect(pm.response.json().error).to.be.a('string');",
                   "});"
                 ]
@@ -386,16 +623,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios/{{admin_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios", "{{admin_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{admin_id}}"
+              ]
             },
             "description": "Control de pertenencia programatico: @RolesAllowed solo dice que es PACIENTE, no que el id sea el suyo. Lo resuelve ServicioDeUsuarios.consultarUsuario."
           }
@@ -419,16 +664,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "{{admin_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios/{{pacienteA_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios", "{{pacienteA_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "{{pacienteA_id}}"
+              ]
             },
             "description": "El administrador puede consultar a cualquier usuario."
           }
@@ -444,8 +697,9 @@
                   "pm.test('404 Not Found', function () {",
                   "    pm.response.to.have.status(404);",
                   "});",
-                  "pm.test('El error viene en JSON (SCRUM-132)', function () {",
-                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-132 / SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "    pm.expect(pm.response.json().error).to.be.a('string');",
                   "});"
                 ]
@@ -456,16 +710,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "{{admin_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios/999999999",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios", "999999999"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "999999999"
+              ]
             },
             "description": "Solo el administrador distingue un id inexistente (404). Un paciente recibe 403 exista o no el id, para no revelar que ids estan ocupados."
           }
@@ -488,7 +750,10 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -496,8 +761,13 @@
             },
             "url": {
               "raw": "{{base_url}}/usuarios/login",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios", "login"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "login"
+              ]
             },
             "description": "SCRUM-102 no debe cerrar POST /api/usuarios/login: el constraint de web.xml es solo para GET."
           }
@@ -517,6 +787,10 @@
                 "exec": [
                   "pm.test('403 Forbidden', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -525,13 +799,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -540,8 +820,13 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos/disponibilidad",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "disponibilidad"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "disponibilidad"
+              ]
             },
             "description": "@RolesAllowed(PROFESIONAL) en ServicioDeTurnos.abrirDisponibilidad. Rol fino distinto del grueso de web.xml."
           }
@@ -576,13 +861,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{profesional_email}}", "type": "string" },
-                { "key": "password", "value": "{{profesional_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -591,8 +882,13 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos/disponibilidad",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "disponibilidad"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "disponibilidad"
+              ]
             },
             "description": "Rol correcto habilita la operacion. El test script guarda el id devuelto en turno_id."
           }
@@ -622,18 +918,29 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{profesional_email}}", "type": "string" },
-                { "key": "password", "value": "{{profesional_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/turnos/mios?fecha={{turno_fecha}}",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "mios"],
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "mios"
+              ],
               "query": [
-                { "key": "fecha", "value": "{{turno_fecha}}" }
+                {
+                  "key": "fecha",
+                  "value": "{{turno_fecha}}"
+                }
               ]
             },
             "description": "A diferencia de la vista del paciente, el profesional ve TODOS los estados de su propia agenda (DISPONIBLE incluido). ?fecha=YYYY-MM-DD es opcional; sin el parametro devuelve toda la agenda del profesional."
@@ -658,13 +965,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -673,8 +986,12 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos",
-              "host": ["{{base_url}}"],
-              "path": ["turnos"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos"
+              ]
             },
             "description": "ARRANCA EL HOLD (5 min, ExpiradorDeHolds/@Timeout). Turno pasa a EN_HOLD. Seguir con el resto de la demo mientras corre el timer en segundo plano."
           }
@@ -705,16 +1022,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/turnos/mios",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "mios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "mios"
+              ]
             },
             "description": "ServicioDeTurnos.misTurnos resuelve el paciente del caller autenticado, nunca de un parametro. Devuelve solo EN_HOLD/CONFIRMADO."
           }
@@ -744,16 +1069,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteB_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteB_password}}",
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
                   "type": "string"
                 }
               ]
@@ -781,6 +1101,10 @@
                 "exec": [
                   "pm.test('403 Forbidden', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -789,23 +1113,35 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
             },
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteB_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteB_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/turnos/{{turno_id}}/confirmar",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "{{turno_id}}", "confirmar"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{turno_id}}",
+                "confirmar"
+              ]
             },
             "description": "Autorizacion PROGRAMATICA (ServicioDeTurnos.verificarQueElHoldEsDelCaller via SessionContext), no una simple anotacion de rol."
           }
@@ -828,23 +1164,35 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
             },
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/turnos/{{turno_id}}/confirmar",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "{{turno_id}}", "confirmar"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{turno_id}}",
+                "confirmar"
+              ]
             },
             "description": "NO correr esta request si el objetivo es mostrar el cierre stateful (carpeta 04) con este mismo turno_id. Son alternativos: o se confirma aca, o se deja expirar en 04. Si quieren mostrar ambos caminos, usar la carpeta 02b para reservar y confirmar un SEGUNDO turno."
           }
@@ -859,6 +1207,10 @@
                 "exec": [
                   "pm.test('403 Forbidden', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -868,16 +1220,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "{{admin_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/turnos/mios",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "mios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "mios"
+              ]
             },
             "description": "misTurnos declara su propio @RolesAllowed({PACIENTE, PROFESIONAL}), sin ADMINISTRADOR: es la vista personal de un usuario sobre su propia agenda, no una consulta administrativa."
           }
@@ -892,6 +1252,10 @@
                 "exec": [
                   "pm.test('401 Unauthorized', function () {",
                   "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -900,11 +1264,18 @@
           "request": {
             "method": "GET",
             "header": [],
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "url": {
               "raw": "{{base_url}}/turnos/mios",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "mios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "mios"
+              ]
             },
             "description": "Sin header Authorization. El security-constraint de web.xml sobre /api/turnos/* exige autenticacion para toda la coleccion, /mios incluido."
           }
@@ -937,13 +1308,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{profesional_email}}", "type": "string" },
-                { "key": "password", "value": "{{profesional_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -952,8 +1329,13 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos/disponibilidad",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "disponibilidad"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "disponibilidad"
+              ]
             }
           }
         },
@@ -962,13 +1344,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteB_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteB_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -977,8 +1365,12 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos",
-              "host": ["{{base_url}}"],
-              "path": ["turnos"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos"
+              ]
             }
           }
         },
@@ -1000,23 +1392,35 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
             },
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteB_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteB_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/turnos/{{turno_id_b}}/confirmar",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "{{turno_id_b}}", "confirmar"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{turno_id_b}}",
+                "confirmar"
+              ]
             }
           }
         }
@@ -1053,16 +1457,23 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "{{admin_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/usuarios",
-              "host": ["{{base_url}}"],
-              "path": ["usuarios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
             },
             "description": "Reusa el listado de ADMINISTRADOR para resolver el id del paciente A (necesario porque el pacienteId viaja en el path de /historias)."
           }
@@ -1093,16 +1504,25 @@
             "method": "POST",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{profesional_email}}", "type": "string" },
-                { "key": "password", "value": "{{profesional_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["historias", "paciente", "{{pacienteA_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}"
+              ]
             },
             "description": "@RolesAllowed(PROFESIONAL). Crea la HistoriaClinica del paciente si todavia no existe."
           }
@@ -1117,6 +1537,10 @@
                 "exec": [
                   "pm.test('400 Bad Request', function () {",
                   "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -1125,13 +1549,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{profesional_email}}", "type": "string" },
-                { "key": "password", "value": "{{profesional_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -1140,8 +1570,15 @@
             },
             "url": {
               "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}/consultas",
-              "host": ["{{base_url}}"],
-              "path": ["historias", "paciente", "{{pacienteA_id}}", "consultas"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}",
+                "consultas"
+              ]
             },
             "description": "Falta 'medicamento' en la receta a proposito -> EntradaClinicaFactory tira DatosInvalidosException -> 400. El seed crea el profesional con id=2."
           }
@@ -1164,13 +1601,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{profesional_email}}", "type": "string" },
-                { "key": "password", "value": "{{profesional_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -1179,8 +1622,15 @@
             },
             "url": {
               "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}/consultas",
-              "host": ["{{base_url}}"],
-              "path": ["historias", "paciente", "{{pacienteA_id}}", "consultas"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}",
+                "consultas"
+              ]
             },
             "description": "Transaccion declarativa (registrarConsulta) persistiendo diagnostico + receta juntos. El seed crea el profesional con id=2."
           }
@@ -1204,16 +1654,25 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["historias", "paciente", "{{pacienteA_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}"
+              ]
             },
             "description": "Caso permitido de la autorizacion fina (verificarQuePuedeLeerLaHistoria)."
           }
@@ -1228,6 +1687,10 @@
                 "exec": [
                   "pm.test('403 Forbidden', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -1237,16 +1700,25 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteB_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteB_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["historias", "paciente", "{{pacienteA_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}"
+              ]
             },
             "description": "verificarQuePuedeLeerLaHistoria: un PACIENTE no puede leer cualquier historia aunque el rol alcance para el endpoint."
           }
@@ -1263,10 +1735,17 @@
             "header": [],
             "url": {
               "raw": "{{base_url}}/turnos?profesionalId={{profesional_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["turnos"],
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos"
+              ],
               "query": [
-                { "key": "profesionalId", "value": "{{profesional_id}}" }
+                {
+                  "key": "profesionalId",
+                  "value": "{{profesional_id}}"
+                }
               ]
             },
             "description": "TurnosResource ahora expone GET /turnos/mios (ver carpeta 02), asi que ya no hace falta DBeaver para verificar el cierre del hold: la request de abajo, corrida antes y despues de los ~5 minutos, alcanza. La consulta a DBeaver queda como alternativa para quien prefiera mirar la fila directamente:\n\nSELECT id, paciente_id, profesional_id, estado, iniciohold FROM turnos WHERE id = {{turno_id}};\n\nDespues de ~5 minutos sin confirmar (ExpiradorDeHolds/@Timeout, DURACION_HOLD_MS=5min), estado deberia volver a DISPONIBLE y paciente_id/iniciohold a null, sin ninguna request de por medio. El seed crea admin=1, profesional=2, paciente=3, asi que el profesional de prueba es el 2."
@@ -1301,16 +1780,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/turnos/mios",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "mios"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "mios"
+              ]
             },
             "description": "Correr esto DESPUES de esperar los ~5 minutos del hold (y solo si no se confirmo el turno en la carpeta 02). ExpiradorDeHolds ya lo devolvio a DISPONIBLE y le saco el paciente, asi que misTurnos ya no lo incluye: la ausencia del id es la prueba de que expiro."
           }
@@ -1343,13 +1830,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{profesional_email}}", "type": "string" },
-                { "key": "password", "value": "{{profesional_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -1358,8 +1851,13 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos/disponibilidad",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "disponibilidad"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "disponibilidad"
+              ]
             },
             "description": "Guarda el id de la franja en turno_id_async."
           }
@@ -1383,13 +1881,19 @@
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -1398,8 +1902,12 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos",
-              "host": ["{{base_url}}"],
-              "path": ["turnos"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos"
+              ]
             },
             "description": "El hold dura 5 minutos: confirmar antes (pedido 3)."
           }
@@ -1425,13 +1933,19 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "body": {
@@ -1440,8 +1954,14 @@
             },
             "url": {
               "raw": "{{base_url}}/turnos/{{turno_id_async}}/confirmar",
-              "host": ["{{base_url}}"],
-              "path": ["turnos", "{{turno_id_async}}", "confirmar"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{turno_id_async}}",
+                "confirmar"
+              ]
             },
             "description": "ServicioDeTurnos.confirmarTurno cobra, confirma y publica TurnoConfirmado en la misma transaccion. La respuesta vuelve sin esperar a NotificacionMDB."
           }
@@ -1477,16 +1997,24 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{pacienteA_email}}", "type": "string" },
-                { "key": "password", "value": "{{pacienteA_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/notificaciones/mias",
-              "host": ["{{base_url}}"],
-              "path": ["notificaciones", "mias"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notificaciones",
+                "mias"
+              ]
             },
             "description": "Solo PACIENTE (otros roles: 403, sin credenciales: 401). Evidencia persistida de que NotificacionMDB consumio el mensaje, sin depender del log."
           }
@@ -1520,16 +2048,23 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
-                { "key": "username", "value": "{{admin_email}}", "type": "string" },
-                { "key": "password", "value": "{{admin_password}}", "type": "string" }
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
               ]
             },
             "url": {
               "raw": "{{base_url}}/reclamos",
-              "host": ["{{base_url}}"],
-              "path": ["reclamos"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reclamos"
+              ]
             },
             "description": "El segundo suscriptor del topico (TurnoConfirmadoFacturacionMDB) registra el reclamo y lo encola; ReclamoMDB lo presenta por SOAP. Solo ADMINISTRADOR. Si el paciente de la demo no tiene obra social, el turno puede no generar reclamo."
           }
@@ -1560,16 +2095,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -1605,6 +2135,10 @@
                   "});",
                   "pm.test('Pide cancelar el turno', function () {",
                   "    pm.expect(pm.response.json().error).to.include('confirmado');",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -1614,16 +2148,11 @@
             "method": "PUT",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{admin_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{admin_password}}",
+                  "key": "token",
+                  "value": "{{admin_token}}",
                   "type": "string"
                 }
               ]
@@ -2107,16 +2636,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{profesional_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{profesional_password}}",
+                  "key": "token",
+                  "value": "{{profesional_token}}",
                   "type": "string"
                 }
               ]
@@ -2161,16 +2685,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2200,6 +2719,10 @@
                 "exec": [
                   "pm.test('404', function () {",
                   "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -2209,16 +2732,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2262,16 +2780,11 @@
             "method": "POST",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2312,16 +2825,11 @@
             "method": "POST",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2364,16 +2872,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{profesional_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{profesional_password}}",
+                  "key": "token",
+                  "value": "{{profesional_token}}",
                   "type": "string"
                 }
               ]
@@ -2413,16 +2916,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2450,6 +2948,10 @@
                 "exec": [
                   "pm.test('401', function () {",
                   "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -2485,6 +2987,10 @@
                 "exec": [
                   "pm.test('403', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -2494,16 +3000,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteB_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteB_password}}",
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
                   "type": "string"
                 }
               ]
@@ -2532,6 +3033,10 @@
                 "exec": [
                   "pm.test('403', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -2541,16 +3046,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{admin_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{admin_password}}",
+                  "key": "token",
+                  "value": "{{admin_token}}",
                   "type": "string"
                 }
               ]
@@ -2594,16 +3094,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{profesional_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{profesional_password}}",
+                  "key": "token",
+                  "value": "{{profesional_token}}",
                   "type": "string"
                 }
               ]
@@ -2634,6 +3129,10 @@
                 "exec": [
                   "pm.test('409', function () {",
                   "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -2643,16 +3142,11 @@
             "method": "POST",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{profesional_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{profesional_password}}",
+                  "key": "token",
+                  "value": "{{profesional_token}}",
                   "type": "string"
                 }
               ]
@@ -2696,16 +3190,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{profesional_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{profesional_password}}",
+                  "key": "token",
+                  "value": "{{profesional_token}}",
                   "type": "string"
                 }
               ]
@@ -2739,6 +3228,10 @@
                   "});",
                   "pm.test('Pide confirmar o cancelar el otro', function () {",
                   "    pm.expect(pm.response.json().error).to.include('otro turno reservado');",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -2753,16 +3246,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2802,16 +3290,11 @@
             "method": "PUT",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2853,16 +3336,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2892,6 +3370,10 @@
                 "exec": [
                   "pm.test('404', function () {",
                   "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -2901,16 +3383,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2950,23 +3427,21 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
             },
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -2982,7 +3457,7 @@
                 "confirmar"
               ]
             },
-            "description": "SalaAlConfirmar observa TurnoEnConfirmacion y crea la sala dentro de la misma transaccion. Con el proveedor caido (-Dmediconecta.video.simular-caida=true) responde 503 y el turno sigue EN_HOLD."
+            "description": "SalaAlConfirmar observa TurnoEnConfirmacion y crea la sala dentro de la misma transaccion. Con el proveedor caido (-Dmediconecta.video.simular-caida=true) el turno se confirma igual y la sala queda PENDIENTE (SCRUM-146); un reintento programado la crea cuando el proveedor vuelve."
           }
         },
         {
@@ -3007,16 +3482,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -3056,16 +3526,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{profesional_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{profesional_password}}",
+                  "key": "token",
+                  "value": "{{profesional_token}}",
                   "type": "string"
                 }
               ]
@@ -3107,16 +3572,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -3154,23 +3614,21 @@
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
             },
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -3198,6 +3656,10 @@
                 "exec": [
                   "pm.test('404', function () {",
                   "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -3207,16 +3669,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -3273,16 +3730,11 @@
                   "raw": "{\n  \"fechaHora\": \"{{franja}}\",\n  \"modalidad\": \"PRESENCIAL\",\n  \"consultorio\": \"Consultorio 3\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{profesional_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{profesional_password}}",
+                      "key": "token",
+                      "value": "{{profesional_token}}",
                       "type": "string"
                     }
                   ]
@@ -3327,16 +3779,11 @@
                   "raw": "{\n  \"turnoId\": {{turno_id_falla}}\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3363,6 +3810,10 @@
                     "exec": [
                       "pm.test('502', function () {",
                       "    pm.response.to.have.status(502);",
+                      "});",
+                      "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                      "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                      "    pm.expect(pm.response.json().detail).to.be.a('string');",
                       "});"
                     ]
                   }
@@ -3381,16 +3832,11 @@
                   "raw": "{\n  \"tokenMedioDePago\": \"caer_demo\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3419,6 +3865,10 @@
                     "exec": [
                       "pm.test('409', function () {",
                       "    pm.response.to.have.status(409);",
+                      "});",
+                      "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                      "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                      "    pm.expect(pm.response.json().detail).to.be.a('string');",
                       "});"
                     ]
                   }
@@ -3437,16 +3887,11 @@
                   "raw": "{\n  \"tokenMedioDePago\": \"rechazar_demo\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3475,6 +3920,10 @@
                     "exec": [
                       "pm.test('400', function () {",
                       "    pm.response.to.have.status(400);",
+                      "});",
+                      "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                      "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                      "    pm.expect(pm.response.json().detail).to.be.a('string');",
                       "});"
                     ]
                   }
@@ -3493,16 +3942,11 @@
                   "raw": "{}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3546,16 +3990,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3595,16 +4034,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3655,16 +4089,11 @@
                   "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3706,16 +4135,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3742,7 +4166,7 @@
         },
         {
           "name": "08b - Legado de la obra social caido (reserva)",
-          "description": "La reserva consulta la cobertura por SOAP. Con el legado caido el Adapter corta y la reserva responde 503 sin dejar nada a medias. Requiere provocar la falla desde la terminal (notas).",
+          "description": "La reserva consulta la cobertura por SOAP. Con el legado caido la reserva sigue, con la cobertura pendiente de validacion y el copago provisorio igual al arancel (SCRUM-146); un proceso en segundo plano la revalida cuando el legado vuelve. Requiere provocar la falla desde la terminal (notas).",
           "item": [
             {
               "name": "1 - Abrir franja PRESENCIAL (201)",
@@ -3772,16 +4196,11 @@
                   "raw": "{\n  \"fechaHora\": \"{{franja}}\",\n  \"modalidad\": \"PRESENCIAL\",\n  \"consultorio\": \"Consultorio 3\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{profesional_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{profesional_password}}",
+                      "key": "token",
+                      "value": "{{profesional_token}}",
                       "type": "string"
                     }
                   ]
@@ -3830,15 +4249,24 @@
               }
             },
             {
-              "name": "3 - Reservar con el legado caido (503)",
+              "name": "3 - Reservar con el legado caido (200, cobertura pendiente)",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('503', function () {",
-                      "    pm.response.to.have.status(503);",
+                      "pm.test('200: la reserva sigue aunque el legado no responda', function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "var t = pm.response.json();",
+                      "pm.test('EN_HOLD con la cobertura pendiente de validacion', function () {",
+                      "    pm.expect(t.estado).to.eql('EN_HOLD');",
+                      "    pm.expect(t.coberturaPendiente).to.eql(true);",
+                      "});",
+                      "pm.test('Copago provisorio igual al arancel de la consulta (20000.00)', function () {",
+                      "    pm.expect(Number(t.copago)).to.eql(20000);",
+                      "    pm.expect(t.numeroAutorizacion).to.not.be.ok;",
                       "});"
                     ]
                   }
@@ -3857,16 +4285,11 @@
                   "raw": "{\n  \"turnoId\": {{turno_id_legado}}\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -3880,11 +4303,11 @@
                     "turnos"
                   ]
                 },
-                "description": "503: 'El sistema de la obra social no respondio. Intenta de nuevo en unos minutos.' En el log, un WARNING 'El legado de la obra social no respondio a autorizarPrestacion...'."
+                "description": "SCRUM-146, fallback: la obra social no responde (timeout o conexion rechazada) y la reserva NO falla. El turno queda EN_HOLD con coberturaPendiente=true y el copago provisorio igual al arancel (20000.00), sin numero de autorizacion. En el log, un WARNING 'Obra social no disponible al reservar'. Antes respondia 503 y la reserva se revertia entera."
               }
             },
             {
-              "name": "4 - La franja sigue DISPONIBLE",
+              "name": "4 - La franja ya no figura disponible (queda EN_HOLD)",
               "event": [
                 {
                   "listen": "test",
@@ -3895,7 +4318,7 @@
                       "    pm.response.to.have.status(200);",
                       "});",
                       "var t = pm.response.json().find(function (x) { return String(x.id) === String(pm.environment.get('turno_id_legado')); });",
-                      "pm.test('La franja sigue disponible (la reserva fallida no dejo nada)', function () { pm.expect(t, 'franja').to.exist; });"
+                      "pm.test('La franja ya no esta disponible: la reserva con cobertura pendiente la retuvo', function () { pm.expect(t, 'franja').to.not.exist; });"
                     ]
                   }
                 }
@@ -3918,7 +4341,7 @@
                     }
                   ]
                 },
-                "description": "El listado solo devuelve turnos DISPONIBLE: que aparezca prueba que la reserva fallida se revirtio."
+                "description": "El listado solo devuelve turnos DISPONIBLE: que no aparezca prueba que el turno quedo reservado (EN_HOLD) pese a que el legado esta caido."
               }
             },
             {
@@ -3953,7 +4376,7 @@
               }
             },
             {
-              "name": "6 - Reservar con el legado de vuelta (200)",
+              "name": "6 - Con el legado de vuelta, la cobertura se revalida sola (copago 6000)",
               "event": [
                 {
                   "listen": "test",
@@ -3962,48 +4385,39 @@
                     "exec": [
                       "pm.test('200', function () {",
                       "    pm.response.to.have.status(200);",
-                      "});"
+                      "});",
+                      "var t = pm.response.json().find(function (x) { return String(x.id) === String(pm.environment.get('turno_id_legado')); });",
+                      "pm.expect(t, 'turno').to.exist;",
+                      "pm.test('La cobertura ya no esta pendiente', function () { pm.expect(t.coberturaPendiente).to.eql(false); });",
+                      "pm.test('El copago real (70% de 20000) reemplazo al provisorio', function () { pm.expect(Number(t.copago)).to.eql(6000); });"
                     ]
                   }
                 }
               ],
               "request": {
-                "method": "POST",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"turnoId\": {{turno_id_legado}}\n}"
-                },
+                "method": "GET",
+                "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
                 },
                 "url": {
-                  "raw": "{{base_url}}/turnos",
+                  "raw": "{{base_url}}/turnos/mios",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
-                    "turnos"
+                    "turnos",
+                    "mios"
                   ]
                 },
-                "description": "Con el legado restaurado la misma franja se reserva sin pasos adicionales."
+                "description": "SCRUM-146: un proceso en segundo plano (RevalidadorDeCoberturas, cada 10 s) vuelve a pedirle la autorizacion al legado y ajusta el copago. Correr este pedido unos 10-15 s despues de restaurar el legado. Hasta entonces confirmar da 503: no se cobra el copago provisorio."
               }
             },
             {
@@ -4025,16 +4439,11 @@
                 "method": "PUT",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4087,16 +4496,11 @@
                   "raw": "{\n  \"fechaHora\": \"{{franja}}\",\n  \"modalidad\": \"PRESENCIAL\",\n  \"consultorio\": \"Consultorio 3\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{profesional_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{profesional_password}}",
+                      "key": "token",
+                      "value": "{{profesional_token}}",
                       "type": "string"
                     }
                   ]
@@ -4141,16 +4545,11 @@
                   "raw": "{\n  \"turnoId\": {{turno_id_reintento}}\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4225,16 +4624,11 @@
                   "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4279,16 +4673,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{admin_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{admin_password}}",
+                      "key": "token",
+                      "value": "{{admin_token}}",
                       "type": "string"
                     }
                   ]
@@ -4360,16 +4749,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{admin_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{admin_password}}",
+                      "key": "token",
+                      "value": "{{admin_token}}",
                       "type": "string"
                     }
                   ]
@@ -4390,7 +4774,7 @@
         },
         {
           "name": "08d - Proveedor de video caido (sala al confirmar)",
-          "description": "La sala de telemedicina se crea dentro de la confirmacion. Con el proveedor caido la confirmacion falla con 503 y el turno sigue EN_HOLD.",
+          "description": "La sala de telemedicina se crea dentro de la confirmacion. Con el proveedor caido el turno se confirma igual y la sala se crea despues, con un reintento programado (SCRUM-146).",
           "item": [
             {
               "name": "1 - Abrir franja de TELEMEDICINA (201)",
@@ -4420,16 +4804,11 @@
                   "raw": "{\n  \"fechaHora\": \"{{franja}}\",\n  \"modalidad\": \"TELEMEDICINA\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{profesional_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{profesional_password}}",
+                      "key": "token",
+                      "value": "{{profesional_token}}",
                       "type": "string"
                     }
                   ]
@@ -4474,16 +4853,11 @@
                   "raw": "{\n  \"turnoId\": {{turno_id_tele_falla}}\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4531,17 +4905,17 @@
               }
             },
             {
-              "name": "4 - Confirmar con el video caido (503)",
+              "name": "4 - Confirmar con el video caido (200, sala pendiente)",
               "event": [
                 {
                   "listen": "test",
                   "script": {
                     "type": "text/javascript",
                     "exec": [
-                      "pm.test('503', function () {",
-                      "    pm.response.to.have.status(503);",
+                      "pm.test('200: el turno se confirma sin sala', function () {",
+                      "    pm.response.to.have.status(200);",
                       "});",
-                      "pm.test('Retry-After: 30', function () { pm.expect(pm.response.headers.get('Retry-After')).to.eql('30'); });"
+                      "pm.test('CONFIRMADO', function () { pm.expect(pm.response.json().estado).to.eql('CONFIRMADO'); });"
                     ]
                   }
                 }
@@ -4559,16 +4933,11 @@
                   "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
                 },
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4584,11 +4953,11 @@
                     "confirmar"
                   ]
                 },
-                "description": "503 con Retry-After: 30. En el log, 'Pasarela externa: solicitud de cobro...' aparece antes que 'Proveedor de video externo: solicitud de sala...': el cobro salio antes de que fallara la sala (cobro huerfano, ver el documento tecnico)."
+                "description": "SCRUM-146, fallback: el proveedor de video no responde y la confirmacion NO falla. El copago se cobra, el turno queda CONFIRMADO y la sala queda PENDIENTE; un reintento programado (cada 15 s) la crea cuando el proveedor vuelve. Antes respondia 503, hacia rollback y habia que reembolsar el cobro."
               }
             },
             {
-              "name": "5 - El turno sigue EN_HOLD",
+              "name": "5 - El turno quedo CONFIRMADO",
               "event": [
                 {
                   "listen": "test",
@@ -4598,12 +4967,9 @@
                       "pm.test('200', function () {",
                       "    pm.response.to.have.status(200);",
                       "});",
-                      "var turnoId = pm.environment.get('turno_id_tele_falla');",
-                      "var t = pm.response.json().find(function (x) { return String(x.id) === String(turnoId); });",
-                      "pm.test('El turno sigue EN_HOLD (la confirmacion se revirtio)', function () {",
-                      "    pm.expect(t, 'turno').to.exist;",
-                      "    pm.expect(t.estado).to.eql('EN_HOLD');",
-                      "});"
+                      "var t = pm.response.json().find(function (x) { return String(x.id) === String(pm.environment.get('turno_id_tele_falla')); });",
+                      "pm.expect(t, 'turno').to.exist;",
+                      "pm.test('CONFIRMADO', function () { pm.expect(t.estado).to.eql('CONFIRMADO'); });"
                     ]
                   }
                 }
@@ -4612,16 +4978,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4639,7 +5000,7 @@
               }
             },
             {
-              "name": "5b - El copago cobrado se reembolso solo (REEMBOLSADO)",
+              "name": "5b - La sala figura PENDIENTE, sin enlace",
               "event": [
                 {
                   "listen": "test",
@@ -4649,8 +5010,9 @@
                       "pm.test('200', function () {",
                       "    pm.response.to.have.status(200);",
                       "});",
-                      "pm.test('El cobro huerfano quedo REEMBOLSADO', function () {",
-                      "    pm.expect(pm.response.json().some(function (p) { return p.estado === 'REEMBOLSADO'; })).to.be.true;",
+                      "pm.test('Sala PENDIENTE y sin enlace todavia', function () {",
+                      "    pm.expect(pm.response.json().estado).to.eql('PENDIENTE');",
+                      "    pm.expect(pm.response.json().enlace).to.not.be.ok;",
                       "});"
                     ]
                   }
@@ -4660,36 +5022,27 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
                 },
                 "url": {
-                  "raw": "{{base_url}}/pagos?turnoId={{turno_id_tele_falla}}",
+                  "raw": "{{base_url}}/telemedicina/turno/{{turno_id_tele_falla}}",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
-                    "pagos"
-                  ],
-                  "query": [
-                    {
-                      "key": "turnoId",
-                      "value": "{{turno_id_tele_falla}}"
-                    }
+                    "telemedicina",
+                    "turno",
+                    "{{turno_id_tele_falla}}"
                   ]
                 },
-                "description": "La pasarela aprobo el copago antes de que fallara la sala. El rollback no alcanza a la pasarela: CompensacionDeCobro lo reembolsa despues del rollback, antes de que llegue el 503."
+                "description": "GET /telemedicina/turno/{id}: el turno esta confirmado pero la sala todavia no existe. El copago ya cobrado queda firme: no hay nada que compensar."
               }
             },
             {
@@ -4724,7 +5077,7 @@
               }
             },
             {
-              "name": "7 - Confirmar con el video de vuelta (200)",
+              "name": "7 - Con el video de vuelta, la sala se crea sola (CREADA)",
               "event": [
                 {
                   "listen": "test",
@@ -4733,50 +5086,40 @@
                     "exec": [
                       "pm.test('200', function () {",
                       "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test('Sala CREADA, con el enlace del paciente', function () {",
+                      "    pm.expect(pm.response.json().estado).to.eql('CREADA');",
+                      "    pm.expect(pm.response.json().enlace).to.be.a('string').and.to.match(/^http/);",
                       "});"
                     ]
                   }
                 }
               ],
               "request": {
-                "method": "PUT",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"tokenMedioDePago\": \"{{token_medio_de_pago}}\"\n}"
-                },
+                "method": "GET",
+                "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
                 },
                 "url": {
-                  "raw": "{{base_url}}/turnos/{{turno_id_tele_falla}}/confirmar",
+                  "raw": "{{base_url}}/telemedicina/turno/{{turno_id_tele_falla}}",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
-                    "turnos",
-                    "{{turno_id_tele_falla}}",
-                    "confirmar"
+                    "telemedicina",
+                    "turno",
+                    "{{turno_id_tele_falla}}"
                   ]
                 },
-                "description": "Se recupera: la sala se crea y el turno queda CONFIRMADO."
+                "description": "SCRUM-146: ReintentoDeSalas (cada 15 s) crea la sala pendiente cuando el proveedor vuelve. Correr este pedido unos 15-30 s despues de restaurar el proveedor (el circuito se cierra solo a los 10 s)."
               }
             },
             {
@@ -4799,16 +5142,11 @@
                 "method": "GET",
                 "header": [],
                 "auth": {
-                  "type": "basic",
-                  "basic": [
+                  "type": "bearer",
+                  "bearer": [
                     {
-                      "key": "username",
-                      "value": "{{pacienteA_email}}",
-                      "type": "string"
-                    },
-                    {
-                      "key": "password",
-                      "value": "{{pacienteA_password}}",
+                      "key": "token",
+                      "value": "{{pacienteA_token}}",
                       "type": "string"
                     }
                   ]
@@ -4867,16 +5205,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{admin_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{admin_password}}",
+                  "key": "token",
+                  "value": "{{admin_token}}",
                   "type": "string"
                 }
               ]
@@ -4919,16 +5252,11 @@
             "method": "GET",
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]
@@ -4943,7 +5271,7 @@
                 "mia"
               ]
             },
-            "description": "El paciente sale del usuario autenticado, nunca de un parametro. Sin obra social registrada responde 404 con {\"error\": ...}."
+            "description": "El paciente sale del usuario autenticado, nunca de un parametro. Sin obra social registrada responde 404 con Problem Details (RFC 9457)."
           }
         },
         {
@@ -4956,6 +5284,10 @@
                 "exec": [
                   "pm.test('403', function () {",
                   "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details, RFC 9457 (SCRUM-137)', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
                   "});"
                 ]
               }
@@ -4970,16 +5302,11 @@
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{pacienteA_email}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{pacienteA_password}}",
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
                   "type": "string"
                 }
               ]

@@ -1,12 +1,15 @@
 package ar.edu.uade.da2.mediconecta.pagos.negocio;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 import ar.edu.uade.da2.mediconecta.comun.negocio.ConflictoDeNegocioException;
 import ar.edu.uade.da2.mediconecta.comun.negocio.DatosInvalidosException;
 import ar.edu.uade.da2.mediconecta.pagos.datos.EstadoPago;
 import ar.edu.uade.da2.mediconecta.pagos.datos.Pago;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
+import ar.edu.uade.da2.mediconecta.turnos.negocio.ExpiradorDeHolds;
 import ar.edu.uade.da2.mediconecta.turnos.negocio.PuntosDeExtension;
 import ar.edu.uade.da2.mediconecta.turnos.negocio.TurnoEnConfirmacion;
 import jakarta.annotation.Priority;
@@ -33,8 +36,10 @@ import jakarta.transaction.Transactional.TxType;
  *
  * Que pasa si la pasarela falla a mitad del flujo (ver docs/arquitectura.md):
  *   - Pasarela caida -> ServicioDePagos lanza PasarelaNoDisponibleException
- *     (rollback=true): sale por el fire(), la confirmacion entera se revierte,
- *     el turno sigue EN_HOLD y el paciente recibe 502. Nada se cobro.
+ *     (rollback=true): la confirmacion entera se revierte, el turno sigue
+ *     EN_HOLD y nada se cobro. Fallback (SCRUM-146): se la traduce a
+ *     TurnoReservadoSinCobroException, que sigue siendo un 502 pero le dice al
+ *     paciente que su turno esta reservado, hasta cuando, y que reintente.
  *   - Pasarela rechaza el cobro -> ServicioDePagos NO lanza, devuelve el Pago
  *     en RECHAZADO (ya guardado en REQUIRES_NEW, sobrevive al rollback); aca
  *     se lo traduce a ConflictoDeNegocioException (409) para no confirmar un
@@ -77,10 +82,28 @@ public class CobroAlConfirmar {
         cobro.setMoneda(MONEDA_COPAGO);
         cobro.setTokenMedioDePago(token);
 
-        Pago pago = servicioDePagos.cobrar(cobro);
+        Pago pago;
+        try {
+            pago = servicioDePagos.cobrar(cobro);
+        } catch (CobroInciertoException e) {
+            // El pedido salio y no hubo respuesta: puede haberse cobrado. No se
+            // ofrece reintentar (podria cobrar dos veces); queda INCIERTO.
+            throw e;
+        } catch (PasarelaNoDisponibleException e) {
+            // Fallback (SCRUM-146): no se cobra a ciegas. La excepcion ya marco la
+            // transaccion para rollback, asi que el turno sigue EN_HOLD; se la
+            // cambia por una que le dice al paciente que su turno esta reservado
+            // y que puede reintentar.
+            throw new TurnoReservadoSinCobroException(turno.getId(), vencimientoDeLaReserva(turno), e);
+        }
         if (pago.getEstado() != EstadoPago.APROBADO) {
             throw new ConflictoDeNegocioException("El copago del turno " + turno.getId()
                     + " fue rechazado por la pasarela (estado " + pago.getEstado() + ").");
         }
+    }
+
+    private static LocalDateTime vencimientoDeLaReserva(Turno turno) {
+        return turno.getInicioHold() == null ? null
+                : turno.getInicioHold().plus(ExpiradorDeHolds.DURACION_HOLD_MS, ChronoUnit.MILLIS);
     }
 }

@@ -45,4 +45,14 @@ public class UsuarioDAO {
                 .setParameter("rol", rol)
                 .getResultList();
     }
+
+    /** Como buscarPorRol, pero solo los de esa especialidad (SCRUM-144). */
+    public List<Usuario> buscarPorRolYEspecialidad(String rol, Especialidad especialidad) {
+        return em.createQuery(
+                "SELECT u FROM Usuario u WHERE u.rol = :rol AND u.especialidad = :especialidad ORDER BY u.nombre",
+                Usuario.class)
+                .setParameter("rol", rol)
+                .setParameter("especialidad", especialidad)
+                .getResultList();
+    }
 }

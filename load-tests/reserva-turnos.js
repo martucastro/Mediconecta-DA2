@@ -17,13 +17,21 @@
 // VU hace una cantidad fija de reservas en vez de correr por tiempo: asi se
 // tomaron las mediciones de SCRUM-119.
 //
+// Autenticacion (SCRUM-145): el login devuelve un JWT, no un header Basic.
+// setup() logea al profesional y a cada paciente una sola vez y reutiliza
+// esos tokens durante toda la corrida; no hay relogin. El token dura 60
+// minutos por defecto (mediconecta.jwt.ttlSegundos): de sobra para
+// DURACION_MAXIMA por defecto (10m), pero si se corre mas tiempo que eso los
+// tokens vencen a mitad de camino y las requests posteriores empiezan a dar
+// 401, invalidando la medicion. Correr con DURACION (o DURACION_MAXIMA, en el
+// modo por ITERACIONES) por debajo de 60m.
+//
 // Ver load-tests/README.md para como correrlo y que anotar.
 
 import http from 'k6/http'
 import exec from 'k6/execution'
 import { check, fail, group } from 'k6'
 import { Trend } from 'k6/metrics'
-import encoding from 'k6/encoding'
 
 const VUS = Number(__ENV.VUS || 50)
 const DURACION = __ENV.DURACION || '5m'
@@ -76,8 +84,8 @@ export const options = {
 // Duracion del flujo completo de un paciente (las tres llamadas).
 const flujo = new Trend('flujo_reserva_completo', true)
 
-function basic(email, contrasena) {
-  return `Basic ${encoding.b64encode(`${email}:${contrasena}`)}`
+function bearer(token) {
+  return `Bearer ${token}`
 }
 
 // X-Requested-With: como el frontend, para que un 401 no mande WWW-Authenticate
@@ -98,14 +106,15 @@ function localDateTime(fecha) {
 export function setup() {
   const base = BASES[0]
   const corrida = Date.now()
-  const authProfesional = basic(PROFESIONAL.email, PROFESIONAL.contrasena)
 
-  // El login devuelve la sesion con el id: /usuarios/profesionales no trae el email.
+  // El login devuelve la sesion con el id y el JWT: /usuarios/profesionales
+  // no trae el email, y el JWT es lo que se manda como Bearer de ahora en mas.
   const login = http.post(`${base}/usuarios/login`,
     JSON.stringify({ email: PROFESIONAL.email, contrasena: PROFESIONAL.contrasena }),
-    cabeceras(authProfesional, 'setup'))
+    cabeceras(null, 'setup'))
   if (login.status !== 200) fail(`No se pudo loguear al profesional ${PROFESIONAL.email}: HTTP ${login.status}`)
   const profesionalId = login.json('id')
+  const authProfesional = bearer(login.json('token'))
 
   const pacientes = []
   for (let vu = 1; vu <= VUS; vu++) {
@@ -114,7 +123,11 @@ export function setup() {
       nombre: `Paciente de carga ${vu}`, email, rol: 'PACIENTE', contrasena: CONTRASENA_PACIENTES,
     }), cabeceras(null, 'setup'))
     if (alta.status !== 201) fail(`No se pudo registrar ${email}: HTTP ${alta.status} ${alta.body}`)
-    pacientes.push(basic(email, CONTRASENA_PACIENTES))
+    const loginPaciente = http.post(`${base}/usuarios/login`,
+      JSON.stringify({ email, contrasena: CONTRASENA_PACIENTES }),
+      cabeceras(null, 'setup'))
+    if (loginPaciente.status !== 200) fail(`No se pudo loguear a ${email}: HTTP ${loginPaciente.status}`)
+    pacientes.push(bearer(loginPaciente.json('token')))
   }
 
   // Una franja por VU, que el VU reserva y cancela en cada iteracion: al

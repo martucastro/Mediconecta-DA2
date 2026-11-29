@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 
 import jakarta.json.bind.JsonbException;
 import jakarta.ws.rs.ProcessingException;
-import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 class ErrorInesperadoMapperTest {
@@ -26,9 +25,14 @@ class ErrorInesperadoMapperTest {
                 new JsonbException("Error deserialize JSON value into type: class java.lang.Long.")));
 
         assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), respuesta.getStatus());
-        assertEquals(MediaType.APPLICATION_JSON, respuesta.getMediaType().toString());
-        assertEquals(Map.of("error", "El cuerpo del pedido no es JSON válido o tiene tipos incorrectos."),
-                respuesta.getEntity());
+        assertEquals(ProblemDetails.CONTENT_TYPE, respuesta.getMediaType().toString());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> cuerpo = (Map<String, Object>) respuesta.getEntity();
+        assertEquals("about:blank", cuerpo.get("type"));
+        assertEquals("Bad Request", cuerpo.get("title"));
+        assertEquals(400, cuerpo.get("status"));
+        assertEquals("El cuerpo del pedido no es JSON válido o tiene tipos incorrectos.", cuerpo.get("detail"));
+        assertEquals("El cuerpo del pedido no es JSON válido o tiene tipos incorrectos.", cuerpo.get("error"));
     }
 
     @Test
@@ -67,8 +71,12 @@ class ErrorInesperadoMapperTest {
         Response respuesta = mapper.toResponse(new IllegalStateException("detalle interno"));
 
         assertEquals(Response.Status.INTERNAL_SERVER_ERROR.getStatusCode(), respuesta.getStatus());
-        assertEquals(MediaType.APPLICATION_JSON, respuesta.getMediaType().toString());
-        assertEquals(Map.of("error", "Error interno del servidor. Consulte el log para el detalle."),
-                respuesta.getEntity());
+        assertEquals(ProblemDetails.CONTENT_TYPE, respuesta.getMediaType().toString());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> cuerpo = (Map<String, Object>) respuesta.getEntity();
+        assertEquals("Internal Server Error", cuerpo.get("title"));
+        assertEquals(500, cuerpo.get("status"));
+        assertEquals("Error interno del servidor. Consulte el log para el detalle.", cuerpo.get("detail"));
+        assertEquals("Error interno del servidor. Consulte el log para el detalle.", cuerpo.get("error"));
     }
 }

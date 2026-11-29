@@ -1,6 +1,7 @@
 package ar.edu.uade.da2.mediconecta;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -9,6 +10,8 @@ import static org.mockito.Mockito.when;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
@@ -18,31 +21,41 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.ws.rs.NotAllowedException;
 import jakarta.ws.rs.NotFoundException;
-import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 /**
- * SCRUM-132: todo error de la API sale como JSON {"error": "..."}, venga de
- * un mapper, de JAX-RS o del contenedor (los 401 y 403 de la capa web).
+ * SCRUM-132 / SCRUM-137: todo error de la API sale como Problem Details
+ * (RFC 9457, application/problem+json), venga de un mapper, de JAX-RS o del
+ * contenedor (los 401 y 403 de la capa web). "error" se mantiene como campo
+ * de extension con el mismo mensaje que "detail".
  */
 class ErroresJsonTest {
 
     @Test
-    void unAccesoDenegadoEs403EnJson() {
+    void unAccesoDenegadoEs403ComoProblemDetails() {
         Response respuesta = new AccesoDenegadoMapper().toResponse(new EJBAccessException("detalle interno"));
 
         assertEquals(403, respuesta.getStatus());
-        assertEquals(MediaType.APPLICATION_JSON, respuesta.getMediaType().toString());
-        assertEquals(Map.of("error", AccesoDenegadoMapper.MENSAJE), respuesta.getEntity());
+        assertEquals(ProblemDetails.CONTENT_TYPE, respuesta.getMediaType().toString());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> cuerpo = (Map<String, Object>) respuesta.getEntity();
+        assertEquals("about:blank", cuerpo.get("type"));
+        assertEquals("Forbidden", cuerpo.get("title"));
+        assertEquals(403, cuerpo.get("status"));
+        assertEquals(AccesoDenegadoMapper.MENSAJE, cuerpo.get("detail"));
+        assertEquals(AccesoDenegadoMapper.MENSAJE, cuerpo.get("error"));
     }
 
     @Test
-    void unaExcepcionDeJaxRsSinCuerpoRecibeUnErrorJson() {
+    void unaExcepcionDeJaxRsSinCuerpoRecibeUnProblemDetails() {
         Response respuesta = new ErrorInesperadoMapper().toResponse(new NotFoundException());
 
         assertEquals(404, respuesta.getStatus());
-        assertEquals(MediaType.APPLICATION_JSON, respuesta.getMediaType().toString());
-        assertEquals(Map.of("error", "No existe el recurso pedido."), respuesta.getEntity());
+        assertEquals(ProblemDetails.CONTENT_TYPE, respuesta.getMediaType().toString());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> cuerpo = (Map<String, Object>) respuesta.getEntity();
+        assertEquals("No existe el recurso pedido.", cuerpo.get("detail"));
+        assertEquals("No existe el recurso pedido.", cuerpo.get("error"));
     }
 
     @Test
@@ -52,7 +65,7 @@ class ErroresJsonTest {
 
         assertEquals(405, respuesta.getStatus());
         assertEquals("GET", respuesta.getHeaderString("Allow"));
-        assertEquals(MediaType.APPLICATION_JSON, respuesta.getMediaType().toString());
+        assertEquals(ProblemDetails.CONTENT_TYPE, respuesta.getMediaType().toString());
     }
 
     @Test
@@ -63,22 +76,54 @@ class ErroresJsonTest {
     }
 
     @Test
-    void elContenedorResponde401Y403EnJson() throws Exception {
-        assertEquals("{\"error\":\"" + ErrorDeSeguridadServlet.MENSAJE_401 + "\"}", servletCon(401));
-        assertEquals("{\"error\":\"" + AccesoDenegadoMapper.MENSAJE + "\"}", servletCon(403));
+    void elContenedorResponde401Y403ComoProblemDetails() throws Exception {
+        String cuerpo401 = servletCon(401);
+        assertEquals("about:blank", campoTexto(cuerpo401, "type"));
+        assertEquals("Unauthorized", campoTexto(cuerpo401, "title"));
+        assertEquals(401, campoNumero(cuerpo401, "status"));
+        assertEquals(ErrorDeSeguridadServlet.MENSAJE_401, campoTexto(cuerpo401, "detail"));
+        assertEquals(ErrorDeSeguridadServlet.MENSAJE_401, campoTexto(cuerpo401, "error"));
+        assertEquals("/api/usuarios/1", campoTexto(cuerpo401, "instance"));
+
+        String cuerpo403 = servletCon(403);
+        assertEquals("Forbidden", campoTexto(cuerpo403, "title"));
+        assertEquals(403, campoNumero(cuerpo403, "status"));
+        assertEquals(AccesoDenegadoMapper.MENSAJE, campoTexto(cuerpo403, "detail"));
+        assertEquals(AccesoDenegadoMapper.MENSAJE, campoTexto(cuerpo403, "error"));
     }
 
-    private static String servletCon(int estado) throws Exception {
+    @Test
+    void sinAtributoDeErrorElServletResponde404() throws Exception {
+        String cuerpo = servletCon(null);
+
+        assertEquals(404, campoNumero(cuerpo, "status"));
+        assertFalse(campoTexto(cuerpo, "detail").isBlank());
+    }
+
+    private static String servletCon(Integer estado) throws Exception {
         HttpServletRequest pedido = mock(HttpServletRequest.class);
         HttpServletResponse respuesta = mock(HttpServletResponse.class);
         StringWriter cuerpo = new StringWriter();
         when(pedido.getAttribute(RequestDispatcher.ERROR_STATUS_CODE)).thenReturn(estado);
+        when(pedido.getRequestURI()).thenReturn("/api/usuarios/1");
         when(respuesta.getWriter()).thenReturn(new PrintWriter(cuerpo));
 
         new ErrorDeSeguridadServlet().service(pedido, respuesta);
 
-        verify(respuesta).setStatus(estado);
-        verify(respuesta).setContentType(MediaType.APPLICATION_JSON);
+        if (estado != null) {
+            verify(respuesta).setStatus(estado);
+        }
+        verify(respuesta).setContentType(ProblemDetails.CONTENT_TYPE);
         return cuerpo.toString();
+    }
+
+    private static String campoTexto(String json, String campo) {
+        Matcher coincidencia = Pattern.compile("\"" + campo + "\":\"([^\"]*)\"").matcher(json);
+        return coincidencia.find() ? coincidencia.group(1) : null;
+    }
+
+    private static int campoNumero(String json, String campo) {
+        Matcher coincidencia = Pattern.compile("\"" + campo + "\":(\\d+)").matcher(json);
+        return coincidencia.find() ? Integer.parseInt(coincidencia.group(1)) : -1;
     }
 }
