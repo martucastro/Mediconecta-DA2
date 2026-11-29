@@ -42,24 +42,37 @@ public class ServicioDeHistoriaClinica implements ServicioDeHistoriaClinicaLocal
     private static final String ROL_PROFESIONAL = "PROFESIONAL";
     private static final String ROL_ADMINISTRADOR = "ADMINISTRADOR";
 
-    @Inject
-    private HistoriaClinicaDAO historiaDAO;
+    private final HistoriaClinicaDAO historiaDAO;
 
-    @Inject
-    private EntradaClinicaDAO entradaDAO;
+    private final EntradaClinicaDAO entradaDAO;
 
-    @Inject
-    private EntradaClinicaFactory factory;
+    private final EntradaClinicaFactory factory;
 
     // Dependencia hacia otro componente, siempre a través de su fachada:
     // nunca se consulta la tabla de usuarios directamente desde acá.
-    @Inject
-    private ServicioDeUsuariosLocal servicioDeUsuarios;
+    private final ServicioDeUsuariosLocal servicioDeUsuarios;
 
     // Identifica al usuario autenticado. @RolesAllowed no alcanza para las
     // reglas que dependen de *cual* historia se esta pidiendo.
     @Resource
     private SessionContext contexto;
+
+    @Inject
+    public ServicioDeHistoriaClinica(HistoriaClinicaDAO historiaDAO, EntradaClinicaDAO entradaDAO,
+                                     EntradaClinicaFactory factory, ServicioDeUsuariosLocal servicioDeUsuarios) {
+        this(historiaDAO, entradaDAO, factory, servicioDeUsuarios, null);
+    }
+
+    // Para las pruebas: un contexto de llamada propio.
+    ServicioDeHistoriaClinica(HistoriaClinicaDAO historiaDAO, EntradaClinicaDAO entradaDAO,
+                              EntradaClinicaFactory factory, ServicioDeUsuariosLocal servicioDeUsuarios,
+                              SessionContext contexto) {
+        this.historiaDAO = historiaDAO;
+        this.entradaDAO = entradaDAO;
+        this.factory = factory;
+        this.servicioDeUsuarios = servicioDeUsuarios;
+        this.contexto = contexto;
+    }
 
     @PostConstruct
     public void inicializar() {

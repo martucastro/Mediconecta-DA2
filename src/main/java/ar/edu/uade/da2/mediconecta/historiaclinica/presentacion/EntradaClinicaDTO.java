@@ -13,128 +13,36 @@ import java.time.LocalDateTime;
  * única forma: los campos que no corresponden al tipo quedan nulos y JSON-B
  * no los serializa.
  */
-public class EntradaClinicaDTO {
+public record EntradaClinicaDTO(
+        Long id,
+        TipoEntrada tipo,
+        Long profesionalId,
+        LocalDateTime fecha,
+        String tipoAntecedente,
+        String detalle,
+        String codigoCIE10,
+        String descripcion,
+        String medicamento,
+        String dosis,
+        Integer diasTratamiento) {
 
-    private Long id;
-    private TipoEntrada tipo;
-    private Long profesionalId;
-    private LocalDateTime fecha;
-
-    private String tipoAntecedente;
-    private String detalle;
-    private String codigoCIE10;
-    private String descripcion;
-    private String medicamento;
-    private String dosis;
-    private Integer diasTratamiento;
-
-    public EntradaClinicaDTO() {
-    }
-
-    public EntradaClinicaDTO(EntradaClinica entrada) {
-        this.id = entrada.getId();
-        this.tipo = entrada.getTipo();
-        this.profesionalId = entrada.getProfesionalId();
-        this.fecha = entrada.getFecha();
-
+    public static EntradaClinicaDTO desde(EntradaClinica entrada) {
         if (entrada instanceof Antecedente antecedente) {
-            this.tipoAntecedente = antecedente.getTipoAntecedente();
-            this.detalle = antecedente.getDetalle();
-        } else if (entrada instanceof Diagnostico diagnostico) {
-            this.codigoCIE10 = diagnostico.getCodigoCIE10();
-            this.descripcion = diagnostico.getDescripcion();
-        } else if (entrada instanceof Receta receta) {
-            this.medicamento = receta.getMedicamento();
-            this.dosis = receta.getDosis();
-            this.diasTratamiento = receta.getDiasTratamiento();
+            return new EntradaClinicaDTO(entrada.getId(), entrada.getTipo(), entrada.getProfesionalId(),
+                    entrada.getFecha(), antecedente.getTipoAntecedente(), antecedente.getDetalle(),
+                    null, null, null, null, null);
         }
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public TipoEntrada getTipo() {
-        return tipo;
-    }
-
-    public void setTipo(TipoEntrada tipo) {
-        this.tipo = tipo;
-    }
-
-    public Long getProfesionalId() {
-        return profesionalId;
-    }
-
-    public void setProfesionalId(Long profesionalId) {
-        this.profesionalId = profesionalId;
-    }
-
-    public LocalDateTime getFecha() {
-        return fecha;
-    }
-
-    public void setFecha(LocalDateTime fecha) {
-        this.fecha = fecha;
-    }
-
-    public String getTipoAntecedente() {
-        return tipoAntecedente;
-    }
-
-    public void setTipoAntecedente(String tipoAntecedente) {
-        this.tipoAntecedente = tipoAntecedente;
-    }
-
-    public String getDetalle() {
-        return detalle;
-    }
-
-    public void setDetalle(String detalle) {
-        this.detalle = detalle;
-    }
-
-    public String getCodigoCIE10() {
-        return codigoCIE10;
-    }
-
-    public void setCodigoCIE10(String codigoCIE10) {
-        this.codigoCIE10 = codigoCIE10;
-    }
-
-    public String getDescripcion() {
-        return descripcion;
-    }
-
-    public void setDescripcion(String descripcion) {
-        this.descripcion = descripcion;
-    }
-
-    public String getMedicamento() {
-        return medicamento;
-    }
-
-    public void setMedicamento(String medicamento) {
-        this.medicamento = medicamento;
-    }
-
-    public String getDosis() {
-        return dosis;
-    }
-
-    public void setDosis(String dosis) {
-        this.dosis = dosis;
-    }
-
-    public Integer getDiasTratamiento() {
-        return diasTratamiento;
-    }
-
-    public void setDiasTratamiento(Integer diasTratamiento) {
-        this.diasTratamiento = diasTratamiento;
+        if (entrada instanceof Diagnostico diagnostico) {
+            return new EntradaClinicaDTO(entrada.getId(), entrada.getTipo(), entrada.getProfesionalId(),
+                    entrada.getFecha(), null, null, diagnostico.getCodigoCIE10(), diagnostico.getDescripcion(),
+                    null, null, null);
+        }
+        if (entrada instanceof Receta receta) {
+            return new EntradaClinicaDTO(entrada.getId(), entrada.getTipo(), entrada.getProfesionalId(),
+                    entrada.getFecha(), null, null, null, null,
+                    receta.getMedicamento(), receta.getDosis(), receta.getDiasTratamiento());
+        }
+        return new EntradaClinicaDTO(entrada.getId(), entrada.getTipo(), entrada.getProfesionalId(),
+                entrada.getFecha(), null, null, null, null, null, null, null);
     }
 }

@@ -118,12 +118,12 @@ public class ProveedorDeVideoRestClient implements ProveedorDeVideoAdapter {
      * proveedor y no se guarda nada a medias.
      */
     static SalaDeVideo traducir(SalaExternaResponse externa) {
-        if (externa == null || vacio(externa.getRoomId()) || vacio(externa.getHostUrl())
-                || vacio(externa.getGuestUrl())) {
+        if (externa == null || vacio(externa.roomId()) || vacio(externa.hostUrl())
+                || vacio(externa.guestUrl())) {
             throw new ProveedorDeVideoNoDisponibleException(
                     "El proveedor de video devolvio una sala incompleta.");
         }
-        return new SalaDeVideo(externa.getRoomId(), externa.getHostUrl(), externa.getGuestUrl());
+        return new SalaDeVideo(externa.roomId(), externa.hostUrl(), externa.guestUrl());
     }
 
     private static boolean vacio(String valor) {

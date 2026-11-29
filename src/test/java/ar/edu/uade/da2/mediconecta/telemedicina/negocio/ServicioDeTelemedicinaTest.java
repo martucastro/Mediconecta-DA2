@@ -19,7 +19,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -57,7 +56,6 @@ class ServicioDeTelemedicinaTest {
     @Mock
     private SessionContext contexto;
 
-    @InjectMocks
     private ServicioDeTelemedicina servicio;
 
     private Usuario paciente;
@@ -66,6 +64,7 @@ class ServicioDeTelemedicinaTest {
 
     @BeforeEach
     void preparar() {
+        servicio = new ServicioDeTelemedicina(sesionDAO, proveedor, servicioDeTurnos, servicioDeUsuarios, contexto);
         paciente = usuario(1L, "paciente@mediconecta.com");
         profesional = usuario(2L, "profesional@mediconecta.com");
         otroPaciente = usuario(3L, "otro@mediconecta.com");
@@ -475,6 +474,17 @@ class ServicioDeTelemedicinaTest {
     private SesionVideo sesion(Long turnoId, Usuario pacienteDeLaSala) {
         return new SesionVideo(turnoId, pacienteDeLaSala.getId(), profesional.getId(),
                 SALA.salaId(), SALA.enlaceProfesional(), SALA.enlacePaciente());
+    }
+
+    @Test
+    void unCallerQueNoEsUnUsuarioRegistradoNoCreaSala() {
+        Principal desconocido = () -> "nadie@mediconecta.com";
+        when(contexto.getCallerPrincipal()).thenReturn(desconocido);
+
+        assertThrows(EJBAccessException.class, () -> servicio.crearSesion(1L));
+
+        verify(proveedor, never()).crearSala(anyLong(), any());
+        verify(sesionDAO, never()).guardar(any());
     }
 
     private void autenticadoComo(Usuario usuario) {

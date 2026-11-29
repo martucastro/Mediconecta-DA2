@@ -20,7 +20,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -63,7 +62,6 @@ class ServicioDeHistoriaClinicaTest {
     @Mock
     private SessionContext contexto;
 
-    @InjectMocks
     private ServicioDeHistoriaClinica servicio;
 
     private Usuario autor;
@@ -74,6 +72,7 @@ class ServicioDeHistoriaClinicaTest {
     // con historia abierta), pero los casos de validacion cortan antes de usarlo.
     @BeforeEach
     void preparar() {
+        servicio = new ServicioDeHistoriaClinica(historiaDAO, entradaDAO, factory, servicioDeUsuarios, contexto);
         autor = usuario(2L, "profesional@mediconecta.com", ServicioDeUsuarios.ROL_PROFESIONAL);
         otroProfesional = usuario(7L, "otro@mediconecta.com", ServicioDeUsuarios.ROL_PROFESIONAL);
         paciente = usuario(PACIENTE_ID, "paciente@mediconecta.com", ServicioDeUsuarios.ROL_PACIENTE);
@@ -282,6 +281,16 @@ class ServicioDeHistoriaClinicaTest {
         when(historiaDAO.buscarPorPaciente(PACIENTE_ID)).thenReturn(null);
 
         assertTrue(servicio.listarEntradas(PACIENTE_ID).isEmpty());
+    }
+
+    @Test
+    void unCallerQueNoEsUnUsuarioRegistradoNoFirmaEntradas() {
+        Principal desconocido = () -> "nadie@mediconecta.com";
+        when(contexto.getCallerPrincipal()).thenReturn(desconocido);
+
+        assertThrows(EJBAccessException.class, () -> servicio.agregarEntrada(PACIENTE_ID, diagnostico()));
+
+        verify(entradaDAO, never()).guardar(any());
     }
 
     // ---- helpers --------------------------------------------------------------

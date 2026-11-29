@@ -45,14 +45,24 @@ public class ReintentoDeSalas {
 
     private static final Logger LOGGER = Logger.getLogger(ReintentoDeSalas.class.getName());
 
-    @Inject
-    private SesionVideoDAO sesionDAO;
+    private final SesionVideoDAO sesionDAO;
+
+    private final ProveedorDeVideoAdapter proveedor;
+
+    private final ServicioDeTurnosLocal servicioDeTurnos;
 
     @Inject
-    private ProveedorDeVideoAdapter proveedor;
+    public ReintentoDeSalas(SesionVideoDAO sesionDAO, ProveedorDeVideoAdapter proveedor,
+                            ServicioDeTurnosLocal servicioDeTurnos) {
+        this.sesionDAO = sesionDAO;
+        this.proveedor = proveedor;
+        this.servicioDeTurnos = servicioDeTurnos;
+    }
 
-    @Inject
-    private ServicioDeTurnosLocal servicioDeTurnos;
+    // La vista sin interfaz del EJB es un proxy que extiende esta clase; no corre timers.
+    protected ReintentoDeSalas() {
+        this(null, null, null);
+    }
 
     @Schedule(hour = "*", minute = "*", second = "*/15", persistent = false)
     @TransactionAttribute(TransactionAttributeType.NOT_SUPPORTED)
