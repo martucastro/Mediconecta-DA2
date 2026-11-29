@@ -23,6 +23,7 @@ import ar.edu.uade.da2.mediconecta.telemedicina.datos.SesionVideoDAO;
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.ModalidadTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
+import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoTestSupport;
 import ar.edu.uade.da2.mediconecta.turnos.negocio.ServicioDeTurnosLocal;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 import jakarta.ejb.Schedule;
@@ -156,7 +157,7 @@ class ReintentoDeSalasTest {
         Turno turno = new Turno(null, LocalDateTime.now().plusDays(1), ModalidadTurno.TELEMEDICINA, null);
         turno.setId(id);
         turno.setPaciente(paciente);
-        turno.setEstado(estado);
+        TurnoTestSupport.forzarEstado(turno, estado);
         return turno;
     }
 }

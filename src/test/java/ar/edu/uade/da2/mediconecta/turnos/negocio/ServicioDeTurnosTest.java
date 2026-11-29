@@ -697,7 +697,7 @@ class ServicioDeTurnosTest {
         liberado.setCoberturaPendiente(true);
         Turno confirmado = turnoEnHold(93L, ModalidadTurno.PRESENCIAL);
         confirmado.setCoberturaPendiente(true);
-        confirmado.setEstado(EstadoTurno.CONFIRMADO);
+        TurnoTestSupport.forzarEstado(confirmado, EstadoTurno.CONFIRMADO);
         when(turnoDAO.buscarParaActualizar(91L)).thenReturn(yaValidado);
         when(turnoDAO.buscarParaActualizar(92L)).thenReturn(liberado);
         when(turnoDAO.buscarParaActualizar(93L)).thenReturn(confirmado);

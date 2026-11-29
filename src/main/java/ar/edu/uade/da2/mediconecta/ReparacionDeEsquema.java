@@ -90,10 +90,14 @@ public class ReparacionDeEsquema {
     public void permitirSesionesDeVideoSinSala() {
         try {
             transaccion.begin();
-            for (String columna : new String[] { "salaid", "enlaceprofesional", "enlacepaciente" }) {
-                em.createNativeQuery("ALTER TABLE IF EXISTS sesiones_video ALTER COLUMN " + columna
-                        + " DROP NOT NULL").executeUpdate();
-            }
+            // Sentencias literales, no armadas con concatenacion: no hay dato
+            // variable que pueda inyectarse (java:S2077).
+            em.createNativeQuery("ALTER TABLE IF EXISTS sesiones_video "
+                    + "ALTER COLUMN salaid DROP NOT NULL").executeUpdate();
+            em.createNativeQuery("ALTER TABLE IF EXISTS sesiones_video "
+                    + "ALTER COLUMN enlaceprofesional DROP NOT NULL").executeUpdate();
+            em.createNativeQuery("ALTER TABLE IF EXISTS sesiones_video "
+                    + "ALTER COLUMN enlacepaciente DROP NOT NULL").executeUpdate();
             transaccion.commit();
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Esquema: no se pudo permitir sesiones de video sin sala; "

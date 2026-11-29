@@ -53,6 +53,7 @@ import ar.edu.uade.da2.mediconecta.telemedicina.negocio.ServicioDeTelemedicina;
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.ModalidadTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
+import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoTestSupport;
 import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoDAO;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 import ar.edu.uade.da2.mediconecta.usuarios.negocio.ServicioDeUsuarios;
@@ -326,7 +327,7 @@ class FallbacksConSistemaExternoCaidoTest {
         Turno turno = new Turno(profesional, LocalDateTime.now().plusDays(2), modalidad, null);
         turno.setId(TURNO_ID);
         turno.setPaciente(paciente);
-        turno.setEstado(EstadoTurno.EN_HOLD);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.EN_HOLD);
         turno.setInicioHold(LocalDateTime.now());
         return turno;
     }

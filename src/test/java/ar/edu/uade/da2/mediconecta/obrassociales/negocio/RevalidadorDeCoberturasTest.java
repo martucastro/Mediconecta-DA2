@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.ModalidadTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
+import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoTestSupport;
 import ar.edu.uade.da2.mediconecta.turnos.negocio.ServicioDeTurnosLocal;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 import jakarta.ejb.Schedule;
@@ -99,7 +100,7 @@ class RevalidadorDeCoberturasTest {
         Turno turno = new Turno(null, LocalDateTime.now().plusDays(1), modalidad, null);
         turno.setId(id);
         turno.setPaciente(paciente);
-        turno.setEstado(EstadoTurno.EN_HOLD);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.EN_HOLD);
         turno.setCoberturaPendiente(true);
         return turno;
     }
