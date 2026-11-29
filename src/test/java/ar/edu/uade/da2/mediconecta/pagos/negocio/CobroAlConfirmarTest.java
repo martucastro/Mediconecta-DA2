@@ -1,7 +1,9 @@
 package ar.edu.uade.da2.mediconecta.pagos.negocio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -29,6 +31,7 @@ import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
 import ar.edu.uade.da2.mediconecta.turnos.negocio.PuntosDeExtension;
 import ar.edu.uade.da2.mediconecta.turnos.negocio.TurnoEnConfirmacion;
 import jakarta.annotation.Priority;
+import jakarta.ejb.ApplicationException;
 import jakarta.transaction.Transactional;
 
 @ExtendWith(MockitoExtension.class)
@@ -82,14 +85,57 @@ class CobroAlConfirmarTest {
     }
 
     @Test
-    void laPasarelaCaidaNoSeAtrapa() {
-        // Opcion B (como la sala): la excepcion tiene que salir por el fire()
-        // de confirmarTurno para que la confirmacion entera se revierta.
+    void laPasarelaCaidaSaleConElTurnoReservadoYLaOpcionDeReintentar() {
+        // La excepcion tiene que salir por el fire() de confirmarTurno para que la
+        // confirmacion entera se revierta (no se cobra a ciegas). SCRUM-146: sale
+        // como TurnoReservadoSinCobroException, que sigue siendo un 502 pero le
+        // dice al paciente que su turno esta reservado y que reintente.
         when(servicioDePagos.cobrar(any()))
                 .thenThrow(new PasarelaNoDisponibleException("timeout"));
+        Turno turno = turno(6L, new BigDecimal("6000.00"));
+        turno.setInicioHold(LocalDateTime.of(2027, 1, 18, 10, 0));
 
-        assertThrows(PasarelaNoDisponibleException.class, () -> observador.alConfirmar(
-                new TurnoEnConfirmacion(turno(6L, new BigDecimal("6000.00")), "tok_abc")));
+        TurnoReservadoSinCobroException e = assertThrows(TurnoReservadoSinCobroException.class,
+                () -> observador.alConfirmar(new TurnoEnConfirmacion(turno, "tok_abc")));
+
+        assertEquals(6L, e.getTurnoId());
+        assertEquals(LocalDateTime.of(2027, 1, 18, 10, 5), e.getReservaVenceEn());
+        assertEquals("timeout", e.getCause().getMessage());
+        assertTrue(e.getMessage().contains("No se cobró nada"));
+        assertTrue(e.getMessage().contains("sigue reservado"));
+    }
+
+    @Test
+    void unaPasarelaCaidaSinInicioDeHoldIgualOfreceReintentar() {
+        when(servicioDePagos.cobrar(any())).thenThrow(new PasarelaNoDisponibleException("circuito abierto"));
+
+        TurnoReservadoSinCobroException e = assertThrows(TurnoReservadoSinCobroException.class,
+                () -> observador.alConfirmar(
+                        new TurnoEnConfirmacion(turno(8L, new BigDecimal("6000.00")), "tok_abc")));
+
+        assertEquals(null, e.getReservaVenceEn());
+    }
+
+    @Test
+    void unCobroIncierto_noOfreceReintentarYSaleTalCual() {
+        // El pedido salio y no hubo respuesta: la pasarela pudo haber cobrado. Ofrecer
+        // reintentar podria cobrar dos veces, asi que no se transforma.
+        CobroInciertoException incierto = new CobroInciertoException("sin respuesta", null);
+        when(servicioDePagos.cobrar(any())).thenThrow(incierto);
+
+        CobroInciertoException e = assertThrows(CobroInciertoException.class, () -> observador.alConfirmar(
+                new TurnoEnConfirmacion(turno(9L, new BigDecimal("6000.00")), "tok_abc")));
+
+        assertSame(incierto, e);
+    }
+
+    @Test
+    void laExcepcionDeFallbackHaceRollbackComoLaDeLaPasarela() {
+        ApplicationException anotacion = TurnoReservadoSinCobroException.class
+                .getAnnotation(ApplicationException.class);
+
+        assertTrue(anotacion.rollback());
+        assertTrue(PasarelaNoDisponibleException.class.isAssignableFrom(TurnoReservadoSinCobroException.class));
     }
 
     @Test

@@ -256,16 +256,25 @@ liberala desde **Retomar la reserva** en *Mis turnos*, o esperá a que venza.
 ![Aviso al intentar una segunda reserva](manual/15-otra-reserva-pendiente.png)
 
 **¿Qué pasa si la obra social no responde?**
-Al reservar aparece *El sistema de la obra social no respondió. Intentá de
-nuevo en unos minutos.* El horario no queda tomado: volvé a intentar más
-tarde. Si la obra social no responde después de que confirmaste, tu turno
-sigue confirmado igual y el reclamo se reintenta solo.
+Podés reservar igual: el turno queda a tu nombre con la cobertura *pendiente de
+validación* y un copago provisorio igual al valor total. Cuando la obra social
+vuelve, el sistema valida la cobertura solo y el copago baja al que te
+corresponde. Mientras tanto no se te cobra: si confirmás antes de que se
+valide aparece un aviso para que lo intentes de nuevo en unos segundos, y tu
+turno sigue reservado. Si la obra social no responde después de que
+confirmaste, tu turno sigue confirmado igual y el reclamo se reintenta solo.
 
 **¿Y si el pago falla?**
 Si la tarjeta se rechaza o el pago no se puede procesar, aparece un aviso y el
-turno sigue reservado a tu nombre, sin cobrarte nada. Probá de nuevo o con
+turno sigue reservado a tu nombre, sin cobrarte nada. Si la pasarela de pago no está disponible, el aviso te lo dice y te muestra
+hasta cuándo seguís con el turno reservado. Probá de nuevo o con
 otro medio de pago antes de que termine la cuenta regresiva. Si se cobró y
 algo falló después, el cobro se devuelve solo.
+
+**¿Y si falla la videollamada?**
+Si el proveedor de video no responde cuando confirmás un turno de telemedicina,
+el turno se confirma igual y la sala figura *pendiente*: se crea sola en
+cuanto el proveedor vuelve y el enlace aparece en el turno.
 
 **¿Por qué no puedo ingresar?**
 Revisá el correo y la contraseña. Después de varios intentos fallidos

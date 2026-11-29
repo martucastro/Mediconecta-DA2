@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -31,6 +32,7 @@ import ar.edu.uade.da2.mediconecta.obrassociales.datos.AfiliacionDAO;
 import ar.edu.uade.da2.mediconecta.obrassociales.datos.AfiliacionDePaciente;
 import ar.edu.uade.da2.mediconecta.obrassociales.datos.AutorizacionDAO;
 import ar.edu.uade.da2.mediconecta.obrassociales.datos.AutorizacionDePrestacion;
+import ar.edu.uade.da2.mediconecta.turnos.negocio.ServicioDeTurnosLocal;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 import ar.edu.uade.da2.mediconecta.usuarios.negocio.ServicioDeUsuarios;
 import ar.edu.uade.da2.mediconecta.usuarios.negocio.ServicioDeUsuariosLocal;
@@ -57,6 +59,8 @@ class ServicioDeObrasSocialesTest {
     private AutorizacionDAO autorizacionDAO;
     @Mock
     private ServicioDeUsuariosLocal servicioDeUsuarios;
+    @Mock
+    private ServicioDeTurnosLocal servicioDeTurnos;
     @Mock
     private SessionContext contexto;
 
@@ -366,15 +370,119 @@ class ServicioDeObrasSocialesTest {
     }
 
     @Test
-    void cotizarReservaConElLegadoCaidoPropagaElErrorYNoGuarda() {
+    void cotizarReservaConElLegadoCaidoDevuelveLaCoberturaPendienteConElCopagoIgualAlArancel() {
+        // SCRUM-146: la reserva no falla. Nada autorizado, copago provisorio igual
+        // al arancel y ninguna autorizacion guardada.
         pacienteAfiliado();
         when(obraSocial.autorizar(DNI, AFILIADO, Prestacion.CONSULTA))
                 .thenThrow(new ObraSocialNoDisponibleException("no respondió"));
 
-        assertThrows(ObraSocialNoDisponibleException.class,
+        Cobertura obtenida = servicio.cotizarReserva(PACIENTE_ID, Prestacion.CONSULTA);
+
+        assertTrue(obtenida.pendienteDeValidacion());
+        assertEquals(false, obtenida.autorizada());
+        assertEquals(0, obtenida.porcentaje());
+        assertEquals(Prestacion.CONSULTA.getArancel(), obtenida.copago());
+        assertNull(obtenida.numeroAutorizacion());
+        verify(autorizacionDAO, never()).guardar(any());
+    }
+
+    @Test
+    void elCopagoProvisorioDeUnaTeleconsultaEsSuArancel() {
+        pacienteAfiliado();
+        when(obraSocial.autorizar(DNI, AFILIADO, Prestacion.TELECONSULTA))
+                .thenThrow(new ObraSocialNoDisponibleException("no respondió"));
+
+        Cobertura obtenida = servicio.cotizarReserva(PACIENTE_ID, Prestacion.TELECONSULTA);
+
+        assertEquals(new BigDecimal("15000.00"), obtenida.copago());
+        assertTrue(obtenida.pendienteDeValidacion());
+    }
+
+    @Test
+    void unaAutorizacionSinNumeroTambienDejaLaCoberturaPendienteYNoGuardaNada() {
+        pacienteAfiliado();
+        when(obraSocial.autorizar(DNI, AFILIADO, Prestacion.CONSULTA))
+                .thenReturn(new Cobertura(true, 70, new BigDecimal("6000.00"), " ", "Cubierta"));
+
+        Cobertura obtenida = servicio.cotizarReserva(PACIENTE_ID, Prestacion.CONSULTA);
+
+        assertTrue(obtenida.pendienteDeValidacion());
+        verify(autorizacionDAO, never()).guardar(any());
+    }
+
+    @Test
+    void elLegadoCaidoNoDegradaLosDatosInvalidos() {
+        // Solo la caida del legado tiene fallback: un paciente que no existe sigue
+        // siendo un error de quien pide, y no se le pregunta nada a la obra social.
+        when(servicioDeUsuarios.obtenerUsuario(PACIENTE_ID)).thenReturn(null);
+
+        assertThrows(DatosInvalidosException.class,
                 () -> servicio.cotizarReserva(PACIENTE_ID, Prestacion.CONSULTA));
 
+        verifyNoInteractions(obraSocial);
+    }
+
+    @Test
+    void unaCoberturaResueltaNoEstaPendiente() {
+        pacienteAfiliado();
+        when(obraSocial.autorizar(DNI, AFILIADO, Prestacion.CONSULTA)).thenReturn(
+                new Cobertura(true, 70, new BigDecimal("6000.00"), "AUT-1", "ok"));
+
+        assertEquals(false, servicio.cotizarReserva(PACIENTE_ID, Prestacion.CONSULTA).pendienteDeValidacion());
+    }
+
+    // ---- revalidarCobertura (SCRUM-146) -----------------------------------------
+
+    @Test
+    void revalidarConElLegadoDeVueltaAutorizaYCompletaElTurno() {
+        pacienteAfiliado();
+        when(obraSocial.autorizar(DNI, AFILIADO, Prestacion.CONSULTA)).thenReturn(
+                new Cobertura(true, 70, new BigDecimal("6000.00"), "AUT-OS-2002-CONSULTA", "ok"));
+        when(servicioDeTurnos.aplicarCoberturaRevalidada(40L, true, BigDecimal.valueOf(70),
+                new BigDecimal("6000.00"), "AUT-OS-2002-CONSULTA")).thenReturn(true);
+
+        boolean aplicada = servicio.revalidarCobertura(40L, PACIENTE_ID, Prestacion.CONSULTA);
+
+        assertTrue(aplicada);
+        verify(autorizacionDAO).guardar(any(AutorizacionDePrestacion.class));
+    }
+
+    @Test
+    void revalidarConUnPlanSinCoberturaCompletaElTurnoConElArancelCompleto() {
+        pacienteAfiliado();
+        when(obraSocial.autorizar(DNI, AFILIADO, Prestacion.CONSULTA)).thenReturn(
+                new Cobertura(false, 0, new BigDecimal("20000.00"), null, "sin cobertura"));
+        when(servicioDeTurnos.aplicarCoberturaRevalidada(41L, false, BigDecimal.ZERO,
+                new BigDecimal("20000.00"), null)).thenReturn(true);
+
+        assertTrue(servicio.revalidarCobertura(41L, PACIENTE_ID, Prestacion.CONSULTA));
+
         verify(autorizacionDAO, never()).guardar(any());
+    }
+
+    @Test
+    void revalidarConElLegadoTodaviaCaidoPropagaElErrorYNoTocaElTurno() {
+        pacienteAfiliado();
+        when(obraSocial.autorizar(DNI, AFILIADO, Prestacion.CONSULTA))
+                .thenThrow(new ObraSocialNoDisponibleException("sigue caido"));
+
+        assertThrows(ObraSocialNoDisponibleException.class,
+                () -> servicio.revalidarCobertura(42L, PACIENTE_ID, Prestacion.CONSULTA));
+
+        verifyNoInteractions(servicioDeTurnos);
+        verify(autorizacionDAO, never()).guardar(any());
+    }
+
+    @Test
+    void revalidarUnTurnoQueYaNoEstabaPendienteDevuelveFalse() {
+        pacienteAfiliado();
+        when(obraSocial.autorizar(DNI, AFILIADO, Prestacion.CONSULTA)).thenReturn(
+                new Cobertura(false, 0, new BigDecimal("20000.00"), null, "sin cobertura"));
+        when(servicioDeTurnos.aplicarCoberturaRevalidada(any(), anyBoolean(), any(), any(), any()))
+                .thenReturn(false);
+
+        assertEquals(false, servicio.revalidarCobertura(43L, PACIENTE_ID, Prestacion.CONSULTA));
     }
 
     @Test

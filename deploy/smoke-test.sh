@@ -9,8 +9,12 @@
 #
 # --rapido        Saltea la expiracion del hold, que espera 5 minutos a
 #                 proposito porque la gestiona el contenedor.
-# --resiliencia   Agrega la demo de fallas del legado de la obra social y del
-#                 proveedor de video. Las provoca con system properties de
+# --resiliencia   Agrega la demo de fallas del legado de la obra social, del
+#                 proveedor de video y de la pasarela, y comprueba el fallback
+#                 de cada uno (SCRUM-146): con el legado caido se reserva con la
+#                 cobertura pendiente; con el video caido se confirma y la sala
+#                 se crea despues; con la pasarela caida el turno sigue
+#                 reservado y se ofrece reintentar. Las provoca con system properties de
 #                 WildFly, asi que necesita JBOSS_CLI con la ruta a
 #                 jboss-cli.sh (o .bat). Las quita siempre al terminar, incluso
 #                 si el script se interrumpe. Termina con el circuit breaker
@@ -588,27 +592,26 @@ if [ "$RESILIENCIA" = "si" ]; then
   }
   reservar() { codigo -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$1}" "$BASE/turnos"; }
 
-  # 1. Legado caido: la reserva consulta la cobertura por SOAP y no puede seguir.
-  # Una sola llamada: el circuit breaker de la obra social (SistemaDeObraSocialSoap,
-  # umbral 3) se abriria con tres intentos fallidos como antes (uno por cada
-  # comprobacion), y "legado de vuelta" mas abajo daria 503 por el breaker
-  # abierto en vez de por el legado. Se leen headers y cuerpo de un solo pedido.
+  # 1. Legado caido (SCRUM-146, fallback): la reserva sigue con la cobertura
+  #    pendiente de validacion y el copago provisorio igual al arancel (CONSULTA,
+  #    20000.00). No se cobra ese copago provisorio: confirmar espera a que el
+  #    legado vuelva y un proceso en segundo plano (cada 10 s) lo revalida.
   IDL=$(abrir 2027-01-18T10:00:00 PRESENCIAL)
   cli "/system-property=$PROP_LEGADO:add(value=\"http://127.0.0.1:1/x\")"
-  HDRS_LEGADO="$(mktemp)"; CUERPO_LEGADO="$(mktemp)"
-  curl -s -D "$HDRS_LEGADO" -o "$CUERPO_LEGADO" -H "Authorization: Bearer $PACI" \
-       -H "Content-Type: application/json" -d "{\"turnoId\":$IDL}" "$BASE/turnos"
-  CODIGO_LEGADO=$(awk '/^HTTP\// { codigo=$2 } END { print codigo }' "$HDRS_LEGADO")
-  TIPO_LEGADO=$(awk -F': ' 'tolower($1) == "content-type" { print $2 }' "$HDRS_LEGADO" | tail -1 | tr -d '\r' | cut -d';' -f1)
-  comprobar "legado caido: la reserva da 503"          503 "$CODIGO_LEGADO"
-  comprobar "legado caido: problem+json"               application/problem+json "$TIPO_LEGADO"
-  comprobar "legado caido: status 503"                 503 "$(grep -o '"status":[0-9]*' "$CUERPO_LEGADO" | grep -o '[0-9]*$')"
-  rm -f "$HDRS_LEGADO" "$CUERPO_LEGADO"
-  comprobar "la franja sigue DISPONIBLE"              "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/turnos?profesionalId=$ID_PROF" | grep -q "\"id\":$IDL[,}]" && echo si || echo no)"
+  RESERVA_L=$(curl -s -w '|%{http_code}' -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDL}" "$BASE/turnos")
+  comprobar "legado caido: la reserva sigue (200)"     200 "${RESERVA_L##*|}"
+  comprobar "queda EN_HOLD"                           "si" "$(printf '%s' "$RESERVA_L" | grep -q EN_HOLD && echo si || echo no)"
+  comprobar "con la cobertura pendiente de validacion" "si" "$(printf '%s' "$RESERVA_L" | grep -q '"coberturaPendiente":true' && echo si || echo no)"
+  comprobar "y el copago provisorio igual al arancel" "si" "$(printf '%s' "$RESERVA_L" | grep -q '"copago":20000.00' && echo si || echo no)"
+  comprobar "sin numero de autorizacion"              "si" "$(printf '%s' "$RESERVA_L" | grep -q '"numeroAutorizacion":"AUT' && echo no || echo si)"
+  comprobar "no se cobra a ciegas: confirmar da 503"   503 "$(confirmar_con "$PACI" "$IDL" tok_visa_demo)"
+  comprobar "el turno sigue EN_HOLD"                  "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/turnos/mios" | tr '{' '\n' | grep "\"id\":$IDL[,}]" | grep -q EN_HOLD && echo si || echo no)"
+  comprobar "y no se cobro nada"                       0 "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=$IDL" | grep -o '"estado":"APROBADO"' | wc -l | tr -d ' ')"
   cli "/system-property=$PROP_LEGADO:remove"
-  comprobar "legado de vuelta: la reserva funciona"    200 "$(reservar "$IDL")"
-  # Un hold vigente por paciente: se suelta antes de reservar el siguiente.
-  comprobar "se suelta ese hold"                      200 "$(codigo -H "Authorization: Bearer $PACI" -X PUT "$BASE/turnos/$IDL/cancelar")"
+  echo "  esperando que el proceso en segundo plano revalide la cobertura (hasta 20 s)..."
+  comprobar "legado de vuelta: se revalida el copago"  "si" "$(sondear "$PACI" /turnos/mios "\"coberturaPendiente\":false.*\"copago\":6000.00.*\"id\":$IDL[,}]" 40)"
+  comprobar "ahora si se confirma y se cobra el real"  200 "$(confirmar_con "$PACI" "$IDL" tok_visa_demo)"
+  comprobar "el paciente paga una sola vez"            1 "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=$IDL" | grep -o '"estado":"APROBADO"' | wc -l | tr -d ' ')"
 
   # 2. Reintentos de la cola: se reserva con el legado arriba, se rompe y se confirma.
   #    La confirmacion no depende del legado; el reclamo si, y se reintenta solo.
@@ -630,18 +633,21 @@ if [ "$RESILIENCIA" = "si" ]; then
   echo "  esperando el siguiente reintento (hasta 40 s)..."
   comprobar "al volver el legado el reclamo se envia" "si" "$(sondear "$ADMIN" /reclamos "\"estado\":\"ENVIADO\".*\"turnoId\":$IDR[,}]" 80)"
 
-  # 3. Proveedor de video caido: la sala se crea dentro de la confirmacion.
+  # 3. Proveedor de video caido (SCRUM-146, fallback): el turno se confirma sin
+  #    sala y la sala se crea despues, con un reintento programado (cada 15 s).
+  #    Antes la confirmacion fallaba entera (503) y habia que reembolsar el cobro.
   IDV=$(abrir 2027-01-18T12:00:00 TELEMEDICINA)
   reservar "$IDV" >/dev/null
   cli "/system-property=$PROP_VIDEO:add(value=true)"
-  comprobar "video caido: confirmar da 503"            503 "$(confirmar_con "$PACI" "$IDV" tok_visa_demo)"
-  comprobar "el turno sigue EN_HOLD"                  "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/turnos/mios" | tr '{' '\n' | grep "\"id\":$IDV[,}]" | grep -q EN_HOLD && echo si || echo no)"
-  # El copago ya se habia cobrado cuando fallo la sala: CompensacionDeCobro lo
-  # devuelve despues del rollback, antes de que llegue el 503.
-  comprobar "el cobro huerfano se reembolsa"          "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=$IDV" | grep -q '"estado":"REEMBOLSADO"' && echo si || echo no)"
+  comprobar "video caido: confirmar sigue (200)"       200 "$(confirmar_con "$PACI" "$IDV" tok_visa_demo)"
+  comprobar "el turno queda CONFIRMADO"               "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/turnos/mios" | tr '{' '\n' | grep "\"id\":$IDV[,}]" | grep -q CONFIRMADO && echo si || echo no)"
+  comprobar "el copago se cobro y no se reembolso"     1 "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=$IDV" | grep -o '"estado":"APROBADO"' | wc -l | tr -d ' ')"
+  SALA_V=$(curl -s -w '|%{http_code}' -H "Authorization: Bearer $PACI" "$BASE/telemedicina/turno/$IDV")
+  comprobar "la sala figura PENDIENTE (sin enlace)"    "si" "$(printf '%s' "$SALA_V" | grep -q '"estado":"PENDIENTE"' && ! printf '%s' "$SALA_V" | grep -q '"enlace":"http' && echo si || echo no)"
   cli "/system-property=$PROP_VIDEO:remove"
-  comprobar "video de vuelta: se confirma y hay sala" 200 "$(confirmar_con "$PACI" "$IDV" tok_visa_demo)"
-  comprobar "el paciente paga una sola vez"           1 "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=$IDV" | grep -o '"estado":"APROBADO"' | wc -l | tr -d ' ')"
+  echo "  esperando el reintento programado de la sala (hasta 30 s)..."
+  comprobar "video de vuelta: se crea la sala"         "si" "$(for i in $(seq 1 60); do curl -s -H "Authorization: Bearer $PACI" "$BASE/telemedicina/turno/$IDV" | grep -q '"estado":"CREADA"' && { echo si; exit; }; sleep 0.5; done; echo no)"
+  comprobar "y trae el enlace del paciente"            "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/telemedicina/turno/$IDV" | grep -q '"enlace":"http' && echo si || echo no)"
 
   # 3b. XXE del lado del cliente (SCRUM-140): un legado hostil contesta con un
   #     DOCTYPE cuya entidad externa apunta a si mismo (deploy/LegadoHostil.java).
@@ -686,8 +692,16 @@ if [ "$RESILIENCIA" = "si" ]; then
   IDP=$(abrir 2027-01-18T13:00:00 PRESENCIAL)
   reservar "$IDP" >/dev/null
   for i in 1 2 3; do
-    comprobar "pasarela caida, intento $i: 502"        502 "$(confirmar_con "$PACI" "$IDP" caer_demo)"
+    RESP_PAGO=$(curl -s -w '|%{http_code}' -H "Authorization: Bearer $PACI" -X PUT -H "Content-Type: application/json" \
+                     -d '{"tokenMedioDePago":"caer_demo"}' "$BASE/turnos/$IDP/confirmar")
+    comprobar "pasarela caida, intento $i: 502"        502 "${RESP_PAGO##*|}"
+    [ "$i" = 1 ] && PRIMER_502="$RESP_PAGO"
   done
+  # SCRUM-146, fallback: no se cobra a ciegas, pero el 502 dice que el turno sigue
+  # reservado y que se puede reintentar (hasta cuando vence la reserva).
+  comprobar "el 502 dice que el turno sigue reservado" "si" "$(printf '%s' "$PRIMER_502" | grep -q '"turnoReservado":true' && echo si || echo no)"
+  comprobar "y que se puede reintentar"                "si" "$(printf '%s' "$PRIMER_502" | grep -q '"reintentar":true' && printf '%s' "$PRIMER_502" | grep -q '"reservaVenceEn"' && echo si || echo no)"
+  comprobar "el turno sigue EN_HOLD"                   "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/turnos/mios" | tr '{' '\n' | grep "\"id\":$IDP[,}]" | grep -q EN_HOLD && echo si || echo no)"
   comprobar "circuito abierto: 502 sin llamarla"       502 "$(confirmar_con "$PACI" "$IDP" tok_visa_demo)"
   comprobar "y no se cobro nada"                       0 "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=$IDP" | grep -o '"estado":"APROBADO"' | wc -l | tr -d ' ')"
   echo "  esperando que venza el tiempo de apertura del circuito (11 s)..."

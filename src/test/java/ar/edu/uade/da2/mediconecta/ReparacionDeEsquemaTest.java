@@ -170,4 +170,31 @@ class ReparacionDeEsquemaTest {
         when(consulta.getResultList()).thenReturn(List.of(filas));
         when(em.createNativeQuery(contains("to_regclass('" + tabla + "')"))).thenReturn(consulta);
     }
+
+    // ---- SCRUM-146: sesiones de video sin sala ---------------------------------
+
+    @Test
+    void permiteQueLasSesionesDeVideoPendientesNoTenganSalaNiEnlaces() throws Exception {
+        Query alter = mock(Query.class);
+        when(em.createNativeQuery(contains("ALTER TABLE IF EXISTS sesiones_video"))).thenReturn(alter);
+
+        reparacion.permitirSesionesDeVideoSinSala();
+
+        verify(em).createNativeQuery(contains("ALTER COLUMN salaid DROP NOT NULL"));
+        verify(em).createNativeQuery(contains("ALTER COLUMN enlaceprofesional DROP NOT NULL"));
+        verify(em).createNativeQuery(contains("ALTER COLUMN enlacepaciente DROP NOT NULL"));
+        verify(alter, org.mockito.Mockito.times(3)).executeUpdate();
+        verify(transaccion).commit();
+    }
+
+    @Test
+    void siElAlterFallaDeshaceYLaAplicacionSigueArrancando() throws Exception {
+        when(em.createNativeQuery(contains("ALTER TABLE IF EXISTS sesiones_video")))
+                .thenThrow(new PersistenceException("sin permisos"));
+
+        reparacion.permitirSesionesDeVideoSinSala();
+
+        verify(transaccion).rollback();
+        verify(transaccion, never()).commit();
+    }
 }

@@ -86,6 +86,18 @@ public class TurnoDAO {
     }
 
     /**
+     * Holds cuya cobertura quedo pendiente de validacion porque la obra social
+     * no respondio al reservar (SCRUM-146). Los lee el proceso que los revalida.
+     */
+    public List<Turno> listarConCoberturaPendiente() {
+        return em.createQuery(
+                "SELECT t FROM Turno t WHERE t.coberturaPendiente = true AND t.estado = :estado",
+                Turno.class)
+                .setParameter("estado", EstadoTurno.EN_HOLD)
+                .getResultList();
+    }
+
+    /**
      * Turnos EN_HOLD, CONFIRMADO o CANCELADO de un paciente: lo que necesita
      * ver en su home o agenda. Los DISPONIBLE no son "suyos". Los CANCELADO
      * son los confirmados que cancelo: conservan al paciente para que siga

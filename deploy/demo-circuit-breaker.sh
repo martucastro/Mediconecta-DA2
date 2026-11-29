@@ -5,15 +5,17 @@
 #   JBOSS_CLI=/ruta/a/wildfly/bin/jboss-cli.sh bash deploy/demo-circuit-breaker.sh
 #
 # Simula la caida del proveedor de video (mediconecta.video.simular-caida=true,
-# se cambia en caliente con jboss-cli), confirma un turno de telemedicina varias
-# veces y comprueba:
-#   1. tras 3 fallas seguidas el circuito se abre (queda en el log) y el
-#      adaptador falla al instante, sin llamar al proveedor;
+# se cambia en caliente con jboss-cli), confirma varios turnos de telemedicina
+# y comprueba:
+#   1. cada confirmacion sigue funcionando de forma degradada (SCRUM-146): el
+#      turno queda CONFIRMADO y la sala PENDIENTE, sin 503 ni cobros a
+#      reembolsar; tras 3 fallas seguidas el circuito se abre (queda en el log)
+#      y el adaptador falla al instante, sin llamar al proveedor;
 #   2. mientras tanto, otro paciente reserva y confirma un turno presencial
 #      (con su copago), y los demas endpoints responden 200;
-#   3. al volver el proveedor, pasado el tiempo de apertura, la confirmacion
-#      del mismo turno funciona (el circuito se cierra solo) y el paciente
-#      paga una sola vez: cada intento fallido se reembolso (CompensacionDeCobro).
+#   3. al volver el proveedor, el reintento programado (ReintentoDeSalas, cada
+#      15 s) crea las salas pendientes (el circuito se cierra solo) y cada
+#      paciente pago una sola vez.
 #
 # Variables: BASE (URL de la API), JBOSS_CLI (ruta a jboss-cli.sh o .bat, como
 # en smoke-test.sh --resiliencia), SERVER_LOG (ruta de server.log, opcional,
@@ -32,8 +34,8 @@ ADMIN=$(token_de admin@mediconecta.com "${MEDICONECTA_ADMIN_PASSWORD:-cambiar123
 PROF=$(token_de profesional@mediconecta.com "${MEDICONECTA_PROFESIONAL_PASSWORD:-cambiar123}")
 PACI=$(token_de paciente@mediconecta.com "${MEDICONECTA_PACIENTE_PASSWORD:-cambiar123}")
 if [ -z "$ADMIN" ] || [ -z "$PROF" ] || [ -z "$PACI" ]; then
-  echo "No se pudo obtener el token de alguno de los usuarios semilla (servidor arriba, contrasenas MEDICONECTA_*_PASSWORD)."
-  exit 2
+  echo "No se pudo obtener el token de alguno de los usuarios semilla (servidor arriba, contrasenas MEDICONECTA_*_PASSWORD)." >&2
+  exit 2   # 2 = no se pudo preparar la demo; 1 = alguna comprobacion fallo
 fi
 PROP="/system-property=mediconecta.video.simular-caida"
 PAGO=(-H "Content-Type: application/json" -d '{"tokenMedioDePago":"tok_visa_demo"}')
@@ -55,12 +57,15 @@ trap restaurar EXIT
 restaurar   # parte de un estado limpio, por si quedo algo de una corrida anterior
 
 # Fecha unica por corrida para no chocar con franjas de corridas anteriores.
-D=$(( ($(date +%s) / 60) % 28 + 1 )); H=$(( ($(date +%s) / 3600) % 8 + 9 ))
-FECHA=$(printf '2028-03-%02dT%02d:%02d:00' "$D" "$H" $(( $(date +%s) % 60 )))
+D=$(( ($(date +%s) / 60) % 28 + 1 )); M=$(( $(date +%s) % 60 ))
+DIA=$(printf '2028-03-%02d' "$D")
 nueva() { curl -s -H "Authorization: Bearer $PROF" -H "Content-Type: application/json" \
   -d "{\"fechaHora\":\"$1\",\"modalidad\":\"$2\"$3}" "$BASE/turnos/disponibilidad" | sed -n 's/.*"id":\([0-9]*\).*/\1/p'; }
 reservar() { codigo -H "Authorization: Bearer $1" -H "Content-Type: application/json" -d "{\"turnoId\":$2}" "$BASE/turnos"; }
 cuenta() { grep -c "Circuit breaker 'proveedor-de-video': $1" "$SERVER_LOG"; }
+sala_creada() { curl -s -H "Authorization: Bearer $PACI" "$BASE/telemedicina/turno/$1" | grep -q '"estado":"CREADA"'; }
+en_estado() { # turnoId, estado
+  curl -s -H "Authorization: Bearer $PACI" "$BASE/turnos/mios" | tr '{' '\n' | grep "\"id\":${1}[,}]" | grep -q "$2" && echo si || echo no; }
 
 echo "Circuit breaker: el proveedor de video se cae, la plataforma sigue"
 echo
@@ -72,22 +77,26 @@ curl -s -o /dev/null -H "Content-Type: application/json" \
      "$BASE/usuarios"
 OTRO=$(token_de "$OTRO_EMAIL" cambiar123)
 if [ -z "$OTRO" ]; then
-  echo "No se pudo registrar o logear al paciente de la demo ($OTRO_EMAIL)."
+  echo "No se pudo registrar o logear al paciente de la demo ($OTRO_EMAIL)." >&2
   exit 2
 fi
-TELE=$(nueva "$FECHA" TELEMEDICINA "")
-PRES=$(nueva "${FECHA%T*}T23:30:00" PRESENCIAL ',"consultorio":"101"')
-comprobar "reservar el turno de telemedicina" 200 "$(reservar "$PACI" "$TELE")"
+TELES=()
+for i in 1 2 3 4; do
+  TELES+=("$(nueva "${DIA}T$(printf '%02d' $((8 + i))):$(printf '%02d' "$M"):00" TELEMEDICINA "")")
+done
+PRES=$(nueva "${DIA}T23:30:00" PRESENCIAL ',"consultorio":"101"')
 [ -n "$SERVER_LOG" ] && ANTES=$(cuenta ABIERTO)
 
-echo "1) Se cae el proveedor de video (simulado)"
+echo "1) Se cae el proveedor de video (simulado): confirmar sigue funcionando"
 cli "$PROP:add(value=true)"
-for i in 1 2 3 4 5 6; do
-  r=$(curl -s -o /dev/null -D - -H "Authorization: Bearer $PACI" -X PUT "${PAGO[@]}" "$BASE/turnos/$TELE/confirmar" -w '%{http_code}' | tr -d '\r')
-  c=${r##*$'\n'}; ra=$(printf '%s' "$r" | grep -i '^retry-after' | head -1)
-  comprobar "confirmar telemedicina, intento $i (503 + Retry-After)" "503 con Retry-After" \
-            "$c $([ -n "$ra" ] && echo con Retry-After || echo sin Retry-After)"
+for i in 1 2 3 4; do
+  T=${TELES[$((i - 1))]}
+  reservar "$PACI" "$T" >/dev/null
+  comprobar "confirmar telemedicina, turno $i (200, degradado)" 200 "$(codigo -H "Authorization: Bearer $PACI" -X PUT "${PAGO[@]}" "$BASE/turnos/$T/confirmar")"
 done
+comprobar "el turno 1 queda CONFIRMADO"            "si" "$(en_estado "${TELES[0]}" CONFIRMADO)"
+comprobar "con la sala PENDIENTE (sin enlace)"     "si" \
+          "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/telemedicina/turno/${TELES[0]}" | grep -q '"estado":"PENDIENTE"' && echo si || echo no)"
 if [ -n "$SERVER_LOG" ]; then
   comprobar "el log registra la apertura del circuito (una vez)" 1 "$(( $(cuenta ABIERTO) - ANTES ))"
 fi
@@ -99,17 +108,25 @@ comprobar "y lo confirma (cobra el copago)"           200 "$(codigo -H "Authoriz
 comprobar "mis turnos (paciente)"                     200 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/turnos/mios")"
 comprobar "listar usuarios (admin)"                   200 "$(codigo -H "Authorization: Bearer $ADMIN" "$BASE/usuarios")"
 comprobar "disponibilidad de turnos"                  200 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/turnos?profesionalId=2")"
-comprobar "el turno de telemedicina sigue EN_HOLD"    "si" \
-          "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/turnos/mios" | tr '{' '\n' | grep "\"id\":${TELE}[,}]" | grep -q EN_HOLD && echo si || echo no)"
 
 echo
-echo "3) Vuelve el proveedor; el circuito se cierra solo tras el tiempo de apertura"
+echo "3) Vuelve el proveedor: las salas pendientes se crean solas y el circuito se cierra"
 restaurar
-sleep "${ESPERA_S:-11}"
-comprobar "confirmar el mismo turno de telemedicina" 200 "$(codigo -H "Authorization: Bearer $PACI" -X PUT "${PAGO[@]}" "$BASE/turnos/$TELE/confirmar")"
-comprobar "el paciente paga una sola vez"            1 "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=$TELE" | grep -o '"estado":"APROBADO"' | wc -l | tr -d ' ')"
+echo "  esperando el reintento programado (hasta ${ESPERA_S:-60} s)..."
+creadas=0
+for _ in $(seq 1 $(( ${ESPERA_S:-60} * 2 ))); do
+  creadas=0
+  for T in "${TELES[@]}"; do sala_creada "$T" && creadas=$((creadas + 1)); done
+  [ "$creadas" -eq "${#TELES[@]}" ] && break
+  sleep 0.5
+done
+comprobar "las 4 salas pendientes se crearon"        4 "$creadas"
+comprobar "y el paciente tiene su enlace"            "si" \
+          "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/telemedicina/turno/${TELES[0]}" | grep -q '"enlace":"http' && echo si || echo no)"
+comprobar "el paciente pago una sola vez"            1 "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=${TELES[0]}" | grep -o '"estado":"APROBADO"' | wc -l | tr -d ' ')"
+comprobar "y no hubo reembolsos que compensar"       0 "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/pagos?turnoId=${TELES[0]}" | grep -o '"estado":"REEMBOLSADO"' | wc -l | tr -d ' ')"
 [ -n "$SERVER_LOG" ] && comprobar "el log registra el cierre del circuito" "si" \
-          "$(tail -n 60 "$SERVER_LOG" | grep -q "proveedor-de-video': CERRADO" && echo si || echo no)"
+          "$(tail -n 200 "$SERVER_LOG" | grep -q "proveedor-de-video': CERRADO" && echo si || echo no)"
 
 echo
 echo "Resultado: $ok correctas, $fallos fallidas"

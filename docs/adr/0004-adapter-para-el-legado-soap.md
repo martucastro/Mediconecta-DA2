@@ -1,6 +1,6 @@
 # ADR 0004: Adapter propio para el legado SOAP de la obra social
 
-- **Estado:** Aceptada
+- **Estado:** Aceptada, parcialmente reemplazada por el [ADR 0012](0012-fallbacks-ante-sistemas-externos-caidos.md): con el legado caído la reserva ya no se revierte, se hace con la cobertura pendiente de validación.
 - **Fecha:** 2026-09-28 (decisión); registrada como ADR el 2026-11-17
 
 > **En una línea:** el negocio habla con la obra social a través del port `SistemaDeObraSocial`, que solo conoce tipos de dominio. La única implementación, `SistemaDeObraSocialSoap`, encierra JAX-WS, fija timeouts de 2 s y 5 s y clasifica lo que vuelve: un fault `Client` se traduce en `400` y cualquier otra falla en `503`.
@@ -31,7 +31,7 @@
 | SOAP Fault `Client` (`Sender` en SOAP 1.2) | `DatosInvalidosException` | `400` (`DatosInvalidosMapper`) |
 | Fault `Server` o cualquier otro código, conexión rechazada, timeout o respuesta vacía | `ObraSocialNoDisponibleException`, con un mensaje apto para mostrar; el detalle técnico queda en el log | `503` (`ObraSocialNoDisponibleMapper`) |
 
-   Las dos excepciones son `@ApplicationException(rollback = true)`: si el legado no responde al reservar, la reserva entera se revierte y el turno sigue `DISPONIBLE`.
+   Las dos excepciones son `@ApplicationException(rollback = true)`: si el legado no responde, la excepción hace rollback de quien la deje salir. Hasta el 2026-11-28 eso incluía a la reserva, que se revertía entera y dejaba el turno `DISPONIBLE`; desde el ADR 0012, `cotizarReserva` la atrapa antes de salir del EJB y reserva con la cobertura pendiente. Los demás llamadores (`revalidarCobertura`, la confirmación) siguen dejándola salir.
 6. **Transacciones según lo que persiste cada operación.** `validarCobertura` y `presentarReclamo` son `NOT_SUPPORTED`: no persisten nada local y no retienen una transacción durante una llamada remota. `autorizarPrestacion` y `cotizarReserva` son `REQUIRED`: guardan la autorización en `autorizaciones_prestacion`, dentro de la transacción de la reserva.
 
 ## Alternativas consideradas
