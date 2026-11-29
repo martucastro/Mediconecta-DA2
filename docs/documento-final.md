@@ -15,7 +15,7 @@ Este documento consolida la arquitectura final de MediConecta: los componentes y
 
 **Dominio.** MediConecta conecta pacientes con profesionales de la salud para gestionar turnos presenciales y de telemedicina, con cobertura de obra social, cobro del copago y facturación a la obra social. Los actores son el **paciente** (busca, reserva, confirma y cancela turnos, ve su historia y sus notificaciones), el **profesional** (abre disponibilidad, atiende y registra consultas) y el **administrador** (afiliaciones, reembolsos y reclamos). Tres terceros, simulados en el paquete `externos` y alcanzados solo por la red: el **legado de la obra social** (SOAP), la **pasarela de pago** (REST) y el **proveedor de video** (REST).
 
-**Qué se entrega.** Ocho componentes de negocio en Jakarta EE más un noveno en Node.js; una SPA en React + TypeScript servida desde el mismo WAR (login, búsqueda, hold con copago, mis turnos, agenda del profesional, historia clínica, notificaciones y panel del administrador); el script de configuración del servidor (`deploy/mediconecta-setup.cli`), el smoke test (`deploy/smoke-test.sh`), la demo del circuit breaker (`deploy/demo-circuit-breaker.sh`), la colección de Postman (`postman/`), la prueba de carga (`load-tests/`), el guion de la demo (`docs/guion-demo-final.md`), diez ADR y este documento.
+**Qué se entrega.** Ocho componentes de negocio en Jakarta EE más un noveno en Node.js, y un gateway de IA que sugiere la especialidad por síntomas (§5.6); una SPA en React + TypeScript servida desde el mismo WAR (login, búsqueda, sugerencia de especialidad, hold con copago, mis turnos, agenda del profesional, historia clínica, notificaciones y panel del administrador); el arranque con un solo comando (`docker compose up --build`, con `docker-compose.yml`: PostgreSQL, WildFly con Artemis y los sistemas externos simulados, y el servicio de recordatorios); el script de configuración del servidor (`deploy/mediconecta-setup.cli`), el smoke test (`deploy/smoke-test.sh`), la demo del circuit breaker (`deploy/demo-circuit-breaker.sh`), la colección de Postman (`postman/`), la prueba de carga (`load-tests/`), el pipeline de CI (`.github/workflows/ci.yml`), el guion de la demo (`docs/guion-demo-final.md`), doce ADR (0001 a 0012), la [declaración de uso de IA](declaracion-uso-de-ia.md) y este documento.
 
 **Stack y por qué.** Jakarta EE 11 sobre WildFly 41 (perfil `standalone-full`), PostgreSQL, ActiveMQ Artemis embebido como broker JMS y Apache CXF para SOAP. El criterio fue cubrir de forma nativa lo que pide la cátedra: `@Stateful` y `@Stateless` gestionados por el contenedor, transacciones JTA declarativas, MDB, seguridad declarativa y JAX-WS sin infraestructura adicional. El desempate fue el componente stateful: ninguna otra opción permitida lo ofrece como parte de la especificación. SOAP es opcional en Jakarta EE desde la versión 9; es WildFly quien trae CXF listo. El componente `ServicioDeRecordatorios` está en Node.js + NestJS para el desafío de heterogeneidad (§9).
 
@@ -36,6 +36,7 @@ Cada componente vive en `ar.edu.uade.da2.mediconecta.<componente>` y publica una
 | 7 | Notificaciones | `@Stateless` + `NotificacionMDB` | `ServicioDeNotificacionesLocal`: notificar, listar las mías | `NotificacionMDB`, `NotificacionesResource` |
 | 8 | Facturación | `@Stateless` + dos MDB | `ServicioDeFacturacionLocal`: registrar, procesar y anular reclamos | `TurnoConfirmadoFacturacionMDB`, `ReclamoMDB`, `ReclamoAlCancelar`, `ReclamosResource` |
 | 9 | Recordatorios (Node.js) | proceso aparte | Tópico `TurnoConfirmado` (AMQP 1.0) y `GET /recordatorios` | Artemis, consulta interna |
+| 10 | IA (gateway, SCRUM-144) | `@Stateless` | `ServicioDeIALocal`: sugerir especialidad | `IAResource` |
 
 ```mermaid
 flowchart TB
@@ -44,6 +45,7 @@ flowchart TB
         api --> tur["Turnos (stateful)"]
         api ~~~ usu["Usuarios"]
         api ~~~ hc["Historia clínica"]
+        api ~~~ ia["IA (gateway)"]
         tur -->|"evento CDI:<br/>cobertura"| os["Obras sociales"]
         tur -->|"evento CDI:<br/>copago"| pag["Pagos"]
         tur -->|"evento CDI:<br/>sala"| tel["Telemedicina"]
@@ -58,6 +60,7 @@ flowchart TB
     os -->|"SOAP"| leg[("Legado de la<br/>obra social")]
     pag -->|"REST"| pas[("Pasarela<br/>de pago")]
     tel -->|"REST"| vid[("Proveedor<br/>de video")]
+    ia -->|"HTTPS, SDK"| cla[("Claude<br/>(Anthropic)")]
 ```
 
 Línea continua: llamada síncrona. Línea punteada: mensajería asincrónica. La API llama a la interfaz `*Local` de cada componente; el diagrama solo dibuja la flecha a Turnos. Además, varios componentes resuelven usuarios a través de `ServicioDeUsuariosLocal`, y Pagos, Telemedicina y Facturación leen el turno con `ServicioDeTurnosLocal` (flechas omitidas para no recargar el diagrama). Un componente usa a otro solo a través de su interfaz, nunca leyendo su tabla. La única excepción, deliberada y heredada de la Entrega N.º 1, es que `Turno` conserva dos `@ManyToOne` a `Usuario`; los componentes posteriores guardan solo ids (`Pago.turnoId`, `SesionVideo`).
@@ -77,16 +80,17 @@ Cada componente tiene tres subpaquetes: `presentacion` (recursos JAX-RS, MDB y D
 | Notificaciones | `NotificacionesResource`, `NotificacionMDB` | `ServicioDeNotificaciones` | `NotificacionDAO` |
 | Facturación | `ReclamosResource`, `ReclamoMDB`, `TurnoConfirmadoFacturacionMDB` | `ServicioDeFacturacion`, `CanalDeReclamosSoap`, `ReclamoAlCancelar` | `ReclamoDAO` |
 | Recordatorios | `suscriptor-turno-confirmado.ts`, `recordatorios.controller.ts` | `servicio-de-recordatorios.ts` | `repositorio-de-recordatorios.ts` (JSON) |
+| IA | `IAResource` | `ServicioDeIA`, `GuardrailDeSalida`, `ClasificadorPorPalabrasClave`, `ProveedorDeIAClaude` | No persiste: los síntomas no se guardan |
 
 ### 2.3 Stateful y stateless
 
-**Stateless.** Usuarios, Historia clínica, Obras sociales, Pagos, Telemedicina, Notificaciones y Facturación son `@Stateless`: cada operación es autocontenida, no hay una conversación que recordar entre llamadas y el estado de negocio es durable en sus tablas. El pool del contenedor los reutiliza entre pedidos.
+**Stateless.** Usuarios, Historia clínica, Obras sociales, Pagos, Telemedicina, Notificaciones, Facturación y el gateway de IA son `@Stateless`: cada operación es autocontenida, no hay una conversación que recordar entre llamadas y el estado de negocio es durable en sus tablas. El pool del contenedor los reutiliza entre pedidos.
 
 **Stateful, con honestidad.** `ServicioDeTurnos` es `@Stateful` porque turnos es el único proceso que es una conversación: reservar, y después confirmar o cancelar. El contenedor gestiona su ciclo de vida (`@PostConstruct` y `@PreDestroy` lo registran en el log). Pero el estado de la conversación **no** vive en el bean, y lo decimos ([ADR 0001](adr/0001-estado-del-hold-en-la-fila-del-turno.md)): `TurnosResource` es `@RequestScoped` e inyecta el bean, así que hay una instancia por pedido, y la que confirma no es la que reservó. El único campo propio, `turnoEnCursoId`, se escribe al reservar y **nadie lo lee**. La verdad del hold está en la fila del turno (`EN_HOLD` e `inicioHold`), para que sobreviva a un reinicio, se vea desde los pedidos de otros pacientes (el lock pesimista de la fila los serializa) y se pueda confirmar desde otra pestaña o dispositivo. La expiración vive en `ExpiradorDeHolds`, un `@Singleton`, porque la especificación no permite timers en un stateful: un temporizador no persistente por turno (5 minutos) y un barrido `@Schedule` por minuto como respaldo. **Por qué sigue siendo `@Stateful`:** la consigna pide un componente stateful, el contenedor aporta el ciclo de vida y el bean agrupa las operaciones de la conversación. Con el estado en la base, un `@Stateless` alcanzaría; es una razón de la consigna, no técnica.
 
 ## 3. Decisiones de diseño
 
-Las cuatro decisiones de arquitectura con más consecuencias están registradas como ADR en [`docs/adr/`](adr/README.md), en formato Nygard, con las alternativas descartadas y sus costos.
+Las decisiones de arquitectura están registradas como doce ADR en [`docs/adr/`](adr/README.md), en formato Nygard, con las alternativas descartadas y sus costos. La tabla resume las cuatro con más consecuencias para la integración; las demás son 0005 (JWT en vez de HTTP Basic, §7), 0006 (patrón State en `Turno`), 0007 a 0010 (DAO, fachada, factory y circuit breaker, §4) y 0011 (gateway de IA, §5.6).
 
 | ADR | Decisión | Alternativa principal descartada, y por qué | Lo que cuesta |
 |---|---|---|---|
@@ -104,9 +108,9 @@ Cada patrón resuelve un problema concreto del sistema. Ninguno está "porque s�
 
 **DAO.** *Dónde:* diez DAO `@Stateless`, uno o dos por componente (`UsuarioDAO`, `TurnoDAO`, `PagoDAO`, `ReclamoDAO`…). *Problema:* separar las consultas JPA de las reglas de negocio. *Por qué:* algunos métodos de acceso tienen semántica transaccional propia que no debe mezclarse con el negocio. `TurnoDAO.buscarParaActualizar` toma el lock pesimista y relee la fila. `PagoDAO.guardarEnNuevaTransaccion` y `ReclamoDAO.registrarIntentoFallido` usan `REQUIRES_NEW`, que solo funciona porque la llamada cruza el proxy del DAO. Además, en las pruebas los DAO se reemplazan con dobles.
 
-**Facade.** *Dónde:* las ocho interfaces `*Local` (§2.1). *Problema:* cada componente tiene varias piezas (servicio, DAO, factory, adaptadores) y otros componentes lo usan. *Por qué:* la fachada fija qué se puede invocar, con qué rol y en qué transacción. Por ejemplo, `registrarConsulta` persiste un diagnóstico y sus recetas de forma atómica; si un consumidor llamara a los DAO por separado, esa garantía se perdería.
+**Facade.** *Dónde:* las nueve interfaces `*Local` (§2.1). *Problema:* cada componente tiene varias piezas (servicio, DAO, factory, adaptadores) y otros componentes lo usan. *Por qué:* la fachada fija qué se puede invocar, con qué rol y en qué transacción. Por ejemplo, `registrarConsulta` persiste un diagnóstico y sus recetas de forma atómica; si un consumidor llamara a los DAO por separado, esa garantía se perdería.
 
-**Adapter.** *Dónde:* tres ports con una implementación cada uno: `SistemaDeObraSocial` → `SistemaDeObraSocialSoap`, `PasarelaDePagoAdapter` → `PasarelaDePagoRestClient` y `ProveedorDeVideoAdapter` → `ProveedorDeVideoRestClient`. Facturación agrega un cuarto, `CanalDeReclamos` → `CanalDeReclamosSoap`. *Problema:* los terceros tienen otro vocabulario (`approved`, `hostUrl`, faults SOAP) y otro protocolo. *Por qué:* cada adaptador concentra la traducción al dominio y la clasificación de las fallas (rechazo frente a caída), que es justamente lo que decide entre 400, 409, 502 o 503. Fuera de `externos/obrasocial` y `obrassociales/negocio/soap`, ningún archivo importa JAX-WS.
+**Adapter.** *Dónde:* tres ports con una implementación cada uno: `SistemaDeObraSocial` → `SistemaDeObraSocialSoap`, `PasarelaDePagoAdapter` → `PasarelaDePagoRestClient` y `ProveedorDeVideoAdapter` → `ProveedorDeVideoRestClient`. Facturación agrega un cuarto, `CanalDeReclamos` → `CanalDeReclamosSoap`, y el gateway de IA un quinto, `ProveedorDeIA` → `ProveedorDeIAClaude`, la única clase que importa el SDK de Anthropic. *Problema:* los terceros tienen otro vocabulario (`approved`, `hostUrl`, faults SOAP) y otro protocolo. *Por qué:* cada adaptador concentra la traducción al dominio y la clasificación de las fallas (rechazo frente a caída), que es justamente lo que decide entre 400, 409, 502 o 503. Fuera de `externos/obrasocial` y `obrassociales/negocio/soap`, ningún archivo importa JAX-WS.
 
 **Factory.** *Dónde:* `EntradaClinicaFactory`. *Problema:* elegir entre `Antecedente`, `Diagnostico` y `Receta` y validar los campos obligatorios de cada tipo. *Por qué:* las validaciones son incompatibles entre sí (una receta exige medicamento, dosis y días de tratamiento; un diagnóstico, código CIE-10). Un `switch` repetido en `agregarEntrada` y `registrarConsulta` las duplicaría, y un dato inválido llegaría como 500 de la base en lugar de 400.
 
@@ -119,6 +123,7 @@ Cada patrón resuelve un problema concreto del sistema. Ninguno está "porque s�
 - **Estados.** Pasa de CERRADO a ABIERTO tras 3 fallas consecutivas de tipo "no disponible", queda abierto 10 s y después pasa a SEMIABIERTO: deja pasar una sola llamada de prueba, que lo cierra o lo vuelve a abrir.
 - **Qué cuenta como falla.** Solo la falta de respuesta: timeout, conexión rechazada, 5xx o respuesta vacía. Un rechazo de negocio (un pago rechazado, un fault `Client`) no lo abre.
 - **Configuración.** El umbral y el tiempo son propiedades de sistema (`mediconecta.<obrasocial|pasarela|video>.cb.umbral` y `.cb.abiertoMs`) que se leen en cada llamada, así que se cambian en caliente con `jboss-cli`.
+- **IA.** `ProveedorDeIAClaude` usa la misma clase con su propio circuito (`mediconecta.ia.cb.umbral`, 3, y `mediconecta.ia.cb.abiertoMs`, 30 000 ms; ADR 0011).
 
 *Problema:* con un tercero caído, cada pedido esperaba el timeout completo con un hilo, una transacción y la fila del turno retenidos. *Por qué:* con el circuito abierto, el adaptador falla al instante con la misma excepción "no disponible", así que los mappers y los contratos HTTP no cambian. El tiempo abierto (10 s) es menor que la ventana de reintentos de la cola de reclamos (unos 30 s): un reclamo no agota sus intentos solo porque el circuito estaba abierto. *Por qué una clase propia y no `@CircuitBreaker` de MicroProfile Fault Tolerance:* el servidor arranca con `standalone-full.xml`, que no trae ese subsistema. Habilitarlo obligaba a cambiar la configuración del servidor de cada integrante, y la clase propia se prueba sin contenedor (`CircuitBreakerTest`).
 
@@ -137,6 +142,7 @@ El canal sale de cuatro preguntas: si quien llama necesita la respuesta para dec
 | Reclamo → legado | Cola JMS + SOAP | Asincrónico | Una vez, con reintentos y DLQ; el paciente no espera a la obra social |
 | SPA → API | REST + JWT | Síncrono | Cliente propio; JSON nativo |
 | Turnos → otros componentes | Evento CDI `@Observes` | Síncrono, misma transacción | Tienen que poder vetar el paso |
+| Sugerencia de especialidad → Claude | HTTPS (SDK `anthropic-java`) | Síncrono, sin transacción (`NOT_SUPPORTED`) | El paciente espera la sugerencia; con 5 s de timeout y respaldo local (§5.6) |
 
 Las tres integraciones síncronas con terceros comparten la misma defensa:
 
@@ -218,7 +224,7 @@ sequenceDiagram
 - `TurnoConfirmadoFacturacionMDB` (`@RunAs(ADMINISTRADOR)`, porque un MDB no tiene un usuario autenticado) llama a `registrarReclamo`. El reclamo se crea solo si el turno sigue `CONFIRMADO`, tiene cobertura autorizada y todavía no tiene reclamo. En la misma transacción se encola en `ReclamosFacturacion`.
 - `ServicioDeRecordatorios` (NestJS) se suscribe por **AMQP 1.0** con `rhea`, en una suscripción **durable** autenticada con SASL PLAIN. Programa un recordatorio 24 h antes del turno y lo expone en `GET /recordatorios`.
 
-Los dos MDB del tópico usan suscripciones **durables** (`subscriptionDurability=Durable`, cada uno con su `clientId` y su `subscriptionName`): un mensaje publicado mientras uno no está conectado, por ejemplo con WildFly reiniciándose, queda en el journal de Artemis y se entrega al volver. La entrega es "al menos una vez", así que los consumidores son idempotentes: `Reclamo.turnoId` y `Notificacion.turnoId` son `UNIQUE`, y si dos entregas del mismo mensaje chocan, el duplicado se descarta sin error. `smoke-test.sh --reinicio` y `demo/13-reinicio-sin-perdida.ps1` lo demuestran. Facturación es un suscriptor del tópico, y no un observador de `TurnoEnConfirmacion`, por un motivo preciso. Encolar el reclamo desde un observador no lo dejaría salir antes del commit (el `JMSContext` está enlistado), así que no habría reclamos para turnos sin confirmar. El problema real es que ese observador correría dentro de la transacción del paciente: su falla revertiría la confirmación y su trabajo la demoraría.
+Los dos MDB del tópico usan suscripciones **durables** (`subscriptionDurability=Durable`, cada uno con su `clientId` y su `subscriptionName`): un mensaje publicado mientras uno no está conectado, por ejemplo con WildFly reiniciándose, queda en el journal de Artemis y se entrega al volver. La entrega es "al menos una vez", así que los consumidores son idempotentes: `Reclamo.turnoId` y `Notificacion.turnoId` son `UNIQUE`, y si dos entregas del mismo mensaje chocan, el duplicado se descarta sin error. `smoke-test.sh --reinicio` lo demuestra (`demo/13-reinicio-sin-perdida.ps1` no corre desde un clon limpio porque depende de un archivo que nunca se versionó: DEF-17 del [registro de defectos](registro-de-defectos.md)). Facturación es un suscriptor del tópico, y no un observador de `TurnoEnConfirmacion`, por un motivo preciso. Encolar el reclamo desde un observador no lo dejaría salir antes del commit (el `JMSContext` está enlistado), así que no habría reclamos para turnos sin confirmar. El problema real es que ese observador correría dentro de la transacción del paciente: su falla revertiría la confirmación y su trabajo la demoraría.
 
 ```mermaid
 sequenceDiagram
@@ -279,6 +285,19 @@ sequenceDiagram
         Q--)DLQ: Artemis mueve el mensaje
     end
 ```
+
+### 5.6 IA: sugerencia de especialidad por síntomas (eje E)
+
+El paciente describe sus síntomas en la pantalla de reserva y `POST /api/ia/especialidad` le sugiere una especialidad de una lista cerrada de 11, que filtra el listado de profesionales (`GET /api/usuarios/profesionales?especialidad=`). La decisión y sus alternativas están en el [ADR 0011](adr/0011-gateway-de-ia-para-sugerir-especialidad.md). El gateway es `ServicioDeIA` (`@Stateless`, `@RolesAllowed("PACIENTE")`, `NOT_SUPPORTED`), y hace, en orden:
+
+- **Entrada:** síntomas de 1 a 1000 caracteres; si no, 400.
+- **Límite por usuario:** 10 consultas cada 10 minutos por paciente; si no, 429.
+- **Llamada al modelo:** `ProveedorDeIAClaude`, con el SDK oficial `anthropic-java` (3.14.0), modelo `claude-opus-5-5` por defecto (`mediconecta.ia.modelo`), 5 s de timeout y circuit breaker. Solo viaja el texto de los síntomas, delimitado entre `<sintomas>` y `</sintomas>` y tratado como datos, no como instrucciones (contra prompt injection).
+- **Guardrail de salida:** `GuardrailDeSalida` acepta solo `especialidad` de la lista, `urgente` booleano y `explicacion` de 1 a 300 caracteres.
+- **Respaldo:** sin `ANTHROPIC_API_KEY`, con timeout, error, rechazo del modelo, circuito abierto o salida inválida, responde `ClasificadorPorPalabrasClave`. La respuesta siempre es 200 e indica `fuente`: `IA` o `RESPALDO`.
+- **Signos de alarma:** si el texto los tiene ("dolor de pecho", "falta de aire" y similares), `urgente` sale en `true` aunque el modelo no lo marque, y la SPA indica ir a una guardia o llamar al 107.
+
+Los síntomas no se guardan ni se escriben en el log. Las pruebas reemplazan el modelo con dobles: ninguna prueba ni el CI llaman a la API real (plan de pruebas §1). Al sumar el SDK apareció un problema que ninguna prueba de unidad detectaba: su Jackson hacía que WildFly apagara JSON-B en toda la API (`WFLYRS0018`). Lo encontró el smoke test contra un despliegue real, y `web.xml` fija `resteasy.preferJacksonOverJsonB = false` (DEF-12 del registro de defectos).
 
 ## 6. Transacciones y comportamiento ante fallas
 
@@ -350,6 +369,7 @@ Un rol no permitido produce `EJBAccessException`, que se traduce en 403; sin cre
 | Abrir disponibilidad, escribir la historia clínica | PROFESIONAL, con el caller como autor |
 | Pagos | Paciente o profesional del turno; reembolsar, solo ADMINISTRADOR |
 | Listar usuarios, registrar afiliaciones, ver reclamos | ADMINISTRADOR; un usuario consulta solo su propio id |
+| Sugerencia de especialidad por IA | PACIENTE; 10 consultas cada 10 minutos, después 429 |
 
 **Endurecimiento (PR #71, SCRUM-127 y SCRUM-132).**
 
@@ -400,10 +420,15 @@ Lo arma un único helper, `ProblemDetails`, que usan los mappers de excepción y
 
 | Suite | Herramienta | Resultado observado |
 |---|---|---|
-| Backend: fachadas, adaptadores (con faults simulados), observadores, MDB, mappers y simuladores, sin contenedor ni red | JUnit 5 y Mockito (`mvn test`) | **450 pruebas, 0 fallas**, en 53 clases (`main` en el commit `fe06185`) |
-| SPA: API, fechas, paginado, historia y reclamos | Vitest | **58 pruebas** en 6 archivos |
+| Backend: fachadas, adaptadores (con faults simulados), observadores, MDB, mappers, simuladores y gateway de IA, sin contenedor ni red | JUnit 5 y Mockito (`mvn verify`) | **581 pruebas, 0 fallas**, en 63 clases |
+| SPA: API, fechas, paginado, historia, reclamos, próximo turno y panel de especialidad | Vitest | **77 pruebas** en 7 archivos |
 | `ServicioDeRecordatorios` | Jest | **27 pruebas** en 3 suites |
+| Cobertura de la capa de negocio (`*.negocio`), con gate 80/70 en el build | JaCoCo | **86,2 % de líneas** (1196/1387) y **86,5 % de ramas** (530/613); "All coverage checks have been met" |
+| Mutación, con gate del 60 % | PIT | **87 %**: 627 mutaciones, 543 muertas; test strength 94 % |
+| Análisis estático | SonarCloud (Quality Gate) | "QUALITY GATE STATUS: PASSED" |
 | Accesibilidad y responsive de la SPA (SCRUM-154): diez pantallas, en mobile y desktop | Lighthouse 12.8 y axe-core 4.14 (WCAG 2.2 AA) | **100** de accesibilidad en las diez pantallas; **0 violaciones** de axe y 0 elementos cortados a 360, 768 y 1280 px (`accesibilidad/README.md`) |
+
+Las seis primeras filas salen de la corrida de CI `46315197306` sobre `main` en `5dee829`, del 29/11/2026, que pasó completa en 3 min 33 s. Las cifras de cobertura se calcularon con la fórmula del paso "Resumen de cobertura" del CI sobre el `jacoco.csv` de esa corrida. El pipeline (`.github/workflows/ci.yml`) corre en cada push y PR a `main`: Vitest, Jest, `mvn verify` con el gate de JaCoCo, PIT y SonarCloud con `-Dsonar.qualitygate.wait=true`.
 
 **Verificación en ejecución** contra WildFly 41, con una base nueva y `main` en `fe1495e` (PR #74 y la verificación de integración):
 
@@ -449,14 +474,16 @@ El modelo tiene límites:
 
 En máquinas separadas, los números serían algo distintos.
 
+**Después de esas corridas.** La tabla de verificación en ejecución es del build `fe1495e`. Con la autenticación JWT (SCRUM-145) llegaron cambios que esa tabla no refleja: `deploy/demo-circuit-breaker.sh` seguía autenticando con HTTP Basic y respondía 401 (DEF-16 del registro de defectos). Ya pasado a JWT, el 29/11 dio 15 correctas y 0 fallidas contra `docker compose`: son las 17 de la tabla menos los dos chequeos del log del servidor, que solo corren si se define `SERVER_LOG`. El despliegue del PR #97 (IA) registró, según su descripción, 146 correctas y 0 fallidas en el smoke test. El arranque con `docker compose up --build` (PR #82) quedó con todos los servicios sanos en 116 s en una corrida manual del 29/11, con imágenes base ya descargadas (condición G1 en el [ensayo de G1 a G9](ensayo-condiciones-g1-g9.md)).
+
 ## 9. Desafíos opcionales
 
 | Desafío (§7 de la consigna) | Qué se hizo | Evidencia |
 |---|---|---|
-| Resiliencia ante fallas | Timeouts en los tres clientes externos; clasificación entre rechazo y caída; un circuit breaker por tercero (PR #37); fallback por integración con el sistema caído (SCRUM-146, [ADR 0012](adr/0012-fallbacks-ante-sistemas-externos-caidos.md)): cobertura pendiente, sala diferida y pago sin cobrar con reintento; la confirmación no depende del legado (reclamo por cola); compensación del cobro huérfano | §6; `deploy/smoke-test.sh --resiliencia` (162/0); `deploy/demo-circuit-breaker.sh` (17/0); carpeta `08` de Postman |
+| Resiliencia ante fallas | Timeouts en los tres clientes externos; clasificación entre rechazo y caída; un circuit breaker por tercero (PR #37); fallback por integración con el sistema caído (SCRUM-146, [ADR 0012](adr/0012-fallbacks-ante-sistemas-externos-caidos.md)): cobertura pendiente, sala diferida y pago sin cobrar con reintento; la confirmación no depende del legado (reclamo por cola); compensación del cobro huérfano | §6; `deploy/smoke-test.sh --resiliencia` (162/0); `deploy/demo-circuit-breaker.sh` (15/0 el 29/11 contra `docker compose`, 17/0 con `SERVER_LOG`); carpeta `08` de Postman |
 | Heterogeneidad tecnológica | `ServicioDeRecordatorios` en Node.js + NestJS, integrado con el tópico por AMQP 1.0. Se eligió AMQP porque por STOMP el `MapMessage` llega como bytes del formato interno de Artemis | `recordatorios/README.md`; `docs/arquitectura.md`; PR #69 y #70 (verificado contra un WildFly propio: durabilidad con Node caído, reconexión tras un `reload`, clave errónea rechazada) |
 | Escalabilidad horizontal | Como el hold vive en la base (ADR 0001), dos WildFly con el mismo WAR comparten PostgreSQL. Con dos nodos iguales, el throughput subió entre 76 y 93 % y la latencia bajó a la mitad | §8; `load-tests/README.md` (PR #76) |
-| ADR | Cuatro ADR con alternativas y consecuencias | `docs/adr/` (PR #66) |
+| ADR | Doce ADR (0001 a 0012) con alternativas y consecuencias | `docs/adr/` e índice en `docs/adr/README.md` (PR #66, #95 y #97, entre otros) |
 
 ## 10. Aprendizajes del equipo y qué cambiaríamos
 
@@ -513,6 +540,7 @@ Estos son los límites conocidos, todos documentados en el código, en los ADR o
 - **Cancelación con el commit fallido.** Si el commit falla después del reembolso, el turno queda `CONFIRMADO` con el pago `REEMBOLSADO`.
 - **Efectos externos sin compensar.** Quedan la sala creada en el proveedor cuando falla un paso posterior y la autorización del legado cuando el hold vence. El legado no tiene operación de anulación.
 - **Configuración duplicada.** `ServicioDeFacturacion.MAX_INTENTOS` y `max-delivery-attempts` tienen que coincidir a mano.
+- **IA (ADR 0011).** El límite de consultas por paciente vive en la memoria de cada nodo, como el del login. El respaldo por palabras clave es básico: orienta, pero acierta menos que el modelo. Cada sugerencia del modelo tiene costo por tokens.
 
 ## 12. Participación del equipo
 
@@ -545,5 +573,9 @@ Según lo pide la cátedra, declaramos el uso de **Claude Code** (Anthropic), un
     - **correr las verificaciones:** el smoke, newman, la demo del circuit breaker y las mediciones de k6;
     - **revisar automáticamente cada PR** antes del merge, con cuatro enfoques: riesgo, resiliencia, legibilidad y confiabilidad;
     - **redactar este documento**, verificado contra el código.
+
+**IA dentro del producto.** Además del desarrollo, el sistema usa un modelo de lenguaje en tiempo de ejecución: Claude (`claude-opus-5-5` por defecto) por el SDK `anthropic-java`, solo a través del gateway de §5.6 ([ADR 0011](adr/0011-gateway-de-ia-para-sugerir-especialidad.md)).
+
+**Detalle verificable.** La [declaración de uso de IA](declaracion-uso-de-ia.md) registra lo que consta en el repositorio: 42 commits con el trailer `Co-Authored-By` de tres modelos (Claude Opus 5.5, Claude Opus 5 (1M context) y Claude Sonnet 5), 47 de 100 PR con el pie de Claude Code, los casos en que algo estaba mal y cómo se detectó, y la tabla que cada integrante completa con herramienta y versión, prompt representativo, qué aceptó y qué descartó. Los dos rastros son un piso: los commits del sprint final hechos desde la sesión de Juan Pablo no llevan el trailer. Ninguno de los 45 PR mergeados con el pie de Claude Code tiene una revisión registrada en GitHub: los mergeó la cuenta "Juampiman", y la revisión automática de cada PR la hizo también un modelo de IA.
 
 El equipo fijó el alcance y las prioridades, revisó e integró cada cambio, y cada PR incluye sus pruebas automatizadas. Las decisiones de arquitectura (el stack, los componentes, el criterio síncrono o asincrónico y las registradas en los ADR) son del equipo y se tomaron durante el cuatrimestre. Cada integrante debe poder explicar y defender individualmente cualquier parte del código o del diseño, incluido lo producido con asistencia de IA.
