@@ -81,6 +81,35 @@
             <version>7.0.2.Final</version>
             <scope>test</scope>
         </dependency>
+        <!-- Pruebas de integracion de los DAO contra un PostgreSQL real en un
+             contenedor (Testcontainers), no contra dobles en memoria. Hibernate
+             es la misma version que trae WildFly 41.0.1 (JPA 3.2); en el WAR la
+             pone el servidor, por eso todo esto es solo de test. Sin Docker,
+             las clases *IntegracionTest se saltean en vez de fallar. -->
+        <dependency>
+            <groupId>org.hibernate.orm</groupId>
+            <artifactId>hibernate-core</artifactId>
+            <version>7.4.5.Final</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>42.7.15</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <version>2.0.5</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <version>2.0.5</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
     <build>
         <finalName>mediconecta</finalName>
