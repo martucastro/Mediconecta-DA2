@@ -550,13 +550,16 @@ if [ "$RESILIENCIA" = "si" ]; then
   # se aplico deja el servidor roto: cada falla de jboss-cli se informa.
   cli() {
     local salida
-    salida=$("$JBOSS_CLI" --connect "$@" 2>&1) && return 0
+    # < /dev/null: si el script entero se corre por stdin (por ejemplo
+    # `tr -d '\r' < deploy/smoke-test.sh | bash -s -- --resiliencia`), sin esto
+    # jboss-cli.bat le consume parte del script a bash por su propia entrada.
+    salida=$("$JBOSS_CLI" --connect "$@" < /dev/null 2>&1) && return 0
     echo "  ATENCION: jboss-cli fallo en $*: $(printf '%s' "$salida" | grep -m1 -E 'WFLY|[Ff]ailed' || printf '%s' "$salida" | tail -n 1)"
     return 1
   }
   activas() { # las propiedades de falla que siguen en el servidor, o "?" si no se pudo consultar
     local salida
-    salida=$("$JBOSS_CLI" --connect ':read-children-names(child-type=system-property)' 2>&1) || { echo "?"; return; }
+    salida=$("$JBOSS_CLI" --connect ':read-children-names(child-type=system-property)' < /dev/null 2>&1) || { echo "?"; return; }
     printf '%s' "$salida" | grep -oE "\"($PROP_LEGADO|$PROP_VIDEO)\"" | tr -d '"'
   }
   # Las fallas son system properties del servidor: si el script se corta, quedarian
@@ -577,11 +580,21 @@ if [ "$RESILIENCIA" = "si" ]; then
   reservar() { codigo -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$1}" "$BASE/turnos"; }
 
   # 1. Legado caido: la reserva consulta la cobertura por SOAP y no puede seguir.
+  # Una sola llamada: el circuit breaker de la obra social (SistemaDeObraSocialSoap,
+  # umbral 3) se abriria con tres intentos fallidos como antes (uno por cada
+  # comprobacion), y "legado de vuelta" mas abajo daria 503 por el breaker
+  # abierto en vez de por el legado. Se leen headers y cuerpo de un solo pedido.
   IDL=$(abrir 2027-01-18T10:00:00 PRESENCIAL)
   cli "/system-property=$PROP_LEGADO:add(value=\"http://127.0.0.1:1/x\")"
-  comprobar "legado caido: la reserva da 503"          503 "$(reservar "$IDL")"
-  comprobar "legado caido: problem+json"               application/problem+json "$(tipo -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDL}" "$BASE/turnos")"
-  comprobar "legado caido: status 503"                 503 "$(estado_del_cuerpo -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d "{\"turnoId\":$IDL}" "$BASE/turnos")"
+  HDRS_LEGADO="$(mktemp)"; CUERPO_LEGADO="$(mktemp)"
+  curl -s -D "$HDRS_LEGADO" -o "$CUERPO_LEGADO" -H "Authorization: Bearer $PACI" \
+       -H "Content-Type: application/json" -d "{\"turnoId\":$IDL}" "$BASE/turnos"
+  CODIGO_LEGADO=$(awk '/^HTTP\// { codigo=$2 } END { print codigo }' "$HDRS_LEGADO")
+  TIPO_LEGADO=$(awk -F': ' 'tolower($1) == "content-type" { print $2 }' "$HDRS_LEGADO" | tail -1 | tr -d '\r' | cut -d';' -f1)
+  comprobar "legado caido: la reserva da 503"          503 "$CODIGO_LEGADO"
+  comprobar "legado caido: problem+json"               application/problem+json "$TIPO_LEGADO"
+  comprobar "legado caido: status 503"                 503 "$(grep -o '"status":[0-9]*' "$CUERPO_LEGADO" | grep -o '[0-9]*$')"
+  rm -f "$HDRS_LEGADO" "$CUERPO_LEGADO"
   comprobar "la franja sigue DISPONIBLE"              "si" "$(curl -s -H "Authorization: Bearer $PACI" "$BASE/turnos?profesionalId=$ID_PROF" | grep -q "\"id\":$IDL[,}]" && echo si || echo no)"
   cli "/system-property=$PROP_LEGADO:remove"
   comprobar "legado de vuelta: la reserva funciona"    200 "$(reservar "$IDL")"
@@ -686,7 +699,8 @@ if [ "$REINICIO" = "si" ]; then
   MDB=/deployment=mediconecta.war/subsystem=ejb3/message-driven-bean
   cli_r() {
     local salida
-    salida=$("$JBOSS_CLI" --connect "$@" 2>&1) && return 0
+    # < /dev/null: mismo motivo que en cli() mas arriba.
+    salida=$("$JBOSS_CLI" --connect "$@" < /dev/null 2>&1) && return 0
     echo "  ATENCION: jboss-cli fallo en $*: $(printf '%s' "$salida" | grep -m1 -E 'WFLY|[Ff]ailed' || printf '%s' "$salida" | tail -n 1)"
     return 1
   }
