@@ -60,7 +60,7 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 | DEF-17 | `demo/13-reinicio-sin-perdida.ps1` depende de `demo/_lib.ps1`, que nunca se versionó | Menor | Abierto | sin Jira |
 | DEF-18 | El ADR 0002 decía que las suscripciones del tópico no eran durables | Menor | Abierto (corregido en rama, sin mergear) | sin Jira |
 | DEF-19 | Campo mutable `intentos` en el bean `@Stateless` `ServicioDeUsuarios` (SonarCloud `java:S8983`, Critical) | Menor | Abierto | sin Jira |
-| DEF-20 | SQL armado por concatenación en `ReparacionDeEsquema` (SonarCloud `java:S2077`, vulnerabilidad) | Menor | Cerrado (falso positivo justificado) | sin Jira |
+| DEF-20 | SQL armado por concatenación en `ReparacionDeEsquema` (SonarCloud `java:S2077`, vulnerabilidad) | Menor | Cerrado | PR #85 (SCRUM-146), commit `35abe6e` |
 | DEF-21 | Dos tests sin aserciones (SonarCloud `java:S2699`): no cuentan según la cátedra | Menor | Abierto (corregido en rama, sin mergear) | sin Jira |
 
 ## Detalle
@@ -293,14 +293,15 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
   constructor y pruebas que arman el servicio con su propio limitador. Toca todas las pruebas de
   `ServicioDeUsuarios` que usan `@InjectMocks`, por eso no entró en esta corrección.
 
-### DEF-20 — SQL armado por concatenación en `ReparacionDeEsquema` · Menor · Cerrado (falso positivo justificado)
+### DEF-20 — SQL armado por concatenación en `ReparacionDeEsquema` · Menor · Cerrado
 
 - **Reproducir:** SonarCloud, regla `java:S2077`, `ReparacionDeEsquema.java:92` (`ALTER TABLE ... DROP
   CONSTRAINT`).
 - **Análisis:** el nombre de la tabla sale de la constante `ESTADOS` del propio código, y el nombre de
   la restricción sale del catálogo de PostgreSQL, escapado con comillas dobles. Ningún dato llega del
   usuario: no hay inyección posible. DDL no admite parámetros enlazados para identificadores.
-- **Tratamiento:** se documenta como falso positivo; conviene marcarlo como revisado en SonarCloud.
+- **Corrección:** aunque no era explotable, PR #85 (SCRUM-146, commit `35abe6e`) reemplazó la
+  concatenación por sentencias literales, así que SonarCloud deja de marcarlo.
 
 ### DEF-21 — Dos tests sin aserciones · Menor · Abierto (corregido en rama)
 

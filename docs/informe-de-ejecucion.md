@@ -106,8 +106,9 @@ nueva: 91,7 % (umbral 80). Duplicación nueva: 0,0 % (umbral 3). Hotspots revisa
 
 Los dos hallazgos están en el [registro de defectos](registro-de-defectos.md) (G9): el bug `S8983` de
 `ServicioDeUsuarios` es DEF-19 (Menor con la escala de la cátedra: el campo nunca se reasigna en
-producción; abierto, con plan de corrección) y la vulnerabilidad `S2077` es DEF-20 (falso positivo
-justificado: el SQL se arma con identificadores del código y del catálogo, no con datos del usuario).
+producción; abierto, con plan de corrección) y la vulnerabilidad `S2077` es DEF-20 (no era explotable,
+porque el SQL se arma con identificadores del código y del catálogo; igual quedó corregida en el PR #85,
+que pasó a sentencias literales).
 Los dos tests sin aserciones que marca SonarCloud (`java:S2699`) son DEF-21, corregido en la rama
 `chore/condiciones-g1-g9`.
 
