@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
+import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoTestSupport;
 import ar.edu.uade.da2.mediconecta.turnos.datos.ModalidadTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
 import ar.edu.uade.da2.mediconecta.turnos.negocio.PuntosDeExtension;
@@ -107,7 +108,7 @@ class CoberturaEnLaReservaTest {
         Turno turno = new Turno(new Usuario("Prof", "d@mediconecta.com", "PROFESIONAL", "hash"),
                 LocalDateTime.now().plusDays(2), modalidad, null);
         turno.setPaciente(paciente);
-        turno.setEstado(EstadoTurno.DISPONIBLE);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.DISPONIBLE);
         return turno;
     }
 }

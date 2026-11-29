@@ -479,14 +479,10 @@ public Turno reservarTurno(Long turnoId) {
     if (turno == null) {
         throw new DatosInvalidosException("No existe el turno " + turnoId);
     }
-    if (turno.getEstado() != EstadoTurno.DISPONIBLE) {
-        throw new ConflictoDeNegocioException(
-                "El turno ya no esta disponible: esta " + turno.getEstado());
-    }
+    turno.verificarReservable();   // 409 si no está DISPONIBLE (patrón State)
 
     turno.setPaciente(paciente);
-    turno.setEstado(EstadoTurno.EN_HOLD);
-    turno.setInicioHold(LocalDateTime.now());
+    turno.reservar();              // el estado pasa a EN_HOLD y pone inicioHold
     turnoDAO.actualizar(turno);
 
     this.turnoEnCursoId = turnoId;
@@ -503,6 +499,8 @@ Línea por línea:
 **`buscarParaActualizar`** — el lock del que hablamos.
 
 **Dos excepciones distintas.** "No existe el turno" es un dato malo del cliente → 400. "El turno ya está reservado" es un conflicto con el estado actual → 409. Son situaciones distintas y el cliente necesita distinguirlas.
+
+**El estado decide, no un `if`.** La regla "solo se reserva un turno DISPONIBLE" no vive acá: vive en el estado del turno (patrón State, [ADR 0006](adr/0006-patron-state-en-la-entidad-turno.md)). `turno.verificarReservable()` le pregunta al estado actual si la transición es válida y lanza el 409 si no; `turno.reservar()` aplica la transición a `EN_HOLD`. Van separados porque entre medio se dispara el evento de cobertura: se verifica antes de avisar a la obra social y se muta recién después. Ya no existe un `setEstado` público: el estado solo cambia por `reservar/confirmar/cancelar/expirar`.
 
 **`this.turnoEnCursoId = turnoId`** — el único campo propio del bean. Se escribe, pero ningún método lo lee: la fuente de verdad es la fila del turno (`EN_HOLD` e `inicioHold`).
 
