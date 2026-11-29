@@ -27,8 +27,18 @@ import jakarta.transaction.Transactional.TxType;
 @ApplicationScoped
 public class CoberturaEnLaReserva {
 
+    private final ServicioDeObrasSocialesLocal obrasSociales;
+
     @Inject
-    private ServicioDeObrasSocialesLocal obrasSociales;
+    public CoberturaEnLaReserva(ServicioDeObrasSocialesLocal obrasSociales) {
+        this.obrasSociales = obrasSociales;
+    }
+
+    // El proxy del alcance de aplicacion necesita un constructor sin argumentos. Es
+    // publico porque las pruebas de turnos lo usan e inyectan por reflexion.
+    public CoberturaEnLaReserva() {
+        this(null);
+    }
 
     @Transactional(TxType.MANDATORY)
     public void alReservar(@Observes @Priority(PuntosDeExtension.COBERTURA) TurnoEnReserva evento) {

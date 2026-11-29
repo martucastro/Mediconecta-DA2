@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 import jakarta.annotation.Resource;
 import jakarta.annotation.security.PermitAll;
@@ -39,9 +38,8 @@ public class ServicioDeUsuarios implements ServicioDeUsuariosLocal {
     private static final Set<String> ROLES_VALIDOS =
             Set.of(ROL_PACIENTE, ROL_PROFESIONAL, ROL_ADMINISTRADOR);
 
-    // Forma basica de un email: algo@algo.tld, sin espacios (SCRUM-126). Que
-    // exista de verdad solo se sabria mandandole un mail.
-    private static final Pattern FORMA_DE_EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
+    // Los espacios que \s reconocia en la expresion regular anterior.
+    private static final String ESPACIOS = " \t\n\u000B\f\r";
 
     private static final int MINIMO_CONTRASENA = 8;
 
@@ -56,16 +54,27 @@ public class ServicioDeUsuarios implements ServicioDeUsuariosLocal {
     // cuando el email no existe (ver autenticar).
     private static final String HASH_DE_RELLENO = PasswordUtil.hash(UUID.randomUUID().toString());
 
-    @Inject
-    private UsuarioDAO usuarioDAO;
+    private final UsuarioDAO usuarioDAO;
 
     // Permite saber quien invoca. Hace falta porque esta regla depende de que
     // rol se esta pidiendo, y eso @RolesAllowed no lo puede expresar.
     @Resource
     private SessionContext contexto;
 
-    // Compartido entre las instancias pooled de este bean; un test lo reemplaza por uno propio.
-    private LimitadorDeIntentos intentos = LimitadorDeIntentos.COMPARTIDO;
+    // Compartido entre las instancias pooled de este bean (DEF-19: antes era un campo mutable).
+    private final LimitadorDeIntentos intentos;
+
+    @Inject
+    public ServicioDeUsuarios(UsuarioDAO usuarioDAO) {
+        this(usuarioDAO, LimitadorDeIntentos.COMPARTIDO, null);
+    }
+
+    // Para las pruebas: un limitador y un contexto de llamada propios.
+    ServicioDeUsuarios(UsuarioDAO usuarioDAO, LimitadorDeIntentos intentos, SessionContext contexto) {
+        this.usuarioDAO = usuarioDAO;
+        this.intentos = intentos;
+        this.contexto = contexto;
+    }
 
     /**
      * Alta de usuario.
@@ -102,7 +111,7 @@ public class ServicioDeUsuarios implements ServicioDeUsuariosLocal {
                     "El nombre y el email admiten hasta " + MAXIMO_TEXTO + " caracteres.");
         }
 
-        if (!FORMA_DE_EMAIL.matcher(email).matches()) {
+        if (!tieneFormaDeEmail(email)) {
             throw new DatosInvalidosException(
                     "El email no tiene un formato válido (por ejemplo, nombre@dominio.com).");
         }
@@ -233,6 +242,28 @@ public class ServicioDeUsuarios implements ServicioDeUsuariosLocal {
             return usuarioDAO.buscarPorRol(ROL_PROFESIONAL);
         }
         return usuarioDAO.buscarPorRolYEspecialidad(ROL_PROFESIONAL, filtro);
+    }
+
+    /**
+     * Forma basica de un email: algo@algo.tld, sin espacios (SCRUM-126). Que
+     * exista de verdad solo se sabria mandandole un mail. Acepta lo mismo que
+     * la expresion [^\s@]+@[^\s@]+\.[^\s@]+, pero en tiempo lineal (esa
+     * expresion retrocedia de forma super-lineal con entradas largas).
+     */
+    static boolean tieneFormaDeEmail(String email) {
+        int arroba = email.indexOf('@');
+        if (arroba <= 0 || arroba != email.lastIndexOf('@')) {
+            return false;
+        }
+        for (int i = 0; i < email.length(); i++) {
+            if (ESPACIOS.indexOf(email.charAt(i)) >= 0) {
+                return false;
+            }
+        }
+        // Un punto en el dominio con al menos un caracter antes y uno despues.
+        String dominio = email.substring(arroba + 1);
+        int punto = dominio.indexOf('.', 1);
+        return punto > 0 && punto < dominio.length() - 1;
     }
 
     /**

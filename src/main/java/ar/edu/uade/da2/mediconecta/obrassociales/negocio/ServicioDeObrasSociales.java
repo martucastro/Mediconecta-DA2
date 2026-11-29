@@ -43,26 +43,45 @@ public class ServicioDeObrasSociales implements ServicioDeObrasSocialesLocal {
 
     private static final String ROL_PACIENTE = "PACIENTE";
 
-    @Inject
-    private SistemaDeObraSocial obraSocial;
+    private final SistemaDeObraSocial obraSocial;
 
-    @Inject
-    private AfiliacionDAO afiliacionDAO;
+    private final AfiliacionDAO afiliacionDAO;
 
-    @Inject
-    private AutorizacionDAO autorizacionDAO;
+    private final AutorizacionDAO autorizacionDAO;
 
     // Dependencia hacia otro componente, siempre a través de su fachada.
-    @Inject
-    private ServicioDeUsuariosLocal servicioDeUsuarios;
+    private final ServicioDeUsuariosLocal servicioDeUsuarios;
 
     // Para completar la cobertura de un turno que quedo pendiente (revalidarCobertura).
-    @Inject
-    private ServicioDeTurnosLocal servicioDeTurnos;
+    private final ServicioDeTurnosLocal servicioDeTurnos;
 
     // Identifica al paciente autenticado en obtenerMiAfiliacion.
     @Resource
     private SessionContext contexto;
+
+    @Inject
+    public ServicioDeObrasSociales(SistemaDeObraSocial obraSocial, AfiliacionDAO afiliacionDAO,
+            AutorizacionDAO autorizacionDAO, ServicioDeUsuariosLocal servicioDeUsuarios,
+            ServicioDeTurnosLocal servicioDeTurnos) {
+        this(obraSocial, afiliacionDAO, autorizacionDAO, servicioDeUsuarios, servicioDeTurnos, null);
+    }
+
+    // Para las pruebas: un contexto de llamada propio.
+    ServicioDeObrasSociales(SistemaDeObraSocial obraSocial, AfiliacionDAO afiliacionDAO,
+            AutorizacionDAO autorizacionDAO, ServicioDeUsuariosLocal servicioDeUsuarios,
+            ServicioDeTurnosLocal servicioDeTurnos, SessionContext contexto) {
+        this.obraSocial = obraSocial;
+        this.afiliacionDAO = afiliacionDAO;
+        this.autorizacionDAO = autorizacionDAO;
+        this.servicioDeUsuarios = servicioDeUsuarios;
+        this.servicioDeTurnos = servicioDeTurnos;
+        this.contexto = contexto;
+    }
+
+    // Las pruebas de turnos lo crean asi e inyectan sus dobles por reflexion.
+    public ServicioDeObrasSociales() {
+        this(null, null, null, null, null, null);
+    }
 
     /**
      * Consulta la cobertura sin comprometer nada: no pide autorización ni

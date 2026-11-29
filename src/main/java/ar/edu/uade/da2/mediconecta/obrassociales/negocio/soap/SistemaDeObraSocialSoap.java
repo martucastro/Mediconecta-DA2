@@ -69,7 +69,7 @@ public class SistemaDeObraSocialSoap implements SistemaDeObraSocial {
     private static final int TIMEOUT_CONEXION_POR_DEFECTO_MS = 2000;
     private static final int TIMEOUT_RESPUESTA_POR_DEFECTO_MS = 5000;
 
-    private static final QName SERVICIO =
+    private static final QName NOMBRE_DEL_SERVICIO =
             new QName(ObraSocialLegadoPort.NAMESPACE, "ObraSocialLegadoService");
     private static final QName PUERTO =
             new QName(ObraSocialLegadoPort.NAMESPACE, "ObraSocialLegadoPort");
@@ -195,7 +195,7 @@ public class SistemaDeObraSocialSoap implements SistemaDeObraSocial {
             synchronized (this) {
                 actual = servicio;
                 if (actual == null) {
-                    actual = Service.create(SERVICIO);
+                    actual = Service.create(NOMBRE_DEL_SERVICIO);
                     actual.addPort(PUERTO, SOAPBinding.SOAP11HTTP_BINDING, URL_POR_DEFECTO);
                     servicio = actual;
                 }

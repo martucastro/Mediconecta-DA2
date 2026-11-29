@@ -50,8 +50,17 @@ public class SeedDeUsuariosIniciales {
 
     static final String PROFESIONAL_DE_PRUEBA = "profesional@mediconecta.com";
 
+    private final UsuarioDAO usuarioDAO;
+
     @Inject
-    private UsuarioDAO usuarioDAO;
+    public SeedDeUsuariosIniciales(UsuarioDAO usuarioDAO) {
+        this.usuarioDAO = usuarioDAO;
+    }
+
+    // La vista sin interfaz del EJB es un proxy que necesita un constructor sin argumentos.
+    protected SeedDeUsuariosIniciales() {
+        this(null);
+    }
 
     /**
      * REQUIRES_NEW porque los callbacks de ciclo de vida de un Singleton corren
