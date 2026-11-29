@@ -78,11 +78,6 @@ public class ServicioDeObrasSociales implements ServicioDeObrasSocialesLocal {
         this.contexto = contexto;
     }
 
-    // Las pruebas de turnos lo crean asi e inyectan sus dobles por reflexion.
-    public ServicioDeObrasSociales() {
-        this(null, null, null, null, null, null);
-    }
-
     /**
      * Consulta la cobertura sin comprometer nada: no pide autorización ni
      * persiste. NOT_SUPPORTED porque es una llamada remota que puede tardar

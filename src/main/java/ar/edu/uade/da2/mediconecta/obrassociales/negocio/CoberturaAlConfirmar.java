@@ -40,9 +40,8 @@ public class CoberturaAlConfirmar {
         this.obrasSociales = obrasSociales;
     }
 
-    // El proxy del alcance de aplicacion necesita un constructor sin argumentos. Es
-    // publico porque las pruebas de turnos lo usan e inyectan por reflexion.
-    public CoberturaAlConfirmar() {
+    // El proxy del alcance de aplicacion necesita un constructor sin argumentos.
+    protected CoberturaAlConfirmar() {
         this(null);
     }
 

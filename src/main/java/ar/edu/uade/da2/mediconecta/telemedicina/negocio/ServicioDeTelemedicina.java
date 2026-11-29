@@ -76,12 +76,6 @@ public class ServicioDeTelemedicina implements ServicioDeTelemedicinaLocal {
         this.contexto = contexto;
     }
 
-    // shortcut: solo para FallbacksConSistemaExternoCaidoTest (turnos), que arma el bean y le
-    // inyecta los campos por reflexion; borrarlo cuando ese test use el constructor.
-    public ServicioDeTelemedicina() {
-        this(null, null, null, null, null);
-    }
-
     /**
      * Crea la sala de video del turno, o devuelve la que ya tiene.
      *

@@ -44,8 +44,7 @@ public class SalaAlConfirmar {
     }
 
     // El proxy del alcance de aplicacion necesita un constructor sin argumentos; no atiende eventos.
-    // Publico porque ServicioDeTurnosTest y FallbacksConSistemaExternoCaidoTest (turnos) lo usan.
-    public SalaAlConfirmar() {
+    protected SalaAlConfirmar() {
         this(null);
     }
 

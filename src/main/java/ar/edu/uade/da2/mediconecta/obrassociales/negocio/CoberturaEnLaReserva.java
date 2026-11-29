@@ -34,9 +34,8 @@ public class CoberturaEnLaReserva {
         this.obrasSociales = obrasSociales;
     }
 
-    // El proxy del alcance de aplicacion necesita un constructor sin argumentos. Es
-    // publico porque las pruebas de turnos lo usan e inyectan por reflexion.
-    public CoberturaEnLaReserva() {
+    // El proxy del alcance de aplicacion necesita un constructor sin argumentos.
+    protected CoberturaEnLaReserva() {
         this(null);
     }
 

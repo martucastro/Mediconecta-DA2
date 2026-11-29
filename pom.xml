@@ -81,6 +81,14 @@
             <version>7.0.2.Final</version>
             <scope>test</scope>
         </dependency>
+        <!-- Implementacion de JSON-B (la que trae WildFly) para que los tests
+             serialicen los DTO igual que en el servidor. -->
+        <dependency>
+            <groupId>org.eclipse</groupId>
+            <artifactId>yasson</artifactId>
+            <version>3.0.4</version>
+            <scope>test</scope>
+        </dependency>
         <!-- Pruebas de integracion de los DAO contra un PostgreSQL real en un
              contenedor (Testcontainers), no contra dobles en memoria. Hibernate
              es la misma version que trae WildFly 41.0.1 (JPA 3.2); en el WAR la

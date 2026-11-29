@@ -66,8 +66,7 @@ public class CobroAlConfirmar {
     }
 
     // El proxy del alcance de aplicacion necesita un constructor sin argumentos; no atiende eventos.
-    // shortcut: publico porque FallbacksConSistemaExternoCaidoTest (turnos) lo instancia; protected cuando use el otro.
-    public CobroAlConfirmar() {
+    protected CobroAlConfirmar() {
         this(null);
     }
 

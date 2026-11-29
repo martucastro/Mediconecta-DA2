@@ -1005,18 +1005,12 @@ class ServicioDeTurnosTest {
         return usuario;
     }
 
-    private static CoberturaEnLaReserva observadorDeCobertura(ServicioDeObrasSocialesLocal obrasSociales)
-            throws Exception {
-        CoberturaEnLaReserva observador = new CoberturaEnLaReserva();
-        inyectar(observador, "obrasSociales", obrasSociales);
-        return observador;
+    private static CoberturaEnLaReserva observadorDeCobertura(ServicioDeObrasSocialesLocal obrasSociales) {
+        return new CoberturaEnLaReserva(obrasSociales);
     }
 
-    private static SalaAlConfirmar observadorDeSala(ServicioDeTelemedicinaLocal telemedicina)
-            throws Exception {
-        SalaAlConfirmar observador = new SalaAlConfirmar();
-        inyectar(observador, "servicioDeTelemedicina", telemedicina);
-        return observador;
+    private static SalaAlConfirmar observadorDeSala(ServicioDeTelemedicinaLocal telemedicina) {
+        return new SalaAlConfirmar(telemedicina);
     }
 
     private static void inyectar(Object destino, String campo, Object valor) throws Exception {
