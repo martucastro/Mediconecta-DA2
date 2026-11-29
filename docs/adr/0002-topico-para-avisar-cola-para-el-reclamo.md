@@ -98,3 +98,12 @@ Con el tópico, el reclamo solo existe para una confirmación que ya hizo commit
 - [`facturacion/datos/ReclamoDAO.java`](../../src/main/java/ar/edu/uade/da2/mediconecta/facturacion/datos/ReclamoDAO.java) y [`facturacion/datos/EstadoReclamo.java`](../../src/main/java/ar/edu/uade/da2/mediconecta/facturacion/datos/EstadoReclamo.java)
 - [`deploy/mediconecta-setup.cli`](../../deploy/mediconecta-setup.cli), secciones 4 y 5
 - Documento técnico, [secciones 4.1, 8.6, 9.1 y 9.3](../documento-tecnico.md); [documento técnico de la Entrega N.º 2](../documento-tecnico-entrega-2.md), secciones 2 y 3
+
+## Nota (29/11/2026)
+
+La consecuencia "Suscripciones no durables" ya no describe el código. Desde SCRUM-136 (PR #80,
+mergeado el 28/11/2026), `NotificacionMDB` y `TurnoConfirmadoFacturacionMDB` declaran
+`subscriptionDurability=Durable`, cada uno con su `clientId` y su `subscriptionName`: un mensaje
+publicado mientras uno de ellos no está conectado queda en Artemis y se entrega al volver. La
+decisión de este ADR no cambia; la consecuencia nueva, que una suscripción durable abandonada queda
+en el broker acumulando mensajes, está en el [documento final](../documento-final.md) §11.

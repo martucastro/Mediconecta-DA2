@@ -5,7 +5,7 @@ title: "MediConecta - Registro de defectos"
 # Registro de defectos
 
 Primera versión para el 3.er checkpoint (30/11/2026). Responde al Entregable #5 de los
-[Criterios de Testing de la cátedra](../Criterios_Testing_TPO_Clase15.pdf). Acompaña al
+Criterios de Testing de la cátedra (PDF de la Clase 15, publicado en Teams). Acompaña al
 [plan de pruebas](plan-de-pruebas.md) y a la [matriz de trazabilidad](matriz-de-trazabilidad.md).
 
 Cada defecto lleva: **ID, severidad** (Bloqueante / Crítica / Mayor / Menor, según la sección 9 de
@@ -26,12 +26,16 @@ conocido (condición G9).
 
 | Estado | Bloqueante | Crítica | Mayor | Menor | Total |
 |---|---|---|---|---|---|
-| Cerrado | 0 | 2 | 6 | 1 | 9 |
-| Abierto | 0 | 0 | 1 | 1 | 2 |
-| **Total** | **0** | **2** | **7** | **2** | **11** |
+| Cerrado | 1 | 2 | 7 | 4 | 14 |
+| Abierto | 0 | 0 | 2 | 5 | 7 |
+| **Total** | **1** | **2** | **9** | **9** | **21** |
 
-**Frente a los criterios de salida:** 0 bloqueantes abiertos, 0 críticos abiertos, 1 mayor abierto
-(≤ 3, con workaround). Cumple.
+**Frente a los criterios de salida:** 0 bloqueantes abiertos, 0 críticos abiertos, 2 mayores
+abiertos (≤ 3, con workaround). Cumple. DEF-16, DEF-18 y DEF-21 ya están corregidos en la rama
+`chore/condiciones-g1-g9`, pero se cuentan como abiertos hasta que lleguen a `main`.
+
+DEF-12 a DEF-21 se registraron el 29/11/2026. Salvo DEF-17 y DEF-19, se encontraron y corrigieron ese mismo
+día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del merge de su PR.
 
 ## Tabla
 
@@ -48,6 +52,16 @@ conocido (condición G9).
 | DEF-09 | Franja a más de 2 años → 500 (timestamp out of range) | Menor | Cerrado | commit `839c212` |
 | DEF-10 | Sala de video huérfana si la TX revierte tras crearla | Menor | Abierto | — |
 | DEF-11 | Temporizador viejo puede liberar un hold nuevo con >1 instancia | Mayor | Abierto | ADR 0001 |
+| DEF-12 | El SDK de IA pasaba toda la API de JSON-B a Jackson | Mayor | Cerrado | PR #97 (SCRUM-144) |
+| DEF-13 | Los tests del frontend de IA dependían de `sessionStorage` de Node 25 | Menor | Cerrado | PR #97 (SCRUM-144), commit `464e4e1` |
+| DEF-14 | Confiabilidad D de SonarCloud en el código nuevo de IA | Menor | Cerrado | PR #97 (SCRUM-144), commit `5811b40` |
+| DEF-15 | El `docker-compose.yml` no definía `MEDICONECTA_JWT_SECRETO`: el WAR no desplegaba | Bloqueante | Cerrado | PR #82 (SCRUM-148), commit `fb9369e` |
+| DEF-16 | `deploy/demo-circuit-breaker.sh` seguía usando HTTP Basic: 401 en todo | Mayor | Abierto (corregido en rama, sin mergear) | sin Jira |
+| DEF-17 | `demo/13-reinicio-sin-perdida.ps1` depende de `demo/_lib.ps1`, que nunca se versionó | Menor | Abierto | sin Jira |
+| DEF-18 | El ADR 0002 decía que las suscripciones del tópico no eran durables | Menor | Abierto (corregido en rama, sin mergear) | sin Jira |
+| DEF-19 | Campo mutable `intentos` en el bean `@Stateless` `ServicioDeUsuarios` (SonarCloud `java:S8983`, Critical) | Menor | Abierto | sin Jira |
+| DEF-20 | SQL armado por concatenación en `ReparacionDeEsquema` (SonarCloud `java:S2077`, vulnerabilidad) | Menor | Cerrado | PR #85 (SCRUM-146), commit `35abe6e` |
+| DEF-21 | Dos tests sin aserciones (SonarCloud `java:S2699`): no cuentan según la cátedra | Menor | Abierto (corregido en rama, sin mergear) | sin Jira |
 
 ## Detalle
 
@@ -180,6 +194,124 @@ conocido (condición G9).
   margen de 60 s cubren el caso general. Cierre propuesto: guardar el `inicioHold` en el `info` del
   timer y compararlo al vencer. Documentado en [ADR 0001](adr/0001-estado-del-hold-en-la-fila-del-turno.md),
   "Qué cambiaríamos".
+
+### DEF-12 — El SDK de IA pasaba toda la API de JSON-B a Jackson · Mayor · Cerrado
+
+- **Reproducir:** desplegar el WAR con el SDK `anthropic-java` (SCRUM-144) sin el parámetro
+  `resteasy.preferJacksonOverJsonB` en `web.xml`, y mandar a la API un JSON roto o un `turnoId`
+  decimal.
+- **Esperado:** `400` en formato Problem Details y el mismo rechazo de tipos que antes (`JsonEstricto`).
+- **Obtenido:** al encontrar Jackson en el WAR, WildFly apagaba JSON-B en todo el deployment
+  (`WFLYRS0018`): un `turnoId` decimal se leía como entero, un JSON roto dejaba de responder Problem
+  Details y cambiaba el orden de los campos de las respuestas.
+- **Causa raíz:** el SDK trae Jackson como dependencia y WildFly prefiere Jackson si lo encuentra.
+  Ningún test unitario lo detecta; lo detectó el smoke test contra un despliegue real, antes del
+  merge.
+- **Evidencia:** commit `7793f1c` (PR #97): `web.xml` fija `resteasy.preferJacksonOverJsonB = false`.
+  [ADR 0011](adr/0011-gateway-de-ia-para-sugerir-especialidad.md), consecuencias negativas.
+
+### DEF-13 — Los tests del frontend de IA dependían de `sessionStorage` de Node 25 · Menor · Cerrado
+
+- **Reproducir:** correr `especialidad.test.tsx` con Node 22, la versión del CI.
+- **Esperado:** los mismos resultados que en la máquina del desarrollador.
+- **Obtenido:** los tests pasaban con Node 26 y fallaban en el CI del PR #97.
+- **Causa raíz:** `api()` lee la sesión de `sessionStorage`, que Node trae recién desde la versión
+  25. Los tests se escribieron con asistencia de IA y se verificaron solo en local.
+- **Evidencia:** commit `464e4e1`, "test(SCRUM-144): sessionStorage en memoria para los tests del
+  gateway de IA": el test arma un `sessionStorage` en memoria.
+
+### DEF-14 — Confiabilidad D de SonarCloud en el código nuevo de IA · Menor · Cerrado
+
+- **Reproducir:** análisis de SonarCloud del PR #97 antes de `5811b40`.
+- **Esperado:** rating A de confiabilidad en el código nuevo (Quality Gate, eje B).
+- **Obtenido:** confiabilidad D: un campo mutable en el bean `@Stateless` (`java:S8983`) y la
+  inyección por campo (`java:S6813`) en `ServicioDeIA` e `IAResource`.
+- **Causa raíz:** el limitador y el proveedor eran campos no `final` cargados por inyección de campo.
+- **Evidencia:** commit `5811b40`, "refactor(SCRUM-144): inyección por constructor en el gateway de
+  IA": los dos pasan a campos `final` cargados por constructor.
+
+### DEF-15 — El `docker-compose.yml` no definía `MEDICONECTA_JWT_SECRETO` · Bloqueante · Cerrado
+
+- **Reproducir:** `docker compose up --build` con el compose del commit `0f1b630` sobre `main`
+  posterior a SCRUM-145.
+- **Esperado:** WildFly sano y la API respondiendo.
+- **Obtenido:** el WAR no desplegaba: desde SCRUM-145 (`a70fbc4`), `TokenJwt` exige
+  `MEDICONECTA_JWT_SECRETO` de al menos 32 bytes, y WildFly nunca quedaba sano.
+- **Causa raíz:** el compose se armó antes de que llegara la autenticación JWT y la rama quedó
+  atrasada respecto de `main` (lo detectó el ensayo de G1 con `git grep -c JWT_SECRETO`).
+- **Evidencia:** commit `fb9369e`, antes del merge del PR #82: agrega la clave con un valor de demo y
+  `ANTHROPIC_API_KEY` vacía.
+
+### DEF-16 — `deploy/demo-circuit-breaker.sh` seguía usando HTTP Basic · Mayor · Abierto (corregido en rama)
+
+- **Reproducir:** `bash deploy/demo-circuit-breaker.sh` contra `main`.
+- **Esperado:** la demo del circuit breaker de video (17 correctas con `SERVER_LOG` definido, 15 sin él; documento final §8).
+- **Obtenido:** el script autentica con `curl -u` (HTTP Basic), y desde SCRUM-145 la API solo
+  acepta JWT: todos los pedidos autenticados responden 401.
+- **Causa raíz:** al migrar a JWT se actualizó `smoke-test.sh`, pero no este script.
+- **Workaround:** `deploy/smoke-test.sh --resiliencia` termina con el circuito de la pasarela.
+- **Evidencia:** en `main`, `deploy/demo-circuit-breaker.sh` usa `-u "$PROF"` y `-u "$PACI"`; en la
+  rama `chore/condiciones-g1-g9` pide un token a `/usuarios/login` y manda
+  `Authorization: Bearer`, igual que `smoke-test.sh`. Se cierra al mergear.
+
+### DEF-17 — `demo/13-reinicio-sin-perdida.ps1` depende de un archivo que no está en el repositorio · Menor · Abierto
+
+- **Reproducir:** correr `demo/13-reinicio-sin-perdida.ps1` desde un clon limpio.
+- **Esperado:** la prueba de que no se pierden mensajes con el servidor reiniciado.
+- **Obtenido:** el script carga `demo/_lib.ps1` (línea 7), que nunca se versionó
+  (`git log --all -- demo/_lib.ps1` no devuelve ningún commit), así que no corre.
+- **Causa raíz:** el script se agregó en el commit `2297c14` (SCRUM-136) sin su biblioteca.
+- **Impacto:** el guion de la demo final ya no lo usa; la misma prueba está en
+  `bash deploy/smoke-test.sh --reinicio`.
+- **Workaround:** usar `deploy/smoke-test.sh --reinicio`. Cierre propuesto: versionar `_lib.ps1` o
+  borrar el script.
+
+### DEF-18 — El ADR 0002 decía que las suscripciones del tópico no eran durables · Menor · Abierto (corregido en rama)
+
+- **Reproducir:** leer la consecuencia "Suscripciones no durables" del ADR 0002.
+- **Esperado:** que el ADR describa el código.
+- **Obtenido:** desde SCRUM-136 (PR #80, 28/11), `NotificacionMDB` y
+  `TurnoConfirmadoFacturacionMDB` declaran `subscriptionDurability=Durable`.
+- **Causa raíz:** la regla del índice de ADR es que un ADR no se reescribe, y nadie agregó la nota al
+  cambiar el código.
+- **Evidencia:** en la rama `chore/condiciones-g1-g9`, el
+  [ADR 0002](adr/0002-topico-para-avisar-cola-para-el-reclamo.md) tiene una "Nota (29/11/2026)" que
+  explica el cambio sin reescribir la decisión. Se cierra al mergear.
+
+### DEF-19 — Campo mutable en el bean `@Stateless` `ServicioDeUsuarios` · Menor · Abierto
+
+- **Reproducir:** análisis de SonarCloud sobre `main` (todo el código, no solo el código nuevo):
+  regla `java:S8983` en `usuarios/negocio/ServicioDeUsuarios.java:68`.
+- **Esperado:** sin campos de instancia mutables en un bean del pool (el PDF de la cátedra pide 0 bugs
+  Blocker/Critical en el análisis estático).
+- **Obtenido:** `private LimitadorDeIntentos intentos = LimitadorDeIntentos.COMPARTIDO;` no es `final`.
+- **Severidad:** SonarCloud lo clasifica como bug Critical. Con la escala de la cátedra es Menor: en
+  producción el campo nunca se reasigna (siempre apunta al limitador compartido); solo existe para que
+  `ServicioDeUsuariosLoginTest` inyecte un `@Spy`. No hay pérdida de datos ni falla explotable.
+- **Causa raíz:** costura de prueba por inyección de campo (Mockito `@InjectMocks`).
+- **Plan:** el mismo arreglo que se aplicó en `ServicioDeIA` (PR #97): campo `final` cargado por
+  constructor y pruebas que arman el servicio con su propio limitador. Toca todas las pruebas de
+  `ServicioDeUsuarios` que usan `@InjectMocks`, por eso no entró en esta corrección.
+
+### DEF-20 — SQL armado por concatenación en `ReparacionDeEsquema` · Menor · Cerrado
+
+- **Reproducir:** SonarCloud, regla `java:S2077`, `ReparacionDeEsquema.java:92` (`ALTER TABLE ... DROP
+  CONSTRAINT`).
+- **Análisis:** el nombre de la tabla sale de la constante `ESTADOS` del propio código, y el nombre de
+  la restricción sale del catálogo de PostgreSQL, escapado con comillas dobles. Ningún dato llega del
+  usuario: no hay inyección posible. DDL no admite parámetros enlazados para identificadores.
+- **Corrección:** aunque no era explotable, PR #85 (SCRUM-146, commit `35abe6e`) reemplazó la
+  concatenación por sentencias literales, así que SonarCloud deja de marcarlo.
+
+### DEF-21 — Dos tests sin aserciones · Menor · Abierto (corregido en rama)
+
+- **Reproducir:** SonarCloud, regla `java:S2699`, en
+  `ExpiradorDeHoldsTest.siElTemporizadorDelTurnoDesapareceAntesDeCancelarloNoFalla` y
+  `CompensacionDeCobroTest.unaFallaAlRegistrarElResultadoNoSalePorElObservador`.
+- **Esperado:** cada test verifica algo; la cátedra anula los tests sin aserciones.
+- **Obtenido:** ambos solo ejecutaban el método y pasaban si no saltaba una excepción.
+- **Corrección:** en la rama `chore/condiciones-g1-g9`, los dos usan `assertDoesNotThrow`, que es lo que
+  realmente prueban. Se cierra al mergear.
 
 ## Lecciones aprendidas (adelanto del Entregable #8)
 

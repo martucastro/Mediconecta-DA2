@@ -21,7 +21,7 @@ import jakarta.inject.Inject;
  * paciente del modelo pasa por aca, en este orden:
  *
  * 1. Entrada: los sintomas recortados, de 1 a MAXIMO_SINTOMAS caracteres.
- * 2. Limite por usuario: CONSULTAS consultas por ventana; despues, 429.
+ * 2. Limite por usuario: hasta mediconecta.ia.limite consultas por ventana (LIMITADOR_COMPARTIDO); despues, 429.
  * 3. Llamada al Adapter (ProveedorDeIA), que solo recibe el texto de los
  *    sintomas: ni nombre, ni DNI, ni email, ni id.
  * 4. Guardrail de salida: la respuesta se valida siempre (GuardrailDeSalida).
@@ -44,7 +44,7 @@ public class ServicioDeIA implements ServicioDeIALocal {
 
     // Compartido entre las instancias pooled. Maximo y ventana se leen al
     // desplegar: mediconecta.ia.limite (consultas) y mediconecta.ia.ventanaMin.
-    private static final LimitadorDeIntentos CONSULTAS = new LimitadorDeIntentos(
+    private static final LimitadorDeIntentos LIMITADOR_COMPARTIDO = new LimitadorDeIntentos(
             entero("mediconecta.ia.limite", 10),
             Duration.ofMinutes(entero("mediconecta.ia.ventanaMin", 10)));
 
@@ -57,7 +57,7 @@ public class ServicioDeIA implements ServicioDeIALocal {
 
     @Inject
     public ServicioDeIA(ProveedorDeIA proveedor) {
-        this(proveedor, CONSULTAS, null);
+        this(proveedor, LIMITADOR_COMPARTIDO, null);
     }
 
     // Para las pruebas: un limitador y un contexto de llamada propios.
