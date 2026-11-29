@@ -10,6 +10,7 @@
 // otra pestaña), el backend responde 412 en vez de actuar sobre un estado que
 // el paciente no vio.
 
+import { vencimientoDelHold } from './proximoTurno'
 import { type TurnoDTO } from './turnoEnHold'
 
 /**
@@ -55,4 +56,21 @@ export class ClavesDeIdempotencia {
  */
 export function encabezadoIfMatch(turno: Pick<TurnoDTO, 'version'>): Record<string, string> {
   return turno.version == null ? {} : { 'If-Match': `"${turno.version}"` }
+}
+
+/**
+ * Despues de un 412, si el turno releido sigue siendo un hold vigente del mismo
+ * paciente (DEF-22, SCRUM-386).
+ *
+ * Un 412 dice que la version cambio, no que el hold se perdio: el proceso que
+ * revalida la cobertura (SCRUM-146) ajusta el copago de un hold vigente y sube
+ * la version. En ese caso el paciente tiene que ver los datos nuevos y volver a
+ * confirmar, no perder la reserva. Solo si el turno ya no esta EN_HOLD, es de
+ * otro paciente o el hold vencio, se trata como antes: la reserva termino.
+ */
+export function holdSigueVigente(original: TurnoDTO, actual: TurnoDTO, ahora: number): boolean {
+  if (actual.estado !== 'EN_HOLD') return false
+  if (original.pacienteId != null && actual.pacienteId !== original.pacienteId) return false
+  const vence = vencimientoDelHold(actual)
+  return vence !== null && vence > ahora
 }
