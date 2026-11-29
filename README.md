@@ -398,7 +398,8 @@ Se crean solos en el primer arranque, desde
 | Correo | Rol | Variable de entorno |
 |---|---|---|
 | `admin@mediconecta.com` | ADMINISTRADOR | `MEDICONECTA_ADMIN_PASSWORD` |
-| `profesional@mediconecta.com` | PROFESIONAL | `MEDICONECTA_PROFESIONAL_PASSWORD` |
+| `profesional@mediconecta.com` | PROFESIONAL (Clínica médica) | `MEDICONECTA_PROFESIONAL_PASSWORD` |
+| `cardiologa@mediconecta.com` | PROFESIONAL (Cardiología) | `MEDICONECTA_PROFESIONAL_PASSWORD` |
 | `paciente@mediconecta.com` | PACIENTE | `MEDICONECTA_PACIENTE_PASSWORD` |
 
 Ninguna contraseña está escrita en el código. Cada una se toma de su variable de
@@ -413,6 +414,13 @@ usuarios, cambiar las variables no hace nada; hay que recrear la base.
 
 El correo del administrador también se puede cambiar, con
 `MEDICONECTA_ADMIN_EMAIL`.
+
+Los dos profesionales tienen especialidades distintas para que se vea el filtro
+de la sugerencia por IA (SCRUM-144). En una base sembrada antes de esa tarjeta
+no se crea la cardióloga: al desplegar, `profesional@mediconecta.com` queda con
+`CLINICA_MEDICA` si no tenía especialidad, y otro profesional lo da de alta el
+administrador con `POST /usuarios` y el campo opcional `"especialidad"` (por
+ejemplo `"CARDIOLOGIA"`).
 
 ---
 
@@ -537,6 +545,49 @@ $WILDFLY_HOME/bin/jboss-cli.sh --connect \
 
 O por la consola de administración: *Runtime → (tu servidor) → Messaging
 (ActiveMQ) → default → Queue → DLQ*.
+
+### Sugerencia de especialidad por IA (SCRUM-144)
+
+| Método | Ruta | Quién | Qué hace |
+|---|---|---|---|
+| `POST` | `/ia/especialidad` | paciente | Con `{"sintomas": "..."}` (de 1 a 1000 caracteres) sugiere una especialidad: `{"especialidad", "urgente", "explicacion", "fuente"}`, con `fuente` `IA` o `RESPALDO` |
+| `GET` | `/usuarios/profesionales?especialidad=CARDIOLOGIA` | público | Solo los profesionales de esa especialidad; sin el parámetro, todos, como siempre. Un valor desconocido da `400` |
+
+Las especialidades son `CLINICA_MEDICA`, `CARDIOLOGIA`, `DERMATOLOGIA`,
+`GASTROENTEROLOGIA`, `GINECOLOGIA`, `NEUROLOGIA`, `OFTALMOLOGIA`,
+`OTORRINOLARINGOLOGIA`, `PEDIATRIA`, `PSIQUIATRIA` y `TRAUMATOLOGIA`. El diseño
+del gateway está en el [ADR 0011](docs/adr/0011-gateway-de-ia-para-sugerir-especialidad.md).
+
+**Habilitar el modelo real.** El servidor llama a Claude solo si encuentra la
+variable de entorno `ANTHROPIC_API_KEY` al arrancar WildFly. Se define en la
+consola que lo arranca, como `MEDICONECTA_JWT_SECRETO`, y nunca va en el
+repositorio ni en un archivo versionado:
+
+```bash
+export ANTHROPIC_API_KEY=...   # Linux y macOS; set ANTHROPIC_API_KEY=... en Windows (cmd)
+```
+
+Sin la clave, la aplicación funciona en modo respaldo: cada sugerencia sale de
+un clasificador por palabras clave, con `"fuente": "RESPALDO"`. Lo mismo pasa si
+el modelo tarda más de 5 s, falla, se niega o devuelve algo fuera de la lista.
+
+Propiedades de sistema (se cambian con `jboss-cli`, como las de los otros
+sistemas externos):
+
+| Propiedad | Por defecto | Para qué |
+|---|---|---|
+| `mediconecta.ia.modelo` | `claude-opus-5-5` | Modelo que se consulta; se lee en cada llamada |
+| `mediconecta.ia.cb.umbral` | `3` | Fallas seguidas que abren el circuit breaker |
+| `mediconecta.ia.cb.abiertoMs` | `30000` | Cuánto queda abierto, en ms |
+| `mediconecta.ia.limite` | `10` | Consultas por paciente en cada ventana; después, `429` (se lee al desplegar) |
+| `mediconecta.ia.ventanaMin` | `10` | Duración de la ventana, en minutos (se lee al desplegar) |
+
+```bash
+$WILDFLY_HOME/bin/jboss-cli.sh --connect "/system-property=mediconecta.ia.modelo:add(value=claude-opus-5-5)"
+```
+
+Al modelo solo viaja el texto de los síntomas; no se guarda y el log registra
+solo la fuente, la especialidad y la latencia.
 
 ### Telemedicina
 

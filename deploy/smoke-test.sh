@@ -219,6 +219,15 @@ comprobar "admin consulta a cualquier usuario"        200 "$(codigo -H "Authoriz
 comprobar "admin con un id inexistente"               404 "$(codigo -H "Authorization: Bearer $ADMIN" "$BASE/usuarios/999999999")"
 comprobar "paciente con id inexistente tambien 403"   403 "$(codigo -H "Authorization: Bearer $PACI" "$BASE/usuarios/999999999")"
 comprobar "profesionales sigue siendo publico"        200 "$(codigo "$BASE/usuarios/profesionales")"
+# SCRUM-144: filtro por especialidad y sugerencia por IA. Con o sin
+# ANTHROPIC_API_KEY la respuesta tiene que ser una especialidad de la lista.
+comprobar "profesionales con especialidad desconocida" 400 "$(codigo "$BASE/usuarios/profesionales?especialidad=NINGUNA")"
+IA_JSON=(-H "Content-Type: application/json" -d '{"sintomas":"tengo palpitaciones"}')
+comprobar "paciente recibe una especialidad de la lista" "si" "$(curl -s -H "Authorization: Bearer $PACI" "${IA_JSON[@]}" "$BASE/ia/especialidad" \
+  | grep -Eq '"especialidad":"(CLINICA_MEDICA|CARDIOLOGIA|DERMATOLOGIA|GASTROENTEROLOGIA|GINECOLOGIA|NEUROLOGIA|OFTALMOLOGIA|OTORRINOLARINGOLOGIA|PEDIATRIA|PSIQUIATRIA|TRAUMATOLOGIA)"' && echo si || echo no)"
+comprobar "IA con sintomas vacios"                    400 "$(codigo -H "Authorization: Bearer $PACI" -H "Content-Type: application/json" -d '{"sintomas":"  "}' "$BASE/ia/especialidad")"
+comprobar "profesional NO consulta a la IA"           403 "$(codigo -H "Authorization: Bearer $PROF" "${IA_JSON[@]}" "$BASE/ia/especialidad")"
+comprobar "anonimo NO consulta a la IA"               401 "$(codigo "${IA_JSON[@]}" "$BASE/ia/especialidad")"
 comprobar "el login sigue siendo publico"             200 "$(codigo -H "Content-Type: application/json" \
                                                              -d "{\"email\":\"$PACI_EMAIL\",\"contrasena\":\"$PACI_PASSWORD\"}" \
                                                              "$BASE/usuarios/login")"

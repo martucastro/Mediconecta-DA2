@@ -14,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.uade.da2.mediconecta.ProblemDetails;
 import ar.edu.uade.da2.mediconecta.comun.negocio.DatosInvalidosException;
+import ar.edu.uade.da2.mediconecta.usuarios.datos.Especialidad;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 import ar.edu.uade.da2.mediconecta.usuarios.negocio.ServicioDeUsuarios;
 import ar.edu.uade.da2.mediconecta.usuarios.negocio.TokenJwt;
@@ -102,5 +103,45 @@ class UsuariosResourceTest {
         assertEquals(404, cuerpo.get("status"));
         assertEquals("Usuario no encontrado.", cuerpo.get("detail"));
         assertEquals("Usuario no encontrado.", cuerpo.get("error"));
+    }
+
+    // ---- Profesionales y especialidad (SCRUM-144) ------------------------------
+
+    @Test
+    void profesionalesSinFiltroDevuelveLosMismosEnElMismoOrden() {
+        Usuario ana = new Usuario("Ana", "ana@test.com", "PROFESIONAL", "h");
+        ana.setId(1L);
+        Usuario bruno = new Usuario("Bruno", "bruno@test.com", "PROFESIONAL", "h");
+        bruno.setId(2L);
+        bruno.setEspecialidad(Especialidad.CARDIOLOGIA);
+        when(servicio.listarProfesionales(null)).thenReturn(java.util.List.of(ana, bruno));
+
+        java.util.List<ProfesionalDTO> lista = recurso.listarProfesionales(null);
+
+        assertEquals(java.util.List.of(1L, 2L), lista.stream().map(ProfesionalDTO::getId).toList());
+        assertEquals(java.util.Arrays.asList(null, Especialidad.CARDIOLOGIA),
+                lista.stream().map(ProfesionalDTO::getEspecialidad).toList());
+    }
+
+    @Test
+    void profesionalesPasaElFiltroAlServicio() {
+        when(servicio.listarProfesionales("PEDIATRIA")).thenReturn(java.util.List.of());
+
+        assertEquals(0, recurso.listarProfesionales("PEDIATRIA").size());
+    }
+
+    @Test
+    void registrarPasaLaEspecialidadAlServicio() {
+        RegistroUsuarioDTO datos = new RegistroUsuarioDTO();
+        datos.setNombre("Dra. Paz");
+        datos.setEmail("paz@a.com");
+        datos.setRol("PROFESIONAL");
+        datos.setContrasena("clave123");
+        datos.setEspecialidad("DERMATOLOGIA");
+        Usuario creado = new Usuario("Dra. Paz", "paz@a.com", "PROFESIONAL", "h");
+        when(servicio.registrarUsuario("Dra. Paz", "paz@a.com", "PROFESIONAL", "clave123", "DERMATOLOGIA"))
+                .thenReturn(creado);
+
+        assertEquals(201, recurso.registrar(datos).getStatus());
     }
 }

@@ -45,6 +45,17 @@
             <artifactId>nimbus-jose-jwt</artifactId>
             <version>10.10</version>
         </dependency>
+        <!--
+          SDK oficial de Claude (SCRUM-144, ADR 0011). WildFly no lo trae: va
+          en WEB-INF/lib con sus dependencias (OkHttp, Kotlin, Jackson). Lo usa
+          unicamente ProveedorDeIAClaude; sin ANTHROPIC_API_KEY ni se construye
+          el cliente.
+        -->
+        <dependency>
+            <groupId>com.anthropic</groupId>
+            <artifactId>anthropic-java</artifactId>
+            <version>3.14.0</version>
+        </dependency>
         <!-- Pruebas de unidad de la capa de negocio: el contenedor se reemplaza
              por dobles de Mockito, asi que no hace falta WildFly para correrlas. -->
         <dependency>
