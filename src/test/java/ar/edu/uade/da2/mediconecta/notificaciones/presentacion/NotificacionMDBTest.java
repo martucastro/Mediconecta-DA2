@@ -161,4 +161,10 @@ class NotificacionMDBTest {
 
         assertThrows(IllegalStateException.class, () -> mdb.onMessage(mapa));
     }
+
+    // Sin el constructor publico sin argumentos WildFly no despliega el MDB (WFLYEJB0127).
+    @Test
+    void tieneElConstructorPublicoSinArgumentosQuePideElContenedor() {
+        assertDoesNotThrow(() -> NotificacionMDB.class.getConstructor().newInstance());
+    }
 }

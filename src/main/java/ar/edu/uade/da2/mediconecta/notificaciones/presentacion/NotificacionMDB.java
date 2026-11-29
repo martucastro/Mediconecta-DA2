@@ -63,6 +63,12 @@ public class NotificacionMDB implements MessageListener {
         this.servicio = servicio;
     }
 
+    // El EJB y WildFly (WFLYEJB0127) exigen un constructor publico sin argumentos;
+    // la instancia real la arma CDI (Weld) con el constructor @Inject.
+    public NotificacionMDB() {
+        this(null);
+    }
+
     @Override
     public void onMessage(Message mensaje) {
         if (!(mensaje instanceof MapMessage)) {

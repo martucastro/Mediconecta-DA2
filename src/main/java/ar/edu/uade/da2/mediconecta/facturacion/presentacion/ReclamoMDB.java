@@ -46,6 +46,12 @@ public class ReclamoMDB implements MessageListener {
         this.servicio = servicio;
     }
 
+    // El EJB y WildFly (WFLYEJB0127) exigen un constructor publico sin argumentos;
+    // la instancia real la arma CDI (Weld) con el constructor @Inject.
+    public ReclamoMDB() {
+        this(null);
+    }
+
     @Override
     public void onMessage(Message mensaje) {
         Long reclamoId;

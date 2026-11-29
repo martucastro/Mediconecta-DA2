@@ -76,4 +76,10 @@ class ReclamoMDBTest {
 
         verify(servicio, never()).procesarReclamo(anyLong(), org.mockito.ArgumentMatchers.anyInt());
     }
+
+    // Sin el constructor publico sin argumentos WildFly no despliega el MDB (WFLYEJB0127).
+    @Test
+    void tieneElConstructorPublicoSinArgumentosQuePideElContenedor() {
+        assertDoesNotThrow(() -> ReclamoMDB.class.getConstructor().newInstance());
+    }
 }
