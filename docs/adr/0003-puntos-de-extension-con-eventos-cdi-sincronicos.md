@@ -1,6 +1,6 @@
 # ADR 0003: Puntos de extensión del turno con eventos CDI sincrónicos, no con JMS
 
-- **Estado:** Aceptada. Desde el [ADR 0005](0005-fallbacks-ante-sistemas-externos-caidos.md), un observador puede atrapar la caída de su sistema externo y degradar (cobertura pendiente, sala diferida) en vez de lanzarla; la regla de lanzar con rollback sigue valiendo para todo lo demás.
+- **Estado:** Aceptada. Desde el [ADR 0012](0012-fallbacks-ante-sistemas-externos-caidos.md), un observador puede atrapar la caída de su sistema externo y degradar (cobertura pendiente, sala diferida) en vez de lanzarla; la regla de lanzar con rollback sigue valiendo para todo lo demás.
 - **Fecha:** 2026-09-28 (decisión, SCRUM-94); registrada como ADR el 2026-11-17
 
 > **En una línea:** los pasos de otros componentes que deciden si una reserva, una confirmación o una cancelación ocurre se enganchan como observadores `@Observes` de eventos CDI. Los observadores son `@Transactional(MANDATORY)` y corren dentro de la transacción JTA del turno, así que su falla revierte todo. El precio es que el rollback no alcanza a los terceros por HTTP: de ahí el cobro huérfano.

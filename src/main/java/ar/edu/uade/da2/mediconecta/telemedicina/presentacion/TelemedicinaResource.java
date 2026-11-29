@@ -1,7 +1,6 @@
 package ar.edu.uade.da2.mediconecta.telemedicina.presentacion;
 
-import java.util.Map;
-
+import ar.edu.uade.da2.mediconecta.ProblemDetails;
 import ar.edu.uade.da2.mediconecta.telemedicina.datos.EstadoSesionVideo;
 import ar.edu.uade.da2.mediconecta.telemedicina.negocio.EnlaceDeSesion;
 import ar.edu.uade.da2.mediconecta.telemedicina.negocio.ServicioDeTelemedicinaLocal;
@@ -13,8 +12,10 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
 
 /**
  * Sala de video de un turno. Las dos operaciones devuelven solo el enlace de
@@ -27,6 +28,9 @@ public class TelemedicinaResource {
 
     @Inject
     private ServicioDeTelemedicinaLocal servicio;
+
+    @Context
+    private UriInfo uriInfo;
 
     /**
      * Crea la sala del turno (o devuelve la que ya tiene) y responde con el
@@ -53,10 +57,9 @@ public class TelemedicinaResource {
     public Response obtenerEnlace(@PathParam("turnoId") Long turnoId) {
         EnlaceDeSesion enlace = servicio.obtenerEnlace(turnoId);
         if (enlace == null) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .entity(Map.of("error", "El turno " + turnoId + " no tiene sala de video."))
-                    .type(MediaType.APPLICATION_JSON)
-                    .build();
+            return ProblemDetails.respuesta(Response.Status.NOT_FOUND,
+                    "El turno " + turnoId + " no tiene sala de video.",
+                    ProblemDetails.instanciaDe(uriInfo));
         }
         return Response.ok(new EnlaceSesionDTO(enlace)).build();
     }

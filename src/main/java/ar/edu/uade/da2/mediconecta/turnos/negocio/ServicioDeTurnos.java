@@ -281,10 +281,7 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
         if (turno == null) {
             throw new DatosInvalidosException("No existe el turno " + turnoId);
         }
-        if (turno.getEstado() != EstadoTurno.DISPONIBLE) {
-            throw new ConflictoDeNegocioException(
-                    "El turno ya no está disponible: está " + enPalabras(turno.getEstado()));
-        }
+        turno.verificarReservable();
         // La agenda todavia lista franjas DISPONIBLE ya pasadas; reservarlas no.
         if (turno.getFechaHora().isBefore(LocalDateTime.now())) {
             throw new ConflictoDeNegocioException("El turno ya pasó: no se puede reservar");
@@ -309,8 +306,7 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
         // retenerlo: si la cobertura rechaza, no queda ningun hold que liberar.
         eventoReserva.fire(new TurnoEnReserva(turno));
 
-        turno.setEstado(EstadoTurno.EN_HOLD);
-        turno.setInicioHold(LocalDateTime.now());
+        turno.reservar();
         turnoDAO.actualizar(turno);
 
         this.turnoEnCursoId = turnoId;
@@ -344,10 +340,7 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
             throw new DatosInvalidosException("No existe el turno " + turnoId);
         }
         verificarQueElHoldEsDelCaller(turno);
-        if (turno.getEstado() != EstadoTurno.EN_HOLD) {
-            throw new ConflictoDeNegocioException(
-                    "El turno no tiene una reserva vigente: está " + enPalabras(turno.getEstado()));
-        }
+        turno.verificarConfirmable();
         // El temporizador de ExpiradorDeHolds no es persistente: tras un
         // reinicio un hold vencido sigue EN_HOLD hasta el proximo barrido
         // (hasta 60 s). Sin este chequeo se podia confirmar en ese hueco.
@@ -370,7 +363,7 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
         // no tiene que dejar salas colgadas.
         eventoConfirmacion.fire(new TurnoEnConfirmacion(turno, tokenMedioDePago));
 
-        turno.setEstado(EstadoTurno.CONFIRMADO);
+        turno.confirmar();
         expirador.cancelar(turnoId);
         Turno confirmado = turnoDAO.actualizar(turno);
         publicarTurnoConfirmado(confirmado);
@@ -406,24 +399,9 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
             throw new DatosInvalidosException("No existe el turno " + turnoId);
         }
         verificarQueElHoldEsDelCaller(turno);
-        if (turno.getEstado() == EstadoTurno.DISPONIBLE
-                || turno.getEstado() == EstadoTurno.CANCELADO) {
-            throw new ConflictoDeNegocioException(
-                    "El turno no está reservado, no hay nada que cancelar");
-        }
 
-        // Liberar un hold devuelve el turno a la agenda, igual que cuando vence
-        // (ExpiradorDeHolds). Un turno confirmado queda CANCELADO y conserva al
-        // paciente: si lo soltara, el paciente perdia el turno de /mios y su
-        // pago REEMBOLSADO le daba 403. La franja no vuelve a la agenda: el
-        // profesional abre otra (abrirDisponibilidad ignora las CANCELADO).
         boolean confirmado = turno.getEstado() == EstadoTurno.CONFIRMADO;
-        if (confirmado) {
-            turno.setEstado(EstadoTurno.CANCELADO);
-        } else {
-            turno.setEstado(EstadoTurno.DISPONIBLE);
-            turno.liberar();
-        }
+        turno.cancelar();
 
         if (confirmado) {
             // Deshace lo que dejo la confirmacion, con el turno ya CANCELADO
@@ -483,15 +461,6 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
     // escriben como los lee una persona, no en ISO-8601 ni con el nombre del enum.
     private static final DateTimeFormatter FECHA_HORA_PARA_PERSONAS =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-
-    private static String enPalabras(EstadoTurno estado) {
-        return switch (estado) {
-            case DISPONIBLE -> "disponible";
-            case EN_HOLD -> "reservado";
-            case CONFIRMADO -> "confirmado";
-            case CANCELADO -> "cancelado";
-        };
-    }
 
     private Usuario usuarioAutenticado() {
         String email = contexto.getCallerPrincipal().getName();

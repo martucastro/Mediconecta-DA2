@@ -2,7 +2,6 @@ package ar.edu.uade.da2.mediconecta.obrassociales.presentacion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -14,6 +13,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import ar.edu.uade.da2.mediconecta.ProblemDetails;
 import ar.edu.uade.da2.mediconecta.comun.negocio.DatosInvalidosException;
 import ar.edu.uade.da2.mediconecta.obrassociales.datos.AfiliacionDePaciente;
 import ar.edu.uade.da2.mediconecta.obrassociales.negocio.ServicioDeObrasSocialesLocal;
@@ -71,15 +71,19 @@ class AfiliacionesResourceTest {
     }
 
     @Test
-    void miAfiliacionSinObraSocialEs404ConCuerpoJsonDeError() {
+    void miAfiliacionSinObraSocialEs404ComoProblemDetails() {
         when(servicio.obtenerMiAfiliacion()).thenReturn(null);
 
         Response respuesta = recurso.miAfiliacion();
 
         assertEquals(404, respuesta.getStatus());
-        assertEquals("application/json", respuesta.getMediaType().toString());
-        Map<?, ?> cuerpo = (Map<?, ?>) respuesta.getEntity();
-        assertTrue(cuerpo.get("error").toString().contains("obra social"));
+        assertEquals(ProblemDetails.CONTENT_TYPE, respuesta.getMediaType().toString());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> cuerpo = (Map<String, Object>) respuesta.getEntity();
+        assertEquals("Not Found", cuerpo.get("title"));
+        assertEquals(404, cuerpo.get("status"));
+        assertEquals("El paciente no tiene una obra social registrada.", cuerpo.get("detail"));
+        assertEquals("El paciente no tiene una obra social registrada.", cuerpo.get("error"));
     }
 
     private static void afiliacionEsperada(AfiliacionDTO dto) {

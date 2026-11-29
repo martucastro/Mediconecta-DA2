@@ -25,6 +25,7 @@ import ar.edu.uade.da2.mediconecta.comun.negocio.DatosInvalidosException;
 import ar.edu.uade.da2.mediconecta.pagos.datos.EstadoPago;
 import ar.edu.uade.da2.mediconecta.pagos.datos.Pago;
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
+import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoTestSupport;
 import ar.edu.uade.da2.mediconecta.turnos.datos.ModalidadTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
 import ar.edu.uade.da2.mediconecta.turnos.negocio.PuntosDeExtension;
@@ -150,7 +151,7 @@ class CobroAlConfirmarTest {
     private static Turno turno(Long id, BigDecimal copago) {
         Turno turno = new Turno(null, LocalDateTime.now().plusDays(1), ModalidadTurno.PRESENCIAL, null);
         turno.setId(id);
-        turno.setEstado(EstadoTurno.EN_HOLD);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.EN_HOLD);
         turno.setCopago(copago);
         return turno;
     }

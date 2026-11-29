@@ -6,6 +6,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.logging.Logger;
 
+import ar.edu.uade.da2.mediconecta.usuarios.datos.Especialidad;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 import ar.edu.uade.da2.mediconecta.usuarios.datos.UsuarioDAO;
 import jakarta.annotation.PostConstruct;
@@ -47,6 +48,8 @@ public class SeedDeUsuariosIniciales {
 
     private static final SecureRandom ALEATORIO = new SecureRandom();
 
+    static final String PROFESIONAL_DE_PRUEBA = "profesional@mediconecta.com";
+
     @Inject
     private UsuarioDAO usuarioDAO;
 
@@ -60,6 +63,7 @@ public class SeedDeUsuariosIniciales {
     public void sembrar() {
         if (!usuarioDAO.listarTodos().isEmpty()) {
             LOGGER.info("Seed inicial: ya hay usuarios cargados, no se siembra nada.");
+            completarEspecialidadDelProfesionalDePrueba();
             return;
         }
 
@@ -71,9 +75,13 @@ public class SeedDeUsuariosIniciales {
                 variableDeEntornoODefecto("MEDICONECTA_ADMIN_EMAIL", "admin@mediconecta.com"),
                 ServicioDeUsuarios.ROL_ADMINISTRADOR,
                 contrasenaDe("MEDICONECTA_ADMIN_PASSWORD", generadas));
-        crear("Profesional de prueba", "profesional@mediconecta.com",
-                ServicioDeUsuarios.ROL_PROFESIONAL,
-                contrasenaDe("MEDICONECTA_PROFESIONAL_PASSWORD", generadas));
+        // Dos especialidades distintas para que el filtro por especialidad
+        // (SCRUM-144) se vea en la demo. Comparten la contraseña de profesional.
+        String contrasenaProfesional = contrasenaDe("MEDICONECTA_PROFESIONAL_PASSWORD", generadas);
+        crear("Profesional de prueba", PROFESIONAL_DE_PRUEBA,
+                ServicioDeUsuarios.ROL_PROFESIONAL, contrasenaProfesional, Especialidad.CLINICA_MEDICA);
+        crear("Cardióloga de prueba", "cardiologa@mediconecta.com",
+                ServicioDeUsuarios.ROL_PROFESIONAL, contrasenaProfesional, Especialidad.CARDIOLOGIA);
         crear("Paciente de prueba", "paciente@mediconecta.com",
                 ServicioDeUsuarios.ROL_PACIENTE,
                 contrasenaDe("MEDICONECTA_PACIENTE_PASSWORD", generadas));
@@ -109,8 +117,30 @@ public class SeedDeUsuariosIniciales {
                 + System.lineSeparator() + "  " + String.join(System.lineSeparator() + "  ", generadas));
     }
 
+    /**
+     * Una base sembrada antes de SCRUM-144 tiene al profesional de prueba sin
+     * especialidad. Se le asigna CLINICA_MEDICA una sola vez (solo si sigue en
+     * null), para que la sugerencia de la IA tenga a quien filtrar. No crea
+     * usuarios: con la base ya cargada, otro profesional lo da de alta el
+     * administrador (POST /api/usuarios con "especialidad").
+     */
+    void completarEspecialidadDelProfesionalDePrueba() {
+        Usuario profesional = usuarioDAO.buscarPorEmail(PROFESIONAL_DE_PRUEBA);
+        if (profesional != null && profesional.getEspecialidad() == null
+                && ServicioDeUsuarios.ROL_PROFESIONAL.equals(profesional.getRol())) {
+            profesional.setEspecialidad(Especialidad.CLINICA_MEDICA);
+            LOGGER.info("Seed inicial: " + PROFESIONAL_DE_PRUEBA + " queda con especialidad CLINICA_MEDICA.");
+        }
+    }
+
     private void crear(String nombre, String email, String rol, String contrasenaPlana) {
+        crear(nombre, email, rol, contrasenaPlana, null);
+    }
+
+    private void crear(String nombre, String email, String rol, String contrasenaPlana,
+            Especialidad especialidad) {
         Usuario usuario = new Usuario(nombre, email, rol, PasswordUtil.hash(contrasenaPlana));
+        usuario.setEspecialidad(especialidad);
         usuarioDAO.guardar(usuario);
         LOGGER.info("Seed inicial: creado " + email + " con rol " + rol + ".");
     }

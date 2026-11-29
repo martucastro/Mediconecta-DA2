@@ -1,13 +1,13 @@
 package ar.edu.uade.da2.mediconecta;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 import ar.edu.uade.da2.mediconecta.pagos.negocio.PasarelaNoDisponibleException;
 import ar.edu.uade.da2.mediconecta.pagos.negocio.TurnoReservadoSinCobroException;
 
-import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.UriInfo;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 
@@ -20,13 +20,18 @@ import jakarta.ws.rs.ext.Provider;
 @Provider
 public class PasarelaNoDisponibleMapper implements ExceptionMapper<PasarelaNoDisponibleException> {
 
+    @Context
+    private UriInfo uriInfo;
+
     @Override
     public Response toResponse(PasarelaNoDisponibleException excepcion) {
+        String instancia = ProblemDetails.instanciaDe(uriInfo);
         if (excepcion instanceof TurnoReservadoSinCobroException sinCobro) {
             // Fallback de pagos (SCRUM-146): el turno sigue reservado y se ofrece
-            // reintentar. Mismo 502, con lo que el cliente necesita para hacerlo.
-            Map<String, Object> cuerpo = new LinkedHashMap<>();
-            cuerpo.put("error", sinCobro.getMessage());
+            // reintentar. Mismo 502 y mismo Problem Details, con lo que el cliente
+            // necesita para hacerlo.
+            Map<String, Object> cuerpo = ProblemDetails.cuerpo(Response.Status.BAD_GATEWAY,
+                    sinCobro.getMessage(), instancia);
             cuerpo.put("turnoId", sinCobro.getTurnoId());
             cuerpo.put("turnoReservado", true);
             cuerpo.put("cobrado", false);
@@ -37,12 +42,9 @@ public class PasarelaNoDisponibleMapper implements ExceptionMapper<PasarelaNoDis
             return Response.status(Response.Status.BAD_GATEWAY)
                     .header("Retry-After", "30")
                     .entity(cuerpo)
-                    .type(MediaType.APPLICATION_JSON)
+                    .type(ProblemDetails.CONTENT_TYPE)
                     .build();
         }
-        return Response.status(Response.Status.BAD_GATEWAY)
-                .entity(Map.of("error", excepcion.getMessage()))
-                .type(MediaType.APPLICATION_JSON)
-                .build();
+        return ProblemDetails.respuesta(Response.Status.BAD_GATEWAY, excepcion.getMessage(), instancia);
     }
 }

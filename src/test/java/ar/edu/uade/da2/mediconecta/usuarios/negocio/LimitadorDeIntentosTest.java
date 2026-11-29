@@ -76,4 +76,14 @@ class LimitadorDeIntentosTest {
             limitador.registrarFallo(email);
         }
     }
+
+    @Test
+    void conUnMaximoPropioBloqueaRecienAlLlegarAEse() {
+        LimitadorDeIntentos propio = new LimitadorDeIntentos(2, java.time.Duration.ofMinutes(10));
+
+        propio.registrarFallo("ana@test.com");
+        assertFalse(propio.estaBloqueado("ana@test.com"));
+        propio.registrarFallo("ana@test.com");
+        assertTrue(propio.estaBloqueado("ana@test.com"));
+    }
 }

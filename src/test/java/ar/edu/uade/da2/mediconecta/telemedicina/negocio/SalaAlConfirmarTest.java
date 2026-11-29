@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
+import ar.edu.uade.da2.mediconecta.turnos.datos.TurnoTestSupport;
 import ar.edu.uade.da2.mediconecta.turnos.datos.ModalidadTurno;
 import ar.edu.uade.da2.mediconecta.turnos.datos.Turno;
 import ar.edu.uade.da2.mediconecta.turnos.negocio.PuntosDeExtension;
@@ -71,7 +72,7 @@ class SalaAlConfirmarTest {
     private static Turno turno(Long id, ModalidadTurno modalidad) {
         Turno turno = new Turno(null, LocalDateTime.now().plusDays(1), modalidad, null);
         turno.setId(id);
-        turno.setEstado(EstadoTurno.EN_HOLD);
+        TurnoTestSupport.forzarEstado(turno, EstadoTurno.EN_HOLD);
         return turno;
     }
 }

@@ -22,7 +22,7 @@ import jakarta.transaction.Transactional.TxType;
  * reserva no se revierte (SCRUM-146): cotizarReserva devuelve una cobertura
  * pendiente de validación con el copago provisorio igual al arancel, y acá se
  * deja marcada en el turno para que RevalidadorDeCoberturas la complete cuando
- * el legado vuelva. Ver docs/adr/0005-fallbacks-ante-sistemas-externos-caidos.md.
+ * el legado vuelva. Ver docs/adr/0012-fallbacks-ante-sistemas-externos-caidos.md.
  */
 @ApplicationScoped
 public class CoberturaEnLaReserva {

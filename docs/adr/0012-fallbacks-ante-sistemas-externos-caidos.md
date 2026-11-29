@@ -1,4 +1,4 @@
-# ADR 0005: Fallbacks ante un sistema externo caído, uno por integración
+# ADR 0012: Fallbacks ante un sistema externo caído, uno por integración
 
 - **Estado:** Aceptada
 - **Fecha:** 2026-11-28 (SCRUM-146, tercer checkpoint)

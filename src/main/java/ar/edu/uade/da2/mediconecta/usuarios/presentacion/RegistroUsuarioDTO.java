@@ -6,6 +6,8 @@ public class RegistroUsuarioDTO {
     private String email;
     private String rol;
     private String contrasena;
+    // Opcional y solo para PROFESIONAL (SCRUM-144). Texto: lo valida el servicio.
+    private String especialidad;
 
     public String getNombre() {
         return nombre;
@@ -37,5 +39,13 @@ public class RegistroUsuarioDTO {
 
     public void setContrasena(String contrasena) {
         this.contrasena = contrasena;
+    }
+
+    public String getEspecialidad() {
+        return especialidad;
+    }
+
+    public void setEspecialidad(String especialidad) {
+        this.especialidad = especialidad;
     }
 }
