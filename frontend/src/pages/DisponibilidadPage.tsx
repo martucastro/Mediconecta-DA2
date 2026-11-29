@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../api'
+import { ClavesDeIdempotencia } from '../concurrencia'
 import { aDate, claveDelDia, formatearHora, inicioDelDia, parsearFechaHora, soloFuturos } from '../fechas'
 import { paginar } from '../paginado'
 import Paginador from './Paginador'
@@ -79,6 +80,9 @@ export default function DisponibilidadPage() {
   // en el proximo render, y dos clics seguidos llegan antes de que el boton
   // se deshabilite.
   const enviando = useRef(false)
+  // Idempotency-Key de la reserva (SCRUM-141): si se corta la red, reintentar
+  // la reserva del mismo turno manda la misma clave y no reserva dos veces.
+  const clavesDeReserva = useRef(new ClavesDeIdempotencia())
 
   useEffect(() => {
     api<ProfesionalDTO[]>('/usuarios/profesionales')
@@ -137,11 +141,14 @@ export default function DisponibilidadPage() {
     enviando.current = true
     setReservando(true)
     setError('')
+    const operacion = `reservar:${turnoSeleccionado.id}`
     try {
       const turno = await api<TurnoDTO>('/turnos', {
         method: 'POST',
+        headers: { 'Idempotency-Key': clavesDeReserva.current.para(operacion) },
         body: JSON.stringify({ turnoId: turnoSeleccionado.id }),
       })
+      clavesDeReserva.current.olvidar(operacion)
       guardarTurnoEnHold(turno)
       navigate('/hold')
       return

@@ -127,6 +127,8 @@ Cada patrón resuelve un problema concreto del sistema. Ninguno está "porque s�
 
 *Problema:* con un tercero caído, cada pedido esperaba el timeout completo con un hilo, una transacción y la fila del turno retenidos. *Por qué:* con el circuito abierto, el adaptador falla al instante con la misma excepción "no disponible", así que los mappers y los contratos HTTP no cambian. El tiempo abierto (10 s) es menor que la ventana de reintentos de la cola de reclamos (unos 30 s): un reclamo no agota sus intentos solo porque el circuito estaba abierto. *Por qué una clase propia y no `@CircuitBreaker` de MicroProfile Fault Tolerance:* el servidor arranca con `standalone-full.xml`, que no trae ese subsistema. Habilitarlo obligaba a cambiar la configuración del servidor de cada integrante, y la clase propia se prueba sin contenedor (`CircuitBreakerTest`).
 
+**Idempotency-Key y concurrencia optimista con ETag (SCRUM-141).** *Dónde:* `comun.idempotencia.ServicioDeIdempotencia`, con la tabla `claves_idempotencia`, en `POST /api/turnos` y `PUT /api/turnos/{id}/confirmar`; y `@Version` en `Turno`, que viaja como ETag en las respuestas de turnos. *Problema:* reservar y confirmar no son idempotentes. Si se corta la red, el paciente no sabe si el pedido llegó, y reintentar podía reservar de nuevo o cobrar el copago dos veces. Además, una pantalla desactualizada podía actuar sobre un turno que ya había cambiado: liberar desde `HoldPage` un turno recién confirmado en otra pestaña lo cancelaba. *Por qué:* con la clave, que genera el cliente, el servidor reconoce el reintento y devuelve la respuesta guardada sin ejecutar otra vez. El ETag con `If-Match` es el mecanismo de HTTP para "actuar solo si nadie cambió el recurso" (RFC 9110), y la versión ya la mantiene JPA. El detalle está en §6.
+
 ## 5. Estrategia de integración
 
 ### 5.1 Criterio síncrono o asincrónico
@@ -322,6 +324,9 @@ El evento se dispara antes de cambiar el estado. Ante cualquier falla, el turno 
 | La sala o el commit fallan **después** del cobro | 500 | `EN_HOLD`, sin sala | **Compensado:** `Pago` `REEMBOLSADO`, o `COMPENSACION_PENDIENTE` |
 | Falla de un suscriptor después del commit | Reentrega | `CONFIRMADO`, intacto | Nada sobre la confirmación |
 | Cancelar un `CONFIRMADO` con la pasarela caída | 502 | Sigue `CONFIRMADO`, reclamo sin cambios | Sin reembolso |
+| Reintento con la misma `Idempotency-Key` | La respuesta guardada, con `Idempotent-Replayed: true` | Sin cambios: no se vuelve a ejecutar | Sin un segundo cobro |
+| La misma `Idempotency-Key` con otro pedido | 422 | Sin cambios | Nada |
+| `If-Match` con una versión vieja al confirmar o cancelar | 412 | Sin cambios | Sin cobro ni reembolso |
 
 **El cobro huérfano, compensado (PR #72).** El rollback JTA alcanza a PostgreSQL y al `JMSContext`, pero no a una llamada HTTP ya completada. En la Entrega N.º 2, si la pasarela aprobaba y después fallaba la sala o el commit, el dinero quedaba cobrado. Ahora la compensación funciona así:
 
@@ -341,6 +346,28 @@ La compensación termina antes de que el paciente reciba la respuesta. Si reinte
 - Un intento fallido ya no devuelve a `PENDIENTE` un reclamo `ANULADO`.
 
 **La cancelación, reordenada.** Para un `CONFIRMADO`, `cancelarTurno` primero marca el turno `CANCELADO` y después dispara `TurnoEnCancelacion`: se anula el reclamo, se cierra la sala y, último, se reembolsa el copago. `reembolsarCopagoDelTurno` hace `flush` antes de llamar a la pasarela, así una falla al escribir sale antes de devolver el dinero. El reembolso confirmado se guarda en `REQUIRES_NEW`. Queda un límite: si el commit falla después del reembolso, el turno vuelve a `CONFIRMADO` con el pago ya `REEMBOLSADO`, y un reintento no reembolsa dos veces.
+
+**Reintentos seguros e `If-Match` (SCRUM-141).** Reservar y confirmar aceptan el encabezado `Idempotency-Key`. `ServicioDeIdempotencia.ejecutar` corre en una sola transacción, que es la misma de la operación:
+
+1. Busca la clave del usuario autenticado. Si ya existe con la misma huella, devuelve la respuesta guardada (estado, cuerpo y ETag) con `Idempotent-Replayed: true` y no ejecuta nada. Si existe con otra huella, responde 422.
+2. Si no existe, la inserta con `flush`, ejecuta la operación (`ServicioDeTurnos` se une a esa transacción) y guarda la respuesta en la misma fila.
+
+De ahí salen tres propiedades:
+
+- **Un error revierte también la clave.** Solo quedan guardadas las respuestas exitosas, y el reintento después de un error vuelve a ejecutar. Esa falla no dejó ningún efecto que haya que proteger.
+- **No hay una ventana entre "la operación se hizo" y "la clave se guardó".** Una caída del servidor no deja la reserva hecha y la clave sin registrar.
+- **Dos pedidos simultáneos con la misma clave no ejecutan los dos.** El segundo `INSERT` espera en el índice `UNIQUE (usuario, clave)` hasta que el primero termina, falla y responde 409. Su reintento ya encuentra la respuesta guardada.
+
+La huella es el SHA-256 de la operación y sus datos, incluido el token del medio de pago: alcanza para reconocer un pedido distinto y no deja el token en la base. Las claves se borran a las 24 horas, con un `@Schedule`. Como la operación corre dentro de una transacción que ya existe, el contenedor envuelve las excepciones de sistema de `ServicioDeTurnos` en `EJBTransactionRolledbackException`. El servicio desenvuelve el `EJBAccessException` para que "el turno es de otro paciente" siga respondiendo 403 y no 500.
+
+El control de versión funciona así:
+
+- **`@Version` en `Turno`.** La columna se declara `NOT NULL DEFAULT 0`, para que `hbm2ddl=update` complete los turnos existentes al agregarla.
+- **ETag `"<versión>"`.** Viaja en las respuestas de reservar, confirmar y cancelar, y en el nuevo `GET /api/turnos/{id}`. Ese GET solo lo pueden usar el paciente del turno, su profesional o un administrador; un turno inexistente responde igual que uno ajeno (403). Con `If-None-Match` responde 304 sin cuerpo, y lleva `Cache-Control: private, no-cache`.
+- **`If-Match` en confirmar y cancelar.** La versión se compara en el servicio con el lock de la fila ya tomado, así nadie puede cambiar el turno entre la comparación y el cambio. Va después de verificar que el turno es del caller, para que un 412 no revele que un turno ajeno cambió, y antes de mirar el estado. Si no coincide, responde 412 sin cambiar nada. `If-Match: *` y la ausencia del encabezado significan "sin precondición".
+- **`flush` antes de devolver el turno.** JPA incrementa la versión recién al hacer `flush`. Sin forzarlo, el ETag de la respuesta salía con la versión anterior y el `If-Match` siguiente del cliente fallaba siempre con 412.
+
+En el frontend, `concurrencia.ts` genera una clave por operación lógica (el turno y, al confirmar, el medio de pago) y la reusa en cada reintento hasta que sale bien. Si el paciente cambia el medio de pago, es otra operación y lleva otra clave, para no recibir 422. Confirmar y liberar mandan `If-Match` con la versión que trae el DTO, y `HoldPage` trata el 412 como un turno que cambió: venció y se liberó, o se confirmó o canceló en otra pestaña.
 
 **Demo de resiliencia (PR #60, #37 y #74).** `deploy/smoke-test.sh --resiliencia` y la carpeta `08` de Postman provocan cada falla con propiedades de sistema por `jboss-cli`, la muestran y la revierten:
 
@@ -420,8 +447,8 @@ Lo arma un único helper, `ProblemDetails`, que usan los mappers de excepción y
 
 | Suite | Herramienta | Resultado observado |
 |---|---|---|
-| Backend: fachadas, adaptadores (con faults simulados), observadores, MDB, mappers, simuladores y gateway de IA, sin contenedor ni red | JUnit 5 y Mockito (`mvn verify`) | **581 pruebas, 0 fallas**, en 63 clases |
-| SPA: API, fechas, paginado, historia, reclamos, próximo turno y panel de especialidad | Vitest | **77 pruebas** en 7 archivos |
+| Backend: fachadas, adaptadores (con faults simulados), observadores, MDB, mappers, simuladores, gateway de IA e idempotencia, sin contenedor ni red | JUnit 5 y Mockito (`mvn verify`) | **690 pruebas, 0 fallas**, en 74 clases |
+| SPA: API, fechas, paginado, historia, reclamos, próximo turno, panel de especialidad y concurrencia | Vitest | **83 pruebas** en 8 archivos |
 | `ServicioDeRecordatorios` | Jest | **27 pruebas** en 3 suites |
 | Cobertura de la capa de negocio (`*.negocio`), con gate 80/70 en el build | JaCoCo | **86,2 % de líneas** (1196/1387) y **86,5 % de ramas** (530/613); "All coverage checks have been met" |
 | Mutación, con gate del 60 % | PIT | **87 %**: 627 mutaciones, 543 muertas; test strength 94 % |
@@ -443,7 +470,9 @@ Las seis primeras filas salen de la corrida de CI `46315197306` sobre `main` en 
 | Recorridos de la SPA en un navegador headless | 8 de 8 |
 | `deploy/security-test.sh --zap` (SCRUM-153: inyección, XSS, mass assignment, SOAP malicioso, encabezados, incluido en la misma corrida que el baseline) | **76 correctas, 0 fallidas**; ZAP: **0 High, 9 WARN, 59 PASS** (detalle en §7) |
 
-**Integración real.** `deploy/smoke-test.sh` recorre la API desplegada. Cubre seguridad y roles, turnos y holds, SOAP, telemedicina, cobro al confirmar, mensajería (sondea, porque los MDB consumen después del commit), afiliaciones, el formato Problem Details de los errores y, con `--resiliencia`, las fallas controladas. La colección `postman/MediConecta-Demo.postman_collection.json` tiene 11 carpetas y 102 pedidos, del `00 - Setup` al `09 - ServicioDeObrasSociales`, con su entorno.
+La sección "Idempotency-Key y ETag" del smoke y la carpeta `10` de Postman (SCRUM-141) se agregaron después de esta verificación y todavía no se corrieron contra el servidor.
+
+**Integración real.** `deploy/smoke-test.sh` recorre la API desplegada. Cubre seguridad y roles, turnos y holds, SOAP, telemedicina, cobro al confirmar, mensajería (sondea, porque los MDB consumen después del commit), afiliaciones, el formato Problem Details de los errores, la idempotencia y los ETag (SCRUM-141) y, con `--resiliencia`, las fallas controladas. La colección `postman/MediConecta-Demo.postman_collection.json` tiene 12 carpetas y 126 pedidos, del `00 - Setup` al `10 - Idempotency-Key y ETag (SCRUM-141)`, con su entorno.
 
 **Revisión.** Los PR de código del sprint final pasaron una revisión automática antes del merge (§13). Los hallazgos que no bloqueaban quedaron registrados como trabajo futuro (§11).
 
@@ -530,7 +559,7 @@ Estos son los límites conocidos, todos documentados en el código, en los ADR o
 
 - **Temporizadores por instancia (ADR 0001).** El timer de un hold vive en la JVM que lo creó. Con un balanceador round-robin, la cancelación puede caer en la otra instancia, y el timer viejo sigue vivo: puede liberar antes de tiempo un hold nuevo del mismo turno. Solución: guardar `inicioHold` en el `info` del timer y compararlo al vencer. El estado del circuit breaker también es por instancia.
 - **Sin invalidación de sesión server-side (SCRUM-145, ADR 0005).** El JWT no tiene lista de revocación ni refresh token: cerrar sesión en el frontend borra el token del navegador, pero el token sigue siendo válido en el servidor hasta que vence por su cuenta. El vencimiento corto (60 minutos) es el único límite a cuánto dura un token filtrado.
-- **Sin clave de idempotencia hacia la pasarela.** Un pago `INCIERTO` se concilia a mano, y un reintento del paciente hace un cobro nuevo aunque el anterior se haya hecho. Una clave por intento de cobro lo resolvería.
+- **Sin clave de idempotencia hacia la pasarela.** Desde SCRUM-141, un reintento del paciente con la misma `Idempotency-Key` ya no vuelve a cobrar. Pero MediConecta no le manda una clave a la pasarela: un pago `INCIERTO` se concilia a mano, y una confirmación nueva, con otra clave, hace un cobro nuevo aunque el anterior se haya hecho. Una clave por intento de cobro hacia la pasarela lo resolvería.
 - **Mensajería por instancia.** Artemis está embebido en cada WildFly, así que con dos instancias las colas y el tópico no se comparten. Haría falta un broker externo o un clúster.
 - **Suscripciones durables huérfanas.** Los dos MDB del tópico usan suscripciones durables (SCRUM-136). Si se cambia un `clientId` o un `subscriptionName`, la suscripción anterior queda en el broker acumulando mensajes que nadie consume, y hay que borrarla a mano con jboss-cli.
 - **Recordatorios de turnos cancelados.** No existe un evento `TurnoCancelado`, así que un recordatorio se envía aunque el turno se haya cancelado. Además, `registrar` devuelve la primera coincidencia, la API de Node no tiene autenticación (escucha solo en `127.0.0.1`) y los dos stacks dependen de la misma zona horaria.
