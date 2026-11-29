@@ -8,32 +8,5 @@ package ar.edu.uade.da2.mediconecta.externos.video;
  * turno); el proveedor no lo interpreta. scheduledAt es la fecha y hora de la
  * consulta en ISO-8601, solo informativa.
  */
-public class SalaExternaRequest {
-
-    private String reference;
-    private String scheduledAt;
-
-    public SalaExternaRequest() {
-    }
-
-    public SalaExternaRequest(String reference, String scheduledAt) {
-        this.reference = reference;
-        this.scheduledAt = scheduledAt;
-    }
-
-    public String getReference() {
-        return reference;
-    }
-
-    public void setReference(String reference) {
-        this.reference = reference;
-    }
-
-    public String getScheduledAt() {
-        return scheduledAt;
-    }
-
-    public void setScheduledAt(String scheduledAt) {
-        this.scheduledAt = scheduledAt;
-    }
+public record SalaExternaRequest(String reference, String scheduledAt) {
 }

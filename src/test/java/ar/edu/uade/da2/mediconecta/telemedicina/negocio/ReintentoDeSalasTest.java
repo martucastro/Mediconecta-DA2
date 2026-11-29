@@ -1,6 +1,7 @@
 package ar.edu.uade.da2.mediconecta.telemedicina.negocio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -145,6 +146,62 @@ class ReintentoDeSalasTest {
         assertEquals(false, programacion.persistent());
         assertEquals(TransactionAttributeType.NOT_SUPPORTED,
                 metodo.getAnnotation(TransactionAttribute.class).value());
+    }
+
+    @Test
+    void unaSesionQueDejoDeEstarPendienteNoSePisa() {
+        // completarSiPendiente es un UPDATE condicional: si la sesion se cancelo
+        // mientras se pedia la sala, no escribe y no se cancela nada mas.
+        Turno turno = turno(5L, 1L, EstadoTurno.EN_HOLD);
+        when(sesionDAO.listarPendientes()).thenReturn(List.of(pendiente(5L, 1L)));
+        when(servicioDeTurnos.obtenerTurnoDelSistema(5L)).thenReturn(turno);
+        when(proveedor.crearSala(5L, turno.getFechaHora())).thenReturn(SALA);
+        when(sesionDAO.completarSiPendiente(5L, 1L, "sala-9", "https://video/sala-9#host",
+                "https://video/sala-9#guest")).thenReturn(false);
+
+        reintento.reintentarPendientes();
+
+        verify(sesionDAO).completarSiPendiente(5L, 1L, "sala-9", "https://video/sala-9#host",
+                "https://video/sala-9#guest");
+        verify(sesionDAO, never()).cancelarSiPendiente(anyLong());
+    }
+
+    @Test
+    void unErrorInesperadoConUnaSalaNoDetieneLasDemas() {
+        Turno primero = turno(5L, 1L, EstadoTurno.CONFIRMADO);
+        Turno segundo = turno(6L, 1L, EstadoTurno.CONFIRMADO);
+        when(sesionDAO.listarPendientes()).thenReturn(List.of(pendiente(5L, 1L), pendiente(6L, 1L)));
+        when(servicioDeTurnos.obtenerTurnoDelSistema(5L)).thenReturn(primero);
+        when(servicioDeTurnos.obtenerTurnoDelSistema(6L)).thenReturn(segundo);
+        when(proveedor.crearSala(5L, primero.getFechaHora())).thenThrow(new IllegalStateException("inesperado"));
+        when(proveedor.crearSala(6L, segundo.getFechaHora())).thenReturn(SALA);
+
+        reintento.reintentarPendientes();
+
+        verify(sesionDAO).completarSiPendiente(6L, 1L, "sala-9", "https://video/sala-9#host",
+                "https://video/sala-9#guest");
+        verify(sesionDAO, never()).cancelarSiPendiente(anyLong());
+    }
+
+    @Test
+    void unTurnoSinPacienteCancelaLaSalaPendiente() {
+        Turno liberado = turno(5L, 1L, EstadoTurno.CONFIRMADO);
+        liberado.setPaciente(null);
+        when(sesionDAO.listarPendientes()).thenReturn(List.of(pendiente(5L, 1L)));
+        when(servicioDeTurnos.obtenerTurnoDelSistema(5L)).thenReturn(liberado);
+
+        reintento.reintentarPendientes();
+
+        verify(sesionDAO).cancelarSiPendiente(5L);
+        verify(proveedor, never()).crearSala(anyLong(), any());
+    }
+
+    @Test
+    void elProxyDeCdiTieneUnConstructorSinArgumentosNoPrivado() throws Exception {
+        // Sin el, WildFly no puede armar la vista sin interfaz del EJB y el despliegue falla.
+        var constructor = ReintentoDeSalas.class.getDeclaredConstructor();
+        assertFalse(java.lang.reflect.Modifier.isPrivate(constructor.getModifiers()));
+        assertNotNull(new ReintentoDeSalas());
     }
 
     private static SesionVideo pendiente(Long turnoId, Long pacienteId) {

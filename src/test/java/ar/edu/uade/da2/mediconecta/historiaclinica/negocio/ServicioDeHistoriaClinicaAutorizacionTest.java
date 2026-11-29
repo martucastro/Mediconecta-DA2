@@ -17,9 +17,9 @@ import java.security.Principal;
 import java.util.List;
 import java.util.Set;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -58,8 +58,12 @@ class ServicioDeHistoriaClinicaAutorizacionTest {
     @Mock
     private SessionContext contexto;
 
-    @InjectMocks
     private ServicioDeHistoriaClinica servicio;
+
+    @BeforeEach
+    void construir() {
+        servicio = new ServicioDeHistoriaClinica(historiaDAO, entradaDAO, factory, servicioDeUsuarios, contexto);
+    }
 
     // ---- Autorizacion declarativa -------------------------------------------
 

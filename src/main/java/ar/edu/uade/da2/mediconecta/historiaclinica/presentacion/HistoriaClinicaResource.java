@@ -8,7 +8,6 @@ import ar.edu.uade.da2.mediconecta.historiaclinica.negocio.RegistrarConsultaDTO;
 import ar.edu.uade.da2.mediconecta.historiaclinica.negocio.ServicioDeHistoriaClinicaLocal;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -40,11 +39,20 @@ import jakarta.ws.rs.core.UriInfo;
 @ApplicationScoped
 public class HistoriaClinicaResource {
 
-    @Inject
-    private ServicioDeHistoriaClinicaLocal servicio;
+    private final ServicioDeHistoriaClinicaLocal servicio;
 
     @Context
     private UriInfo uriInfo;
+
+    @Inject
+    public HistoriaClinicaResource(ServicioDeHistoriaClinicaLocal servicio) {
+        this.servicio = servicio;
+    }
+
+    // El proxy del alcance de aplicacion necesita un constructor sin argumentos; no atiende pedidos.
+    protected HistoriaClinicaResource() {
+        this(null);
+    }
 
     @POST
     @Path("/paciente/{pacienteId}")
@@ -77,7 +85,7 @@ public class HistoriaClinicaResource {
                                    NuevaEntradaDTO datos) {
         EntradaClinica entrada = servicio.agregarEntrada(pacienteId, datos);
         return Response.status(Response.Status.CREATED)
-                .entity(new EntradaClinicaDTO(entrada))
+                .entity(EntradaClinicaDTO.desde(entrada))
                 .build();
     }
 
@@ -99,8 +107,8 @@ public class HistoriaClinicaResource {
     public Response listarEntradas(@PathParam("pacienteId") Long pacienteId) {
         List<EntradaClinicaDTO> entradas = servicio.listarEntradas(pacienteId)
                 .stream()
-                .map(EntradaClinicaDTO::new)
-                .collect(Collectors.toList());
+                .map(EntradaClinicaDTO::desde)
+                .toList();
         return Response.ok(entradas).build();
     }
 }
