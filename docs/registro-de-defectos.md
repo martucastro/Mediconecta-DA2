@@ -31,10 +31,10 @@ conocido (condición G9).
 | **Total** | **1** | **2** | **9** | **9** | **21** |
 
 **Frente a los criterios de salida:** 0 bloqueantes abiertos, 0 críticos abiertos, 2 mayores
-abiertos (≤ 3, con workaround). Cumple. DEF-16 y DEF-18 ya están corregidos en la rama
+abiertos (≤ 3, con workaround). Cumple. DEF-16, DEF-18 y DEF-21 ya están corregidos en la rama
 `chore/condiciones-g1-g9`, pero se cuentan como abiertos hasta que lleguen a `main`.
 
-DEF-12 a DEF-18 se registraron el 29/11/2026. Salvo DEF-17, se encontraron y corrigieron ese mismo
+DEF-12 a DEF-21 se registraron el 29/11/2026. Salvo DEF-17 y DEF-19, se encontraron y corrigieron ese mismo
 día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del merge de su PR.
 
 ## Tabla
@@ -245,7 +245,7 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 ### DEF-16 — `deploy/demo-circuit-breaker.sh` seguía usando HTTP Basic · Mayor · Abierto (corregido en rama)
 
 - **Reproducir:** `bash deploy/demo-circuit-breaker.sh` contra `main`.
-- **Esperado:** la demo del circuit breaker de video (17 correctas, documento final §8).
+- **Esperado:** la demo del circuit breaker de video (17 correctas con `SERVER_LOG` definido, 15 sin él; documento final §8).
 - **Obtenido:** el script autentica con `curl -u` (HTTP Basic), y desde SCRUM-145 la API solo
   acepta JWT: todos los pedidos autenticados responden 401.
 - **Causa raíz:** al migrar a JWT se actualizó `smoke-test.sh`, pero no este script.

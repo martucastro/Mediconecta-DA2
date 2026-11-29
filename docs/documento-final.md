@@ -468,7 +468,7 @@ El modelo tiene límites:
 
 En máquinas separadas, los números serían algo distintos.
 
-**Después de esas corridas.** La tabla de verificación en ejecución es del build `fe1495e`. Con la autenticación JWT (SCRUM-145) llegaron cambios que esa tabla no refleja: `deploy/demo-circuit-breaker.sh` seguía autenticando con HTTP Basic y en `main` responde 401 (DEF-16 del registro de defectos, corregido en una rama todavía sin mergear). El despliegue del PR #97 (IA) registró, según su descripción, 146 correctas y 0 fallidas en el smoke test. El arranque con `docker compose up --build` (PR #82) todavía no tiene una corrida cronometrada registrada (condición G1 en el [ensayo de G1 a G9](ensayo-condiciones-g1-g9.md)).
+**Después de esas corridas.** La tabla de verificación en ejecución es del build `fe1495e`. Con la autenticación JWT (SCRUM-145) llegaron cambios que esa tabla no refleja: `deploy/demo-circuit-breaker.sh` seguía autenticando con HTTP Basic y respondía 401 (DEF-16 del registro de defectos). Ya pasado a JWT, el 29/11 dio 15 correctas y 0 fallidas contra `docker compose`: son las 17 de la tabla menos los dos chequeos del log del servidor, que solo corren si se define `SERVER_LOG`. El despliegue del PR #97 (IA) registró, según su descripción, 146 correctas y 0 fallidas en el smoke test. El arranque con `docker compose up --build` (PR #82) quedó con todos los servicios sanos en 116 s en una corrida manual del 29/11, con imágenes base ya descargadas (condición G1 en el [ensayo de G1 a G9](ensayo-condiciones-g1-g9.md)).
 
 ## 9. Desafíos opcionales
 

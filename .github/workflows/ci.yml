@@ -20,10 +20,11 @@ jobs:
 
       # Condición G6: sin secretos en todo el historial. Reglas por defecto de gitleaks
       # y la allowlist de valores de demo de .gitleaks.toml; cualquier hallazgo corta el CI.
+      # Imagen v8.30.1 fijada por digest; el repo se monta de solo lectura.
       - name: Secretos en el historial (gitleaks)
         run: >
-          docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/repo
-          zricethezav/gitleaks:v8.30.1
+          docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/repo:ro
+          zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
           git /repo --log-opts="--all" --config /repo/.gitleaks.toml --redact --no-banner
 
       - name: Configurar JDK 21

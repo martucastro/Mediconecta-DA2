@@ -149,7 +149,7 @@ numeración era incorrecta y se corrigió al contrastarla con el PDF.
   - Abiertos (9): la épica SCRUM-56 "Mensajeria asincronica (checkpoint 19/10)", sin responsable, en
     "Por hacer"; SCRUM-115 (defensa) y SCRUM-150 (gitleaks) "En curso"; SCRUM-73, SCRUM-141,
     SCRUM-146, SCRUM-149 y SCRUM-152 "En revisión"; SCRUM-155 (UI) "Por hacer".
-  - No se verificó si los casos de prueba y los defectos (DEF-01 a DEF-18) están cargados en Jira
+  - No se verificó si los casos de prueba y los defectos (DEF-01 a DEF-21) están cargados en Jira
     con estado, responsable y vínculo a la HU. El registro de defectos cita PR y commits, no issues de
     Jira, en la mayoría de los casos.
 - **Estado:** NO VERIFICADO.
@@ -167,10 +167,11 @@ numeración era incorrecta y se corrigió al contrastarla con el PDF.
 - **Evidencia hoy:**
   - `docker run --rm -v "$PWD":/repo:ro zricethezav/gitleaks:v8.30.1 git /repo --log-opts="--all" --config /repo/.gitleaks.toml --redact --no-banner`,
     corrido el 29/11 en la rama `chore/condiciones-g1-g9`: "270 commits scanned", "no leaks found".
-  - `.gitleaks.toml` usa las reglas por defecto y una sola allowlist con tres valores de demo
+  - `.gitleaks.toml` usa las reglas por defecto y una sola allowlist con cuatro valores de demo
     documentados: `cambiar123` (contraseña de los usuarios del seed), el valor de ejemplo de
-    `MEDICONECTA_JWT_SECRETO` y `admin@mediconecta.com:mal` (credencial incorrecta a propósito de
-    una versión anterior del smoke test).
+    `MEDICONECTA_JWT_SECRETO`, `admin@mediconecta.com:mal` (credencial incorrecta a propósito de
+    una versión anterior del smoke test) y `esto-no-es-un-jwt` (token alterado a propósito con el
+    que el guion de la demo muestra el 401).
   - El paso "Secretos en el historial (gitleaks)" del CI y el `.gitleaks.toml` están en esta rama,
     todavía sin mergear: `git show origin/main:.github/workflows/ci.yml | grep -ci gitleaks` da 0.
 - **Estado:** PARCIAL. El escaneo está limpio; falta que corra en el CI de `main`.
@@ -218,7 +219,7 @@ numeración era incorrecta y se corrigió al contrastarla con el PDF.
 - **Cómo se cumple el 07/12:** el [registro de defectos](registro-de-defectos.md) incluye todo defecto
   conocido; el documento final, el plan de pruebas §8 y este ensayo muestran lo que cumple y lo que
   no, con cifras tomadas de corridas reales.
-- **Evidencia hoy:** el registro suma los defectos encontrados el 29/11 (DEF-12 a DEF-18): el Jackson
+- **Evidencia hoy:** el registro suma los defectos encontrados el 29/11 (DEF-12 a DEF-21): el Jackson
   del SDK de IA, los tests del frontend que dependían de Node 25, la confiabilidad D de SonarCloud en
   el código nuevo de IA, el compose sin la clave JWT, la demo del circuit breaker con HTTP Basic, el
   script de demo que depende de un archivo que nunca se versionó y el ADR 0002 desactualizado. El

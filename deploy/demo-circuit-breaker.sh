@@ -71,6 +71,10 @@ curl -s -o /dev/null -H "Content-Type: application/json" \
      -d "{\"nombre\":\"Paciente demo\",\"email\":\"$OTRO_EMAIL\",\"rol\":\"PACIENTE\",\"contrasena\":\"cambiar123\"}" \
      "$BASE/usuarios"
 OTRO=$(token_de "$OTRO_EMAIL" cambiar123)
+if [ -z "$OTRO" ]; then
+  echo "No se pudo registrar o logear al paciente de la demo ($OTRO_EMAIL)."
+  exit 2
+fi
 TELE=$(nueva "$FECHA" TELEMEDICINA "")
 PRES=$(nueva "${FECHA%T*}T23:30:00" PRESENCIAL ',"consultorio":"101"')
 comprobar "reservar el turno de telemedicina" 200 "$(reservar "$PACI" "$TELE")"

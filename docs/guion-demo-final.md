@@ -168,7 +168,7 @@ bash deploy/smoke-test.sh --rapido --resiliencia
 
 Muestra el legado caído (503), el video caído (503) y, con el circuito de la pasarela abierto, que un token que aprueba también da 502 sin llamarla; en el log, `Circuit breaker '…': ABIERTO…` y después `…: CERRADO, el sistema externo volvio.` Como el smoke ensucia la base, correrlo al final del bloque o después de la demo principal.
 
-> **No usar hoy `deploy/demo-circuit-breaker.sh`:** todavía autentica con HTTP Basic (`curl -u`), así que contra el backend con JWT todos sus pedidos dan 401. Lo mismo pasa con `deploy/MediConecta.postman_collection.json` (la colección vieja). La de `postman/` ya usa JWT.
+> **`deploy/demo-circuit-breaker.sh` ya usa JWT** (DEF-16): con el sistema levantado con `docker compose`, `JBOSS_CLI` apunta a un script que ejecute `docker compose exec -T wildfly /opt/jboss/wildfly/bin/jboss-cli.sh "$@"`. El 29/11 dio 15 correctas y 0 fallidas (17 si además se define `SERVER_LOG`). La colección vieja `deploy/MediConecta.postman_collection.json` sigue con HTTP Basic y da 401: usar la de `postman/`, que ya usa JWT.
 
 Antes de seguir: `:read-children-names(child-type=system-property)` no debe listar ninguna propiedad de simulación.
 
