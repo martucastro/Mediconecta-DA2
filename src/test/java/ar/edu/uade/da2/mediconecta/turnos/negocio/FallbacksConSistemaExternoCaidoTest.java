@@ -22,7 +22,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -99,7 +98,6 @@ class FallbacksConSistemaExternoCaidoTest {
     @Mock
     private JMSProducer productor;
 
-    @InjectMocks
     private ServicioDeTurnos servicio;
 
     private final EventoSincronico<TurnoEnReserva> eventoReserva = new EventoSincronico<>();
@@ -113,9 +111,11 @@ class FallbacksConSistemaExternoCaidoTest {
     void preparar() throws Exception {
         paciente = usuario(1L, "paciente@mediconecta.com", ServicioDeUsuarios.ROL_PACIENTE);
         profesional = usuario(2L, "profesional@mediconecta.com", ServicioDeUsuarios.ROL_PROFESIONAL);
-        inyectar(servicio, "eventoReserva", eventoReserva);
-        inyectar(servicio, "eventoConfirmacion", eventoConfirmacion);
-        inyectar(servicio, "eventoCancelacion", eventoCancelacion);
+        servicio = new ServicioDeTurnos(turnoDAO, expirador, servicioDeUsuarios, eventoReserva,
+                eventoConfirmacion, eventoCancelacion, jmsContext);
+        // Los @Resource los inyecta el contenedor despues del constructor.
+        inyectar(servicio, "contexto", contexto);
+        inyectar(servicio, "topicoTurnoConfirmado", topicoTurnoConfirmado);
 
         Principal principal = paciente::getEmail;
         when(contexto.getCallerPrincipal()).thenReturn(principal);

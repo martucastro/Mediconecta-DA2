@@ -42,14 +42,25 @@ public class ServicioDeNotificaciones implements ServicioDeNotificacionesLocal {
     private static final DateTimeFormatter FORMATO_FECHA =
             DateTimeFormatter.ofPattern("dd/MM/yyyy 'a las' HH:mm");
 
-    @Inject
-    private NotificacionDAO notificacionDAO;
+    private final NotificacionDAO notificacionDAO;
 
-    @Inject
-    private ServicioDeUsuariosLocal servicioDeUsuarios;
+    private final ServicioDeUsuariosLocal servicioDeUsuarios;
 
     @Resource
     private SessionContext contexto;
+
+    @Inject
+    public ServicioDeNotificaciones(NotificacionDAO notificacionDAO, ServicioDeUsuariosLocal servicioDeUsuarios) {
+        this(notificacionDAO, servicioDeUsuarios, null);
+    }
+
+    // Para las pruebas: un contexto de llamada propio.
+    ServicioDeNotificaciones(NotificacionDAO notificacionDAO, ServicioDeUsuariosLocal servicioDeUsuarios,
+            SessionContext contexto) {
+        this.notificacionDAO = notificacionDAO;
+        this.servicioDeUsuarios = servicioDeUsuarios;
+        this.contexto = contexto;
+    }
 
     public void notificarTurnoConfirmado(Long turnoId, Long pacienteId, String fechaHora) {
         // JMS entrega "al menos una vez": el mismo evento puede llegar dos veces.

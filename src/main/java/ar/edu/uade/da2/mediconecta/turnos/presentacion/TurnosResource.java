@@ -35,8 +35,17 @@ public class TurnosResource {
     // incluso tras un restart del servidor, algo que @SessionScoped no daría por
     // sí solo. La expiración del hold la gestiona el contenedor a través de
     // ExpiradorDeHolds, que es un @Singleton con TimerService.
+    private final ServicioDeTurnosLocal servicio;
+
     @Inject
-    private ServicioDeTurnosLocal servicio;
+    public TurnosResource(ServicioDeTurnosLocal servicio) {
+        this.servicio = servicio;
+    }
+
+    // El proxy del alcance de request necesita un constructor sin argumentos; no atiende pedidos.
+    protected TurnosResource() {
+        this(null);
+    }
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)

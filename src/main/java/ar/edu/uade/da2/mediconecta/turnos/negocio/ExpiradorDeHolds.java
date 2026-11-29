@@ -66,14 +66,31 @@ public class ExpiradorDeHolds {
     @Resource
     private TimerService timerService;
 
-    @Inject
-    private TurnoDAO turnoDAO;
+    private final TurnoDAO turnoDAO;
 
     // De donde sale "ahora" para decidir que holds vencieron. En produccion es
     // el reloj del sistema; los tests lo reemplazan por un reloj fijo para que
-    // el limite del barrido no dependa de cuando corren (SCRUM-118). No lleva
-    // @Inject: no hay un productor CDI de Clock y no hace falta uno.
-    private Clock reloj = Clock.systemDefaultZone();
+    // el limite del barrido no dependa de cuando corren (SCRUM-118). No se
+    // inyecta: no hay un productor CDI de Clock y no hace falta uno.
+    private final Clock reloj;
+
+    @Inject
+    public ExpiradorDeHolds(TurnoDAO turnoDAO) {
+        this(turnoDAO, null, Clock.systemDefaultZone());
+    }
+
+    // La vista sin interfaz de un EJB es un proxy que extiende esta clase y
+    // necesita un constructor sin argumentos; no atiende llamadas.
+    protected ExpiradorDeHolds() {
+        this(null);
+    }
+
+    // Para las pruebas: un TimerService y un reloj propios.
+    ExpiradorDeHolds(TurnoDAO turnoDAO, TimerService timerService, Clock reloj) {
+        this.turnoDAO = turnoDAO;
+        this.timerService = timerService;
+        this.reloj = reloj;
+    }
 
     /**
      * Programa la liberacion automatica de un turno retenido.

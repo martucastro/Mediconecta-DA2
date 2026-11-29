@@ -26,7 +26,6 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -84,7 +83,6 @@ class ServicioDeTurnosTest {
     @Mock
     private JMSProducer productor;
 
-    @InjectMocks
     private ServicioDeTurnos servicio;
 
     private final EventoSincronico<TurnoEnReserva> eventoReserva = new EventoSincronico<>();
@@ -98,9 +96,11 @@ class ServicioDeTurnosTest {
     void preparar() throws Exception {
         paciente = usuario(1L, "paciente@mediconecta.com", ServicioDeUsuarios.ROL_PACIENTE);
         profesional = usuario(2L, "profesional@mediconecta.com", ServicioDeUsuarios.ROL_PROFESIONAL);
-        inyectar(servicio, "eventoReserva", eventoReserva);
-        inyectar(servicio, "eventoConfirmacion", eventoConfirmacion);
-        inyectar(servicio, "eventoCancelacion", eventoCancelacion);
+        servicio = new ServicioDeTurnos(turnoDAO, expirador, servicioDeUsuarios, eventoReserva,
+                eventoConfirmacion, eventoCancelacion, jmsContext);
+        // Los @Resource los inyecta el contenedor despues del constructor.
+        inyectar(servicio, "contexto", contexto);
+        inyectar(servicio, "topicoTurnoConfirmado", topicoTurnoConfirmado);
     }
 
     // ---- Modelo y apertura de franjas -----------------------------------------
@@ -742,6 +742,215 @@ class ServicioDeTurnosTest {
         turno.liberar();
 
         assertFalse(turno.isCoberturaPendiente());
+    }
+
+    // ---- Lecturas por la fachada ------------------------------------------------
+
+    @Test
+    void lasLecturasDelegaEnElDAOSinTocarElTurno() {
+        Turno turno = turnoDisponible(5L);
+        when(turnoDAO.listarDisponiblesPorProfesional(2L)).thenReturn(List.of(turno));
+        when(turnoDAO.buscarPorId(5L)).thenReturn(turno);
+        when(turnoDAO.buscarParaActualizar(5L)).thenReturn(turno);
+
+        assertEquals(List.of(turno), servicio.consultarDisponibilidad(2L));
+        assertSame(turno, servicio.obtenerTurno(5L));
+        assertSame(turno, servicio.obtenerTurnoParaActualizar(5L));
+        assertEquals(EstadoTurno.DISPONIBLE, turno.getEstado());
+    }
+
+    // ---- Validaciones de la franja ---------------------------------------------
+
+    @Test
+    void unaFranjaSinHorarioEsDatoInvalido() {
+        DatosInvalidosException e = assertThrows(DatosInvalidosException.class,
+                () -> servicio.abrirDisponibilidad(null, ModalidadTurno.PRESENCIAL, null));
+
+        assertEquals("Falta la fecha y hora de la franja", e.getMessage());
+        verify(turnoDAO, never()).guardar(any());
+    }
+
+    @Test
+    void unaFranjaEnElPasadoEsDatoInvalido() {
+        DatosInvalidosException e = assertThrows(DatosInvalidosException.class,
+                () -> servicio.abrirDisponibilidad(LocalDateTime.now().minusMinutes(1), null, null));
+
+        assertEquals("No se puede abrir una franja en el pasado", e.getMessage());
+        verify(turnoDAO, never()).guardar(any());
+    }
+
+    @Test
+    void unConsultorioEnBlancoEnTelemedicinaCuentaComoSinConsultorio() {
+        autenticadoComo(profesional);
+
+        Turno turno = servicio.abrirDisponibilidad(LocalDateTime.now().plusDays(1),
+                ModalidadTurno.TELEMEDICINA, "   ");
+
+        assertNull(turno.getConsultorio());
+        assertSame(profesional, turno.getProfesional());
+        verify(turnoDAO).guardar(turno);
+    }
+
+    @Test
+    void unConsultorioDeSesentaCaracteresEntraJusto() {
+        autenticadoComo(profesional);
+
+        Turno turno = servicio.abrirDisponibilidad(LocalDateTime.now().plusDays(1), null, "x".repeat(60));
+
+        assertEquals(60, turno.getConsultorio().length());
+        verify(turnoDAO).guardar(turno);
+    }
+
+    // ---- El estado se verifica antes de avisar a los observadores -----------------
+
+    @Test
+    void unTurnoNoReservableNoDisparaLaCoberturaNiCambiaDePaciente() {
+        Turno turno = turnoEnHold(14L, ModalidadTurno.PRESENCIAL);
+        Usuario otroPaciente = usuario(9L, "otro@mediconecta.com", ServicioDeUsuarios.ROL_PACIENTE);
+        autenticadoComo(otroPaciente);
+        when(turnoDAO.buscarParaActualizar(14L)).thenReturn(turno);
+
+        assertThrows(ConflictoDeNegocioException.class, () -> servicio.reservarTurno(14L));
+
+        assertTrue(eventoReserva.disparados().isEmpty());
+        assertSame(paciente, turno.getPaciente());
+    }
+
+    @Test
+    void unTurnoNoConfirmableNoDisparaElCobroNiLaSala() {
+        when(turnoDAO.buscarParaActualizar(32L)).thenReturn(turnoDisponible(32L));
+
+        assertThrows(ConflictoDeNegocioException.class, () -> servicio.confirmarTurno(32L, "tok_visa"));
+
+        assertTrue(eventoConfirmacion.disparados().isEmpty());
+        verify(expirador, never()).cancelar(any());
+    }
+
+    // ---- Turno inexistente -------------------------------------------------------
+
+    @Test
+    void reservarConfirmarOCancelarUnTurnoInexistenteEsDatoInvalido() {
+        autenticadoComo(paciente);
+
+        assertEquals("No existe el turno 99",
+                assertThrows(DatosInvalidosException.class, () -> servicio.reservarTurno(99L)).getMessage());
+        assertEquals("No existe el turno 99",
+                assertThrows(DatosInvalidosException.class, () -> servicio.confirmarTurno(99L)).getMessage());
+        assertEquals("No existe el turno 99",
+                assertThrows(DatosInvalidosException.class, () -> servicio.cancelarTurno(99L)).getMessage());
+        verify(turnoDAO, never()).actualizar(any());
+        verify(expirador, never()).cancelar(any());
+    }
+
+    // ---- Estado conversacional y caller ------------------------------------------
+
+    @Test
+    void laConversacionRecuerdaElTurnoQueRetuvo() {
+        assertNull(servicio.getTurnoEnCursoId());
+        Turno turno = turnoDisponible(5L);
+        prepararReserva(turno);
+
+        servicio.reservarTurno(5L);
+
+        assertEquals(5L, servicio.getTurnoEnCursoId());
+        verify(expirador).programar(5L, ExpiradorDeHolds.DURACION_HOLD_MS);
+    }
+
+    @Test
+    void unHoldSinInicioRegistradoCuentaComoVigente() {
+        Turno otro = turnoEnHold(6L, ModalidadTurno.PRESENCIAL);
+        otro.setInicioHold(null);
+        prepararReserva(turnoDisponible(5L));
+        when(turnoDAO.listarPorPaciente(paciente.getId())).thenReturn(List.of(otro));
+
+        assertThrows(ConflictoDeNegocioException.class, () -> servicio.reservarTurno(5L));
+        verify(expirador, never()).programar(anyLong(), anyLong());
+    }
+
+    @Test
+    void unCallerQueNoEstaEnLaBaseNoPasa() {
+        Principal principal = () -> "fantasma@mediconecta.com";
+        when(contexto.getCallerPrincipal()).thenReturn(principal);
+
+        EJBAccessException e = assertThrows(EJBAccessException.class, () -> servicio.misTurnos(null));
+
+        assertEquals("No se pudo resolver el usuario autenticado: fantasma@mediconecta.com", e.getMessage());
+        verify(turnoDAO, never()).listarPorPaciente(any());
+    }
+
+    @Test
+    void elAdministradorCancelaUnHoldAjenoSinResolverSuUsuario() {
+        Turno turno = turnoEnHold(5L, ModalidadTurno.PRESENCIAL);
+        when(turnoDAO.buscarParaActualizar(5L)).thenReturn(turno);
+        when(turnoDAO.actualizar(turno)).thenReturn(turno);
+        when(contexto.isCallerInRole(ServicioDeUsuarios.ROL_ADMINISTRADOR)).thenReturn(true);
+
+        Turno cancelado = servicio.cancelarTurno(5L);
+
+        assertEquals(EstadoTurno.DISPONIBLE, cancelado.getEstado());
+        assertNull(cancelado.getPaciente());
+        verify(servicioDeUsuarios, never()).obtenerPorEmail(any());
+        verify(expirador).cancelar(5L);
+    }
+
+    // ---- Publicacion de TurnoConfirmado ------------------------------------------
+
+    @Test
+    void siNoSePuedeArmarElMensajeLaConfirmacionFallaConErrorJms() throws Exception {
+        Turno turno = turnoEnHold(5L, ModalidadTurno.PRESENCIAL);
+        autenticadoComo(paciente);
+        when(turnoDAO.buscarParaActualizar(5L)).thenReturn(turno);
+        when(turnoDAO.actualizar(turno)).thenReturn(turno);
+        MapMessage mensaje = mock(MapMessage.class);
+        jakarta.jms.JMSException causa = new jakarta.jms.JMSException("sin memoria", "AMQ-1");
+        org.mockito.Mockito.doThrow(causa).when(mensaje).setLong("turnoId", 5L);
+        when(jmsContext.createMapMessage()).thenReturn(mensaje);
+
+        jakarta.jms.JMSRuntimeException e = assertThrows(jakarta.jms.JMSRuntimeException.class,
+                () -> servicio.confirmarTurno(5L));
+
+        assertEquals("sin memoria", e.getMessage());
+        assertEquals("AMQ-1", e.getErrorCode());
+        assertSame(causa, e.getCause());
+        verify(jmsContext, never()).createProducer();
+    }
+
+    @Test
+    void elMensajeLlevaLosIdsYLaFechaEnIso() throws Exception {
+        Turno turno = turnoEnHold(5L, ModalidadTurno.PRESENCIAL);
+        autenticadoComo(paciente);
+        when(turnoDAO.buscarParaActualizar(5L)).thenReturn(turno);
+        when(turnoDAO.actualizar(turno)).thenReturn(turno);
+        MapMessage mensaje = mock(MapMessage.class);
+        when(jmsContext.createMapMessage()).thenReturn(mensaje);
+        when(jmsContext.createProducer()).thenReturn(productor);
+
+        servicio.confirmarTurno(5L);
+
+        verify(mensaje).setLong("turnoId", 5L);
+        verify(mensaje).setLong("pacienteId", paciente.getId());
+        verify(mensaje).setLong("profesionalId", profesional.getId());
+        verify(mensaje).setString("fechaHora", turno.getFechaHora().toString());
+        verify(productor).send(topicoTurnoConfirmado, mensaje);
+    }
+
+    // ---- Ciclo de vida -------------------------------------------------------------
+
+    @Test
+    void elCicloDeVidaQuedaEnLaSalidaEstandar() {
+        java.io.PrintStream original = System.out;
+        java.io.ByteArrayOutputStream salida = new java.io.ByteArrayOutputStream();
+        System.setOut(new java.io.PrintStream(salida, true));
+        try {
+            servicio.iniciar();
+            servicio.finalizar();
+        } finally {
+            System.setOut(original);
+        }
+
+        String texto = salida.toString();
+        assertTrue(texto.contains("[ServicioDeTurnos] Instancia creada: " + servicio));
+        assertTrue(texto.contains("[ServicioDeTurnos] Instancia destruida: " + servicio));
     }
 
     // ---- helpers ---------------------------------------------------------------

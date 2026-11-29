@@ -23,10 +23,10 @@ import jakarta.ejb.EJBAccessException;
 import jakarta.ejb.EJBException;
 import jakarta.ejb.SessionContext;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -46,8 +46,12 @@ class ServicioDeNotificacionesTest {
     @Mock
     private ServicioDeUsuariosLocal servicioDeUsuarios;
 
-    @InjectMocks
     private ServicioDeNotificaciones servicio;
+
+    @BeforeEach
+    void preparar() {
+        servicio = new ServicioDeNotificaciones(notificacionDAO, servicioDeUsuarios, contexto);
+    }
 
     @Test
     void guardaElRegistroConElMensajeDelTurno() {
@@ -62,6 +66,18 @@ class ServicioDeNotificacionesTest {
         assertEquals(3L, guardada.getPacienteId());
         assertEquals("LOG", guardada.getCanal());
         assertEquals("Tu turno #7 quedo confirmado para el 20/10/2026 a las 10:00.", guardada.getMensaje());
+    }
+
+    @Test
+    void elConstructorDelContenedorNotificaSinContextoDeLlamada() {
+        // El MDB llama sin usuario: notificar no usa el SessionContext.
+        ServicioDeNotificaciones delContenedor = new ServicioDeNotificaciones(notificacionDAO, servicioDeUsuarios);
+
+        delContenedor.notificarTurnoConfirmado(8L, 3L, null);
+
+        ArgumentCaptor<Notificacion> captor = ArgumentCaptor.forClass(Notificacion.class);
+        verify(notificacionDAO).guardar(captor.capture());
+        assertEquals("Tu turno #8 quedo confirmado para el fecha sin informar.", captor.getValue().getMensaje());
     }
 
     @Test
