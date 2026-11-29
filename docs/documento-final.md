@@ -397,6 +397,7 @@ Lo arma un único helper, `ProblemDetails`, que usan los mappers de excepción y
 | Backend: fachadas, adaptadores (con faults simulados), observadores, MDB, mappers y simuladores, sin contenedor ni red | JUnit 5 y Mockito (`mvn test`) | **450 pruebas, 0 fallas**, en 53 clases (`main` en el commit `fe06185`) |
 | SPA: API, fechas, paginado, historia y reclamos | Vitest | **58 pruebas** en 6 archivos |
 | `ServicioDeRecordatorios` | Jest | **27 pruebas** en 3 suites |
+| Accesibilidad y responsive de la SPA (SCRUM-154): diez pantallas, en mobile y desktop | Lighthouse 12.8 y axe-core 4.14 (WCAG 2.2 AA) | **100** de accesibilidad en las diez pantallas; **0 violaciones** de axe y 0 elementos cortados a 360, 768 y 1280 px (`accesibilidad/README.md`) |
 
 **Verificación en ejecución** contra WildFly 41, con una base nueva y `main` en `fe1495e` (PR #74 y la verificación de integración):
 
