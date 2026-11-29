@@ -503,7 +503,7 @@ Evidencia: `EncabezadosDeSeguridadTest.elFiltroSeAplicaTambienALaDispatchError`;
 
 ---
 
-## Eje E: inteligencia artificial (10 %) (pendiente de merge del PR #97)
+## Eje E: inteligencia artificial (10 %)
 
 Todo este grupo describe la rama `feature/SCRUM-144-ia-especialidad` y su ADR 0011. En `main` no hay
 funcionalidad de IA.
