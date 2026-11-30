@@ -59,7 +59,7 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 | DEF-14 | Confiabilidad D de SonarCloud en el código nuevo de IA | Menor | Cerrado | PR #97 (SCRUM-144), commit `5811b40` |
 | DEF-15 | El `docker-compose.yml` no definía `MEDICONECTA_JWT_SECRETO`: el WAR no desplegaba | Bloqueante | Cerrado | PR #82 (SCRUM-148), commit `fb9369e` |
 | DEF-16 | `deploy/demo-circuit-breaker.sh` seguía usando HTTP Basic: 401 en todo | Mayor | Cerrado | PR #101 |
-| DEF-17 | `demo/13-reinicio-sin-perdida.ps1` depende de `demo/_lib.ps1`, que nunca se versionó | Menor | Abierto | sin Jira |
+| DEF-17 | `demo/13-reinicio-sin-perdida.ps1` depende de `demo/_lib.ps1`, que nunca se versionó | Menor | Cerrado | SCRUM-370 |
 | DEF-18 | El ADR 0002 decía que las suscripciones del tópico no eran durables | Menor | Cerrado | PR #101 |
 | DEF-19 | Campo mutable `intentos` en el bean `@Stateless` `ServicioDeUsuarios` (SonarCloud `java:S8983`, Critical) | Menor | Abierto | sin Jira |
 | DEF-20 | SQL armado por concatenación en `ReparacionDeEsquema` (SonarCloud `java:S2077`, vulnerabilidad) | Menor | Cerrado | PR #85 (SCRUM-146), commit `35abe6e` |
@@ -259,7 +259,7 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
   rama `chore/condiciones-g1-g9` pide un token a `/usuarios/login` y manda
   `Authorization: Bearer`, igual que `smoke-test.sh`. Se cierra al mergear.
 
-### DEF-17 — `demo/13-reinicio-sin-perdida.ps1` depende de un archivo que no está en el repositorio · Menor · Abierto
+### DEF-17 — `demo/13-reinicio-sin-perdida.ps1` depende de un archivo que no está en el repositorio · Menor · Cerrado (SCRUM-370)
 
 - **Reproducir:** correr `demo/13-reinicio-sin-perdida.ps1` desde un clon limpio.
 - **Esperado:** la prueba de que no se pierden mensajes con el servidor reiniciado.
@@ -268,8 +268,9 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 - **Causa raíz:** el script se agregó en el commit `2297c14` (SCRUM-136) sin su biblioteca.
 - **Impacto:** el guion de la demo final ya no lo usa; la misma prueba está en
   `bash deploy/smoke-test.sh --reinicio`.
-- **Workaround:** usar `deploy/smoke-test.sh --reinicio`. Cierre propuesto: versionar `_lib.ps1` o
-  borrar el script.
+- **Workaround:** usar `deploy/smoke-test.sh --reinicio`.
+- **Cierre:** se borró `demo/13-reinicio-sin-perdida.ps1` (SCRUM-370); la prueba queda en
+  `bash deploy/smoke-test.sh --reinicio`.
 
 ### DEF-18 — El ADR 0002 decía que las suscripciones del tópico no eran durables · Menor · Cerrado (PR #101)
 
