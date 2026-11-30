@@ -42,7 +42,9 @@ for usuario in admin@mediconecta.com profesional@mediconecta.com paciente@medico
   echo "=== Schemathesis como $rol"
   TOKEN="$(token_de "$usuario")"
   # shellcheck disable=SC2086
-  MSYS_NO_PATHCONV=1 docker run --rm $DOCKER_ARGS \
+  # -u: el contenedor escribe el reporte en un directorio del runner; con su
+  # usuario por defecto (otro uid) no tiene permiso.
+  MSYS_NO_PATHCONV=1 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp $DOCKER_ARGS \
     -v "$PWD/docs":/spec:ro -v "$PWD/$REPORTES":/reportes \
     "$IMAGEN" run /spec/openapi.yaml \
     --url "$API_URL" \
@@ -54,7 +56,10 @@ for usuario in admin@mediconecta.com profesional@mediconecta.com paciente@medico
     --workers 1 \
     --report junit --report-dir /reportes \
     || estado=1
-  mv "$REPORTES/junit.xml" "$REPORTES/schemathesis-$rol.xml" 2>/dev/null || true
+  # Schemathesis nombra el reporte junit-<fecha>.xml: se renombra por rol.
+  for r in "$REPORTES"/junit-*.xml; do
+    if [ -e "$r" ]; then mv "$r" "$REPORTES/schemathesis-$rol.xml"; fi
+  done
 done
 
 exit "$estado"
