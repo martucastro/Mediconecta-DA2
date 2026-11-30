@@ -218,7 +218,7 @@ ejecución salen del §8 del [documento final](documento-final.md) y de corridas
 | Brecha | Umbral de la cátedra | Estado | Plan |
 |---|---|---|---|
 | Build con un comando (`docker compose up` ≤ 15 min) | G1, eliminatorio | `docker-compose.yml` en `main` desde el PR #82 (29/11): `db`, `wildfly` y `recordatorios`. Falta registrar una corrida cronometrada desde un clon limpio con el smoke test en verde. | Cronometrarlo y dejar el resultado en el [ensayo de G1 a G9](ensayo-condiciones-g1-g9.md) |
-| Integración con Testcontainers | Base y broker reales en contenedor | La integración existe por `smoke-test.sh` pero no corre en CI ni usa Testcontainers para los DAO. | Testcontainers para los `*DAO` |
+| Integración con Testcontainers | Base y broker reales en contenedor | Broker cubierto: `NotificacionMDB`, `ReclamoMDB` y `TurnoConfirmadoFacturacionMDB` se prueban contra Artemis real en contenedor (`*MDBIntegracionTest`, corren con Failsafe en `mvn verify` y se saltean sin Docker). Faltan los `*DAO` con Testcontainers y la activación por `@ActivationConfigProperty`, que sigue en `smoke-test.sh`. | Testcontainers para los `*DAO` |
 | Pruebas de contrato | Validar contra OpenAPI/WSDL | El WSDL existe (`docs/obrasocial.wsdl`); falta validación automática de contrato. | Schemathesis (REST) / SoapUI (SOAP) |
 | Secretos / gitleaks en el CI | G6, eliminatorio | gitleaks v8.30.1 sobre todo el historial (270 commits): "no leaks found", con `.gitleaks.toml` (cuatro valores de demo documentados). El paso del CI está en la rama `chore/condiciones-g1-g9`, sin mergear; el `ci.yml` de `main` todavía no lo tiene (SCRUM-150, En curso). | Mergear el paso de gitleaks |
 
