@@ -25,7 +25,7 @@ Cuánto baja el p95 hay que medirlo. Sin PBKDF2 en cada pedido puede aparecer ot
 
 ### Resultado de la carga objetivo
 
-**Pendiente de medir.** La medición se corre contra el `docker compose` de SCRUM-148, una vez mergeado, así cualquiera la puede repetir:
+**Cumple.** Medido el 30/11/2026 contra el `docker compose` de SCRUM-148 (una instancia de WildFly), con el código de `main` del PR #111. Así se repite:
 
 ```bash
 docker compose up --build                          # en una terminal
@@ -35,7 +35,9 @@ k6 run --summary-export=load-tests/resultados/objetivo-50vus-5m.json \
 
 | Fecha | Entorno | VUs | Duración | disponibilidad p95 | reservar p95 | cancelar p95 | Iteraciones/s | Errores (%) | ¿Pasa? |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | 50 | 5 min | | | | | | |
+| 30/11/2026 | `docker compose` local, 1 nodo WildFly 41 + PostgreSQL 18; k6 en el mismo host (AMD Ryzen 9 8945HS, 16 hilos, 30 GB) | 50 | 5 min | 13,9 ms | 21,1 ms | 18,4 ms | 1365 | 0,00 % (0 de 1.241.014) | Sí |
+
+Reporte: [`resultados/objetivo-50vus-5m.json`](resultados/objetivo-50vus-5m.json) (`--summary-export` de k6). Checks: 100 % (2.068.105 de 2.068.105). El flujo completo (disponibilidad, reservar y cancelar) tuvo un p95 de 50 ms. Con JWT, PBKDF2 corre una sola vez por usuario en el login, y el p95 bajó de 1074 ms (medición 3, HTTP Basic) a unos 20 ms. Límite de la medición: k6 corre en la misma máquina que el sistema, sin latencia de red real.
 
 Para comparar contra los umbrales de SCRUM-119, se puede correr con `UMBRAL_P95_MS=1000`.
 
