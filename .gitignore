@@ -23,3 +23,8 @@ frontend/node_modules/
 e2e/node_modules/
 e2e/playwright-report/
 e2e/test-results/
+
+# Reporte del active scan autenticado de ZAP: sus requests llevan el JWT de
+# admin, asi que no se versiona (el baseline pasivo si, no se autentica).
+security/zap/zap-active-report.html
+security/zap/zap-active-report.json

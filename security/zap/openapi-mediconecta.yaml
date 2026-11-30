@@ -1,0 +1,245 @@
+openapi: 3.0.3
+info:
+  title: MediConecta API
+  version: "1.0"
+  description: >
+    Inventario de endpoints de la API REST de MediConecta para el active scan
+    autenticado de OWASP ZAP. No incluye los simuladores de sistemas externos
+    (/externo/*) ni /usuarios/login: el token se obtiene fuera de banda y se
+    inyecta por cabecera, para no disparar el limitador de intentos.
+servers:
+  - url: http://localhost:8080/mediconecta/api
+paths:
+  /usuarios:
+    get:
+      summary: Listar usuarios
+      responses:
+        "200": { description: OK }
+    post:
+      summary: Registrar usuario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nombre: { type: string, example: Zap Scanner }
+                email: { type: string, example: zap-scan@example.com }
+                rol: { type: string, example: PACIENTE }
+                contrasena: { type: string, example: Zap-12345 }
+                especialidad: { type: string, example: CLINICA }
+      responses:
+        "201": { description: Creado }
+  /usuarios/profesionales:
+    get:
+      summary: Listar profesionales
+      parameters:
+        - { name: especialidad, in: query, schema: { type: string }, example: CLINICA }
+      responses:
+        "200": { description: OK }
+  /usuarios/{id}:
+    get:
+      summary: Obtener usuario
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer }, example: 1 }
+      responses:
+        "200": { description: OK }
+  /turnos:
+    get:
+      summary: Disponibilidad por profesional
+      parameters:
+        - { name: profesionalId, in: query, schema: { type: integer }, example: 2 }
+      responses:
+        "200": { description: OK }
+    post:
+      summary: Reservar turno
+      parameters:
+        - { name: Idempotency-Key, in: header, schema: { type: string }, example: zap-scan-key }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                turnoId: { type: integer, example: 1 }
+      responses:
+        "201": { description: Reservado }
+  /turnos/mios:
+    get:
+      summary: Mis turnos
+      parameters:
+        - { name: fecha, in: query, schema: { type: string }, example: "2026-01-01" }
+      responses:
+        "200": { description: OK }
+  /turnos/disponibilidad:
+    post:
+      summary: Abrir disponibilidad
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fechaHora: { type: string, example: "2026-01-01T10:00:00" }
+                modalidad: { type: string, example: PRESENCIAL }
+                consultorio: { type: string, example: "A1" }
+      responses:
+        "201": { description: Creado }
+  /turnos/{id}:
+    get:
+      summary: Obtener turno
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer }, example: 1 }
+      responses:
+        "200": { description: OK }
+  /turnos/{id}/confirmar:
+    put:
+      summary: Confirmar turno
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer }, example: 1 }
+        - { name: If-Match, in: header, schema: { type: string }, example: "\"1\"" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tokenMedioDePago: { type: string, example: tok_visa_demo }
+      responses:
+        "200": { description: Confirmado }
+  /turnos/{id}/cancelar:
+    put:
+      summary: Cancelar turno
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer }, example: 1 }
+      responses:
+        "200": { description: Cancelado }
+  /notificaciones/mias:
+    get:
+      summary: Mis notificaciones
+      responses:
+        "200": { description: OK }
+  /afiliaciones:
+    post:
+      summary: Registrar afiliacion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pacienteId: { type: integer, example: 3 }
+                dni: { type: string, example: "30111222" }
+                numeroAfiliado: { type: string, example: "AF-0001" }
+      responses:
+        "201": { description: Creado }
+  /afiliaciones/mia:
+    get:
+      summary: Mi afiliacion
+      responses:
+        "200": { description: OK }
+  /historias/paciente/{pacienteId}:
+    get:
+      summary: Obtener historia
+      parameters:
+        - { name: pacienteId, in: path, required: true, schema: { type: integer }, example: 3 }
+      responses:
+        "200": { description: OK }
+    post:
+      summary: Crear historia
+      parameters:
+        - { name: pacienteId, in: path, required: true, schema: { type: integer }, example: 3 }
+      responses:
+        "201": { description: Creado }
+  /historias/paciente/{pacienteId}/entradas:
+    get:
+      summary: Listar entradas
+      parameters:
+        - { name: pacienteId, in: path, required: true, schema: { type: integer }, example: 3 }
+      responses:
+        "200": { description: OK }
+    post:
+      summary: Agregar entrada
+      parameters:
+        - { name: pacienteId, in: path, required: true, schema: { type: integer }, example: 3 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                descripcion: { type: string, example: Control de rutina }
+      responses:
+        "201": { description: Creado }
+  /historias/paciente/{pacienteId}/consultas:
+    post:
+      summary: Registrar consulta
+      parameters:
+        - { name: pacienteId, in: path, required: true, schema: { type: integer }, example: 3 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                motivo: { type: string, example: Dolor de cabeza }
+                diagnostico: { type: string, example: Cefalea tensional }
+      responses:
+        "201": { description: Creado }
+  /ia/especialidad:
+    post:
+      summary: Sugerir especialidad (IA)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sintomas: { type: string, example: Dolor de pecho y falta de aire }
+      responses:
+        "200": { description: OK }
+  /reclamos:
+    get:
+      summary: Listar reclamos
+      responses:
+        "200": { description: OK }
+  /pagos:
+    get:
+      summary: Listar pagos
+      responses:
+        "200": { description: OK }
+  /pagos/{id}:
+    get:
+      summary: Obtener pago
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer }, example: 1 }
+      responses:
+        "200": { description: OK }
+  /pagos/{id}/reembolso:
+    put:
+      summary: Reembolsar pago
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer }, example: 1 }
+      responses:
+        "200": { description: OK }
+  /telemedicina/turno/{turnoId}:
+    get:
+      summary: Datos de la sala de video
+      parameters:
+        - { name: turnoId, in: path, required: true, schema: { type: integer }, example: 1 }
+      responses:
+        "200": { description: OK }
+    post:
+      summary: Crear sala de video
+      parameters:
+        - { name: turnoId, in: path, required: true, schema: { type: integer }, example: 1 }
+      responses:
+        "201": { description: Creado }

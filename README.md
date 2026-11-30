@@ -374,9 +374,11 @@ bash deploy/security-test.sh
 | Opción | Qué hace |
 |---|---|
 | `--zap` | Además, corre un baseline de OWASP ZAP con Docker (`zaproxy/zap-stable`) contra la app sin autenticarse, y falla si el reporte tiene alguna alerta High. Deja el reporte HTML y JSON en `security/zap/`. Necesita Docker Desktop corriendo. |
+| `--zap-activo` | Active scan **autenticado**: ZAP ataca de verdad (inyecta payloads) los endpoints del OpenAPI `security/zap/openapi-mediconecta.yaml`, con el JWT de admin inyectado por cabecera, y falla si hay alguna alerta High. Ataca endpoints protegidos, así que ensucia la base: correrlo contra un entorno descartable (`docker compose up`), nunca producción. El reporte queda en `security/zap/zap-active-report.*` (ignorado por git: sus requests llevan el token). Necesita Docker Desktop. |
 
 ```bash
 bash deploy/security-test.sh --zap
+bash deploy/security-test.sh --zap-activo
 ```
 
 El baseline de ZAP no descubre la SPA ni la API JSON como lo haría un usuario

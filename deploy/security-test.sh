@@ -8,18 +8,26 @@
 # cuentas semilla (admin/profesional/paciente), para no acumular fallos
 # contra ellas y bloquearlas con el limitador de intentos (SCRUM-127).
 #
-#   bash deploy/security-test.sh [--zap]
+#   bash deploy/security-test.sh [--zap] [--zap-activo]
 #
-# --zap   Ademas de los casos de arriba, corre un baseline de OWASP ZAP contra
-#         la app con Docker (imagen zaproxy/zap-stable) y verifica que el
-#         reporte no tenga alertas High. Deja el reporte HTML y JSON en
-#         security/zap/. Necesita Docker Desktop corriendo; el objetivo se
-#         accede como host.docker.internal porque el contenedor no ve
-#         127.0.0.1 ni localhost del host.
+# --zap         Ademas de los casos de arriba, corre un baseline de OWASP ZAP
+#               (pasivo, sin autenticar) contra la app con Docker (imagen
+#               zaproxy/zap-stable) y verifica que el reporte no tenga alertas
+#               High. Deja el reporte HTML y JSON en security/zap/.
+# --zap-activo  Active scan AUTENTICADO: ZAP ataca de verdad (inyecta payloads)
+#               sobre los endpoints del OpenAPI security/zap/openapi-mediconecta.yaml,
+#               con el JWT de admin inyectado por cabecera. Verifica 0 alertas
+#               High. Ataca endpoints protegidos, asi que ensucia la base y
+#               puede disparar el limitador o el circuit breaker: correrlo
+#               contra un entorno descartable (docker compose up), nunca prod.
 #
-# Ningun token, contraseña ni hash se escribe en un archivo: ni en los
-# temporales de este script (se borran al terminar cada caso), ni en el
-# reporte de ZAP (el baseline no se autentica).
+# Ambos necesitan Docker Desktop corriendo; el objetivo se accede como
+# host.docker.internal porque el contenedor no ve 127.0.0.1 ni localhost.
+#
+# Ningun token, contraseña ni hash se escribe en el repo: los temporales de
+# este script se borran al terminar cada caso; el baseline no se autentica; y
+# el active scan pone el token en un archivo de propiedades en un temp fuera
+# del repo, borrado al salir, con el reporte activo ignorado por git.
 
 set -u
 BASE="${BASE:-http://127.0.0.1:8080/mediconecta/api}"
@@ -32,10 +40,12 @@ PACI_EMAIL="paciente@mediconecta.com"; PACI_PASSWORD="${MEDICONECTA_PACIENTE_PAS
 SUFIJO="$(date +%s)-$$"
 
 ZAP=no
+ZAP_ACTIVO=no
 for arg in "$@"; do
   case "$arg" in
     --zap) ZAP=si ;;
-    *) echo "Opcion desconocida: $arg (usar --zap)"; exit 2 ;;
+    --zap-activo) ZAP_ACTIVO=si ;;
+    *) echo "Opcion desconocida: $arg (usar --zap o --zap-activo)"; exit 2 ;;
   esac
 done
 
@@ -345,6 +355,49 @@ if [ "$ZAP" = "si" ]; then
     echo "  reporte: security/zap/zap-baseline-report.html"
   else
     printf "  FALLA %-56s %s\n" "ZAP genero el reporte JSON" "no (¿Docker Desktop esta corriendo?)"
+    fallos=$((fallos+1))
+  fi
+fi
+
+if [ "$ZAP_ACTIVO" = "si" ]; then
+  echo
+  echo "OWASP ZAP active scan autenticado (SCRUM-153)"
+  # zap-api-scan.py importa el OpenAPI y corre el active scanner (ataca) sobre
+  # cada endpoint. El token de admin se inyecta en toda request con la regla
+  # replacer: va en un archivo de propiedades en un temp FUERA del repo, para
+  # no escribir el JWT en el arbol del proyecto; se borra al salir. Se usa
+  # -configfile (y no -z con la config inline) para que el espacio de
+  # "Bearer <jwt>" no se parta al tokenizar las opciones de ZAP.
+  mkdir -p security/zap
+  HOST_OVERRIDE="http://host.docker.internal:8080"
+  AUTH_DIR="$(mktemp -d)"
+  trap 'rm -rf "$AUTH_DIR"' EXIT
+  PROP="$AUTH_DIR/zap-auth.prop"
+  {
+    echo "replacer.full_list(0).description=auth"
+    echo "replacer.full_list(0).enabled=true"
+    echo "replacer.full_list(0).matchtype=REQ_HEADER"
+    echo "replacer.full_list(0).matchstr=Authorization"
+    echo "replacer.full_list(0).regex=false"
+    echo "replacer.full_list(0).replacement=Bearer $ADMIN"
+  } > "$PROP"
+  chmod 600 "$PROP"
+  echo "  objetivo: $HOST_OVERRIDE (base /mediconecta/api del OpenAPI)"
+  echo "  (el active scan tarda varios minutos)"
+  MSYS_NO_PATHCONV=1 docker run --rm \
+    -v "$(pwd)/security/zap:/zap/wrk:rw" \
+    -v "$AUTH_DIR:/zap/auth:ro" \
+    -t zaproxy/zap-stable \
+    zap-api-scan.py -t /zap/wrk/openapi-mediconecta.yaml -f openapi \
+    -O "$HOST_OVERRIDE" -z "-configfile /zap/auth/zap-auth.prop" -I \
+    -r zap-active-report.html -J zap-active-report.json < /dev/null
+  REPORTE_ACTIVO="security/zap/zap-active-report.json"
+  if [ -f "$REPORTE_ACTIVO" ]; then
+    ALTAS=$(grep -o '"riskcode": *"3"' "$REPORTE_ACTIVO" | wc -l | tr -d ' ')
+    comprobar "ZAP active autenticado: 0 alertas High" 0 "$ALTAS"
+    echo "  reporte: security/zap/zap-active-report.html (ignorado por git: puede traer el token)"
+  else
+    printf "  FALLA %-56s %s\n" "ZAP genero el reporte activo" "no (¿Docker Desktop esta corriendo?)"
     fallos=$((fallos+1))
   fi
 fi
