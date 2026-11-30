@@ -171,7 +171,7 @@ Muestra el legado caído (la reserva sigue con la cobertura pendiente y confirma
 
 Antes de seguir: `:read-children-names(child-type=system-property)` no debe listar ninguna propiedad de simulación.
 
-Si preguntan por la pérdida de mensajes: `bash deploy/smoke-test.sh --rapido --reinicio` corta los dos consumidores del tópico, confirma un turno, hace `reload` de WildFly y comprueba que aparecen la notificación (una sola) y el reclamo. (`demo/13-reinicio-sin-perdida.ps1` depende de un `_lib.ps1` que no está en el repositorio: no usarlo.)
+Si preguntan por la pérdida de mensajes: `bash deploy/smoke-test.sh --rapido --reinicio` corta los dos consumidores del tópico, confirma un turno, hace `reload` de WildFly y comprueba que aparecen la notificación (una sola) y el reclamo.
 
 ### 2.5 Seguridad (unos 4 minutos) — D
 
