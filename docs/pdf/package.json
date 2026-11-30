@@ -1,0 +1,14 @@
+{
+  "name": "mediconecta-documento-pdf",
+  "private": true,
+  "description": "Genera docs/documento-final.pdf a partir de docs/documento-final.md",
+  "type": "module",
+  "scripts": {
+    "generar": "node generar.mjs"
+  },
+  "dependencies": {
+    "marked": "^15.0.0",
+    "mermaid": "^11.4.0",
+    "puppeteer-core": "^24.0.0"
+  }
+}

@@ -70,6 +70,11 @@ public class UsuariosResource {
     @Path("/{id}")
     @Produces(MediaType.APPLICATION_JSON)
     public Response obtener(@PathParam("id") Long id) {
+        // Un id en blanco llega como null: sin esta guarda, el EJB lo rechaza con
+        // "Identifier may not be null" y la API responde 500 en vez de 400.
+        if (id == null) {
+            throw new DatosInvalidosException("El id del usuario es obligatorio.");
+        }
         Usuario usuario = servicio.consultarUsuario(id);
         if (usuario == null) {
             return ProblemDetails.respuesta(Response.Status.NOT_FOUND, "Usuario no encontrado.",

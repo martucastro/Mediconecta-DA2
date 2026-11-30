@@ -613,7 +613,7 @@ sequenceDiagram
     SPA->>TurnosResource: POST /api/turnos { turnoId }
     TurnosResource->>ServicioDeTurnos: reservarTurno(turnoId)
     activate ServicioDeTurnos
-    Note over ServicioDeTurnos: TurnoDAO.buscarParaActualizar (lock pesimista); asigna el paciente
+    Note over ServicioDeTurnos: TurnoDAO.buscarParaActualizar (lock pesimista), asigna el paciente
     ServicioDeTurnos->>CoberturaEnLaReserva: fire TurnoEnReserva(turno) - evento CDI sincronico, misma tx
     activate CoberturaEnLaReserva
     CoberturaEnLaReserva->>ServicioDeObrasSociales: cotizarReserva(pacienteId, prestacion)
@@ -678,7 +678,7 @@ sequenceDiagram
     SPA->>TurnosResource: PUT /api/turnos/{id}/confirmar { tokenMedioDePago }
     TurnosResource->>ServicioDeTurnos: confirmarTurno(turnoId)
     activate ServicioDeTurnos
-    Note over ServicioDeTurnos: TurnoDAO.buscarParaActualizar; verificarQueElHoldEsDelCaller
+    Note over ServicioDeTurnos: TurnoDAO.buscarParaActualizar, verificarQueElHoldEsDelCaller
     ServicioDeTurnos->>ServicioDeTurnos: fire TurnoEnConfirmacion(turno, token) - CobroAlConfirmar (100) y SalaAlConfirmar (200), misma tx
     ServicioDeTurnos->>ServicioDeTurnos: estado = CONFIRMADO, ExpiradorDeHolds.cancelar(turnoId)
     ServicioDeTurnos->>Topico: JMSContext.createProducer().send(MapMessage { turnoId, pacienteId, profesionalId, fechaHora }) - misma tx JTA
@@ -734,7 +734,7 @@ sequenceDiagram
             Legado-->>ServicioDeObrasSociales: SOAP Fault Client
             ServicioDeObrasSociales-->>Canal: DatosInvalidosException
             Canal-->>ServicioDeFacturacion: ReclamoRechazadoException
-            ServicioDeFacturacion->>ServicioDeFacturacion: registrarIntentoFallido (REQUIRES_NEW); reclamo.estado = EN_REVISION_MANUAL, no relanza
+            ServicioDeFacturacion->>ServicioDeFacturacion: registrarIntentoFallido (REQUIRES_NEW), reclamo.estado = EN_REVISION_MANUAL, no relanza
         else timeout o Fault Server (transitorio)
             Legado--xServicioDeObrasSociales: sin respuesta util
             ServicioDeObrasSociales-->>Canal: ObraSocialNoDisponibleException
@@ -745,7 +745,7 @@ sequenceDiagram
                 ReclamoMDB-->>Cola: el contenedor no confirma el mensaje
                 Cola->>Cola: Artemis reentrega con backoff de 2s a 30s
             else intento = MAX_INTENTOS (5)
-                ServicioDeFacturacion->>ServicioDeFacturacion: reclamo.estado = EN_REVISION_MANUAL, no relanza; el mensaje se confirma
+                ServicioDeFacturacion->>ServicioDeFacturacion: reclamo.estado = EN_REVISION_MANUAL, no relanza, el mensaje se confirma
             end
         end
     end
@@ -769,7 +769,7 @@ sequenceDiagram
     Caller->>Cobro: TurnoEnConfirmacion (evento CDI, misma transaccion)
     Cobro->>ServicioDePagos: cobrar(CobroDTO) - REQUIRED
     activate ServicioDePagos
-    ServicioDePagos->>ServicioDePagos: valida datos; verificarQueElTurnoEsDelCaller(turnoId)
+    ServicioDePagos->>ServicioDePagos: valida datos, verificarQueElTurnoEsDelCaller(turnoId)
     ServicioDePagos->>PagoDAO: guardarEnNuevaTransaccion(Pago) - REQUIRES_NEW, sobrevive si el cobro hace rollback despues
     ServicioDePagos->>Adapter: cobrar(monto, moneda, tokenMedioDePago)
     activate Adapter
@@ -779,7 +779,7 @@ sequenceDiagram
         Adapter-->>ServicioDePagos: ResultadoPasarela
         ServicioDePagos->>PagoDAO: actualizar(Pago con estado e idTransaccionExterna)
         ServicioDePagos-->>Cobro: Pago
-        Cobro-->>Caller: APROBADO sigue la confirmacion; RECHAZADO es 409 y rollback
+        Cobro-->>Caller: APROBADO sigue la confirmacion, RECHAZADO es 409 y rollback
     else HTTP distinto de 200, o sin conexion (ProcessingException)
         Simulador-->>Adapter: status != 200, o no responde
         Adapter-->>ServicioDePagos: PasarelaNoDisponibleException

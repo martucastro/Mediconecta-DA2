@@ -375,8 +375,9 @@ Evidencia (rama `feature/SCRUM-141-idempotency-etag`): `ServicioDeIdempotenciaTe
 - En `main`, los umbrales de `load-tests/reserva-turnos.js` son 800 ms (disponibilidad y cancelar) y
   1000 ms (reservar). La medición 3 dio un p95 del flujo de 1074 ms con 50 VUs en un nodo y 690 ms con
   dos, con el build `fe1495e`, anterior a JWT.
-- El límite era PBKDF2 en cada pedido. JWT (ADR 0005) lo deja solo en el login. Bajar el umbral a
-  500 ms con una caché de verificaciones está en el PR #84, y ahí la medición figura "pendiente".
+- El límite era PBKDF2 en cada pedido. JWT (ADR 0005) lo deja solo en el login. El PR #84 dejó el
+  script con el escenario de la cátedra (50 VUs, 5 min, p95 < 500 ms); la caché de verificaciones
+  que planeaba se descartó al pasar a JWT, y la corrida de 5 minutos con reporte está pendiente.
 - Respuesta honesta: hoy no hay una medición que demuestre p95 < 500 ms con 50 VUs durante 5 minutos.
 
 Evidencia: `load-tests/README.md`, [documento-final.md](documento-final.md) §8. Comando:

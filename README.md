@@ -357,6 +357,34 @@ casos: preferí esa. Además, `deploy/MediConecta.postman_collection.json` qued�
 por JWT) y sus pedidos protegidos van a fallar con 401 contra el backend
 actual.
 
+**Pruebas de API y de contrato en el CI (eje B).** El job `api-contract` de
+`.github/workflows/ci.yml` levanta el sistema con `docker compose up --build` y
+corre, en este orden:
+
+1. **Newman** (`postman/correr-newman.sh`): la colección de `postman/` entera,
+   salvo las carpetas que piden un paso a mano (04, 08b, 08c y 08d). La carpeta
+   `11` completa la matriz: cada endpoint REST y cada operación SOAP tiene al
+   menos un caso de éxito y uno de error entre las carpetas 01 a 11.
+2. **Contrato SOAP** (`contract/validar_soap.py`): valida requests y respuestas
+   (incluido el SOAP Fault) contra el esquema XSD de `docs/obrasocial.wsdl`, y
+   que el `?wsdl` que sirve la app coincida con el publicado en `docs/`.
+3. **Contrato REST** (`contract/run-schemathesis.sh`): Schemathesis genera casos
+   a partir de `docs/openapi.yaml` y verifica códigos de estado, content-type y
+   esquema de cada respuesta, y que no haya ningún 5xx. Corre una vez por rol.
+
+`docs/openapi.yaml` se escribe a mano: si cambia un endpoint, un DTO o un código
+de estado, hay que actualizarlo ahí, o el CI falla. Para correrlo en local con
+la app levantada (en Docker Desktop no existe `--network host`):
+
+```bash
+bash postman/correr-newman.sh
+python contract/validar_soap.py
+DOCKER_ARGS="" API_URL=http://host.docker.internal:8080/mediconecta/api bash contract/run-schemathesis.sh
+```
+
+Necesitan Node, Python con `lxml` y Docker. Los reportes quedan en
+`postman/reportes/` y `contract/reportes/` (se suben como artifact del CI).
+
 **Pruebas de seguridad (SCRUM-153).** `deploy/security-test.sh` repite, contra
 el mismo servidor desplegado, inyección SQL/JPQL en query params, path params
 y login; XSS en el registro de usuarios y en la historia clínica (diagnóstico

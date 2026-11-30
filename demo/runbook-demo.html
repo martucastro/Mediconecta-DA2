@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runbook demo MediConecta</title>
+<style>
+  :root {
+    --bg:#f6f7f9; --card:#fff; --ink:#14181f; --muted:#5b6573; --line:#dde1e7;
+    --accent:#1d5fd1; --accent-ink:#fff; --ok:#177a3c; --warn:#a15c00; --bad:#b3261e;
+    --code-bg:#0f1520; --code-ink:#e6edf7; --chip:#e8eefb; --chip-ink:#173a7a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#0e1218; --card:#171c25; --ink:#e8ecf2; --muted:#9aa5b5; --line:#2a3240;
+      --accent:#5b9bff; --accent-ink:#06101f; --ok:#4cc27a; --warn:#f0b050; --bad:#ff7b72;
+      --code-bg:#080b10; --code-ink:#e6edf7; --chip:#1d2a45; --chip-ink:#b9d0ff;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#0e1218; --card:#171c25; --ink:#e8ecf2; --muted:#9aa5b5; --line:#2a3240;
+    --accent:#5b9bff; --accent-ink:#06101f; --ok:#4cc27a; --warn:#f0b050; --bad:#ff7b72;
+    --code-bg:#080b10; --code-ink:#e6edf7; --chip:#1d2a45; --chip-ink:#b9d0ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; }
+  body { background:var(--bg); color:var(--ink); font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding-bottom:110px; }
+  header { position:sticky; top:0; z-index:5; background:var(--card); border-bottom:1px solid var(--line); }
+  .bar { height:6px; background:var(--line); }
+  .bar > i { display:block; height:100%; width:0; background:var(--accent); transition:width .25s; }
+  .top { display:flex; gap:12px; align-items:center; padding:10px 16px; flex-wrap:wrap; }
+  .top .where { font-weight:600; }
+  .spacer { flex:1; }
+  .timer { font-variant-numeric:tabular-nums; font-weight:700; padding:4px 10px; border-radius:8px; background:var(--chip); color:var(--chip-ink); border:0; cursor:pointer; font-size:15px; }
+  .timer.late { background:#fde7e5; color:var(--bad); }
+  .timer.ok { background:#e2f4e9; color:var(--ok); }
+  button { font:inherit; cursor:pointer; }
+  .ghost { background:transparent; border:1px solid var(--line); color:var(--ink); border-radius:8px; padding:5px 10px; font-size:14px; }
+  .ghost:hover { border-color:var(--accent); }
+  main { max-width:920px; margin:0 auto; padding:18px 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 22px; }
+  .meta { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px; color:var(--muted); font-size:14px; }
+  .tag { background:var(--chip); color:var(--chip-ink); padding:2px 10px; border-radius:99px; font-weight:600; font-size:13px; }
+  .tag.opt { background:#fff1d6; color:var(--warn); }
+  .tag.pre { background:#e9e4fb; color:#4a2fa3; }
+  h1 { font-size:27px; line-height:1.2; margin:4px 0 14px; }
+  h2 { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:20px 0 6px; }
+  .where-box { border-left:5px solid var(--accent); background:var(--chip); color:var(--chip-ink); padding:8px 14px; border-radius:8px; font-weight:600; }
+  ol.do { padding-left:0; margin:0; list-style:none; counter-reset:n; }
+  ol.do li { counter-increment:n; position:relative; padding:7px 0 7px 40px; }
+  ol.do li::before { content:counter(n); position:absolute; left:0; top:7px; width:28px; height:28px; border-radius:50%; background:var(--accent); color:var(--accent-ink); font-weight:700; display:grid; place-items:center; font-size:15px; }
+  ol.do li.done { opacity:.45; text-decoration:line-through; }
+  ol.do li { cursor:pointer; }
+  .cmd { margin:8px 0; border-radius:10px; overflow:hidden; background:var(--code-bg); }
+  .cmd .lbl { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; color:#9fb0c8; font-size:13px; border-bottom:1px solid #1d2635; }
+  .cmd pre { margin:0; padding:10px 14px; color:var(--code-ink); overflow:auto; font:14.5px/1.45 ui-monospace,Consolas,"Cascadia Mono",monospace; white-space:pre-wrap; word-break:break-word; }
+  .copy { background:#27406e; color:#fff; border:0; border-radius:6px; padding:3px 12px; font-size:13px; font-weight:600; }
+  .copy.ok { background:#1f7a45; }
+  .see { border-left:5px solid var(--ok); padding:6px 14px; background:rgba(40,160,90,.08); border-radius:6px; }
+  .say { border-left:5px solid #8a63d2; padding:6px 14px; background:rgba(138,99,210,.08); border-radius:6px; font-style:italic; }
+  .fail { border-left:5px solid var(--bad); padding:6px 14px; background:rgba(200,50,40,.08); border-radius:6px; display:none; }
+  .fail.show { display:block; }
+  .note { border-left:5px solid var(--warn); padding:6px 14px; background:rgba(200,130,0,.1); border-radius:6px; }
+  code { font:0.92em ui-monospace,Consolas,monospace; background:rgba(120,130,150,.18); padding:1px 5px; border-radius:4px; }
+  nav.foot { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--line); padding:10px 16px; display:flex; gap:10px; z-index:6; }
+  nav.foot button { flex:1; padding:14px 10px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:18px; font-weight:700; }
+  nav.foot button.next { flex:3; background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  nav.foot button.small { flex:1.2; font-size:15px; }
+  nav.foot button.sos { color:var(--bad); }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:20; display:none; overflow:auto; padding:20px 12px; }
+  .overlay.show { display:block; }
+  .panel { background:var(--card); max-width:760px; margin:0 auto; border-radius:14px; border:1px solid var(--line); padding:18px 20px; }
+  .panel h1 { font-size:22px; }
+  .list button { display:flex; gap:10px; width:100%; text-align:left; background:transparent; color:var(--ink); border:0; border-bottom:1px solid var(--line); padding:9px 4px; align-items:center; }
+  .list button:hover, .list button.cur { background:var(--chip); }
+  .list .sec { font-weight:700; color:var(--muted); padding:12px 4px 4px; font-size:13px; text-transform:uppercase; letter-spacing:.06em; }
+  .list .n { width:44px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .list .chk { width:20px; }
+  .hint { color:var(--muted); font-size:14px; margin-top:16px; }
+  kbd { background:var(--chip); color:var(--chip-ink); border-radius:5px; padding:1px 7px; font:600 13px ui-monospace,Consolas,monospace; }
+  table { border-collapse:collapse; width:100%; font-size:15px; }
+  td, th { border-bottom:1px solid var(--line); padding:7px 6px; text-align:left; vertical-align:top; }
+  .toggle { display:flex; align-items:center; gap:6px; font-size:14px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="top">
+    <span class="where" id="pos">Paso 1</span>
+    <span id="budget" class="muted"></span>
+    <span class="spacer"></span>
+    <label class="toggle"><input type="checkbox" id="skipopt" checked> saltar opcionales</label>
+    <button class="timer" id="timer" title="T: iniciar / pausar. Doble clic: reiniciar">⏱ 00:00</button>
+    <button class="ghost" id="btnlist">Índice (G)</button>
+    <button class="ghost" id="btntheme" title="Tema">◐</button>
+  </div>
+</header>
+
+<main><div class="card" id="card"></div></main>
+
+<nav class="foot">
+  <button id="prev">← Atrás</button>
+  <button class="small" id="plan">Plan B (P)</button>
+  <button class="small sos" id="sos">SOS (S)</button>
+  <button class="next" id="next">Siguiente →</button>
+</nav>
+
+<div class="overlay" id="ovList"><div class="panel">
+  <h1>Índice <button class="ghost" style="float:right" data-close>Cerrar (Esc)</button></h1>
+  <div class="list" id="list"></div>
+  <p class="hint">Teclas: <kbd>→</kbd> <kbd>Espacio</kbd> siguiente · <kbd>←</kbd> atrás · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> copiar comando · <kbd>P</kbd> plan B del paso · <kbd>S</kbd> SOS · <kbd>G</kbd> índice · <kbd>T</kbd> cronómetro. Tocar una instrucción numerada la tacha.</p>
+  <p class="hint"><button class="ghost" id="reset">Reiniciar todo (progreso y cronómetro)</button></p>
+</div></div>
+
+<div class="overlay" id="ovSos"><div class="panel">
+  <h1>SOS: algo salió mal <button class="ghost" style="float:right" data-close>Cerrar (Esc)</button></h1>
+  <p>No cortes la demo. Primero respirá, después buscá tu síntoma. Todos los comandos son para Git Bash en la raíz del repo, con <code>source demo/demo-env.sh</code> ya cargado.</p>
+  <table>
+    <tr><th>Síntoma</th><th>Qué hacer</th></tr>
+    <tr><td>Los curl dan <b>401</b> en todo</td><td>Token vencido (60 min) o vacío: <code>renovar</code> y repetir.</td></tr>
+    <tr><td><code>docker compose exec</code> dice "no such file ... Program Files/Git"</td><td>Falta <code>source demo/demo-env.sh</code> en esa terminal (define <code>MSYS_NO_PATHCONV</code>).</td></tr>
+    <tr><td>Quedó una falla provocada (legado, video, IA)</td><td><code>sims</code> y quitar cada una: <code>jcli "/system-property=NOMBRE:remove"</code></td></tr>
+    <tr><td>Reservar da <b>409</b></td><td>El paciente ya tiene un hold sin confirmar: confirmalo o liberalo (cancelar). O la franja ya existe: otro horario.</td></tr>
+    <tr><td>No aparece notificación / recordatorio</td><td>Esperá 5-10 s (corre después del commit). Si Node no responde: <code>docker compose restart recordatorios</code></td></tr>
+    <tr><td>La SPA no responde o se rompe</td><td>Seguir en <b>Postman</b>: carpetas 00, 01, 02, 02b, 03, 05, 06, 07 y 09.</td></tr>
+    <tr><td>IA siempre <code>RESPALDO</code></td><td>Es válido: el gateway (límite, guardrail, respaldo y alerta 107) funciona sin el modelo. Contalo así. Puede estar el circuito abierto 30 s.</td></tr>
+    <tr><td>IA da <b>429</b></td><td>Se agotaron las 10 consultas: usá Paciente B.</td></tr>
+    <tr><td>Servidor caído / todo roto</td><td><code>docker compose logs --tail 80 wildfly</code>. Reset limpio (3-4 min): <code>docker compose down -v && docker compose up -d</code>, esperar <i>healthy</i>, <code>source demo/demo-env.sh</code>, <code>preflight</code>, y volver a abrir las 3 pestañas.</td></tr>
+    <tr><td>Sin internet (Actions / Sonar)</td><td>Correr en vivo <code>mvn test</code>, <code>cd frontend && npm test</code>, <code>cd recordatorios && npm test</code>.</td></tr>
+  </table>
+</div></div>
+
+<script>
+"use strict";
+const c = String.raw;
+const STORE = "mediconecta-runbook-v1";
+
+/* ------------------------------------------------------------------ PASOS
+   sec: sección · t: título · min: minutos que cuesta · where: dónde estás
+   do: instrucciones · cmds: [{l: etiqueta, c: comando}] · see: qué se ve
+   say: qué decir · note: aviso · fail: plan B · opt: opcional · pre: preparación  */
+const STEPS = [
+
+/* ============================== PREPARACIÓN ============================== */
+{ pre:1, sec:"Preparación", t:"Antes de nada: cuatro reglas", min:0,
+  where:"Todas las terminales: Git Bash, en la raíz del repo (Mediconecta-DA2)",
+  do:[
+    "Todos los comandos de este runbook son para <b>Git Bash</b>, no PowerShell ni cmd.",
+    "En <b>cada terminal nueva</b> hay que hacer <code>source demo/demo-env.sh</code> (carga <code>$BASE $PACI $PROF $ADMIN</code> y arregla la conversión de rutas de Git Bash).",
+    "Cada comando tiene su botón <b>Copiar</b> (o tecla <kbd>1</kbd>, <kbd>2</kbd>, <kbd>3</kbd>). Pegá con clic derecho o <kbd>Shift+Insert</kbd>.",
+    "Cualquier falla provocada se revierte en el mismo bloque. Si dudás: <code>sims</code> tiene que dar lista vacía."
+  ],
+  note:"Hoy, 29/11: el tag <code>v1.0-final</code> <b>no existe</b> (decisión del equipo) y <code>.env</code> está vacío (docker compose usa los valores de ejemplo, que sirven para la demo)."
+},
+{ pre:1, sec:"Preparación", t:"Código al día y arranque", min:0,
+  where:"Terminal 1 · Git Bash, raíz del repo",
+  do:["Ubicarte en <code>main</code> actualizado.","Levantar todo con un solo comando (G1). Tarda unos minutos la primera vez.","Esperar a que <code>wildfly</code> aparezca <b>healthy</b>."],
+  cmds:[
+    {l:"Código", c:c`git checkout main && git pull && git log --oneline -1`},
+    {l:"Arranque (un solo comando)", c:c`docker compose up --build`},
+    {l:"En otra terminal: estado", c:c`docker compose ps`}
+  ],
+  see:"<code>db</code> y <code>wildfly</code> en <b>healthy</b>, <code>recordatorios</code> en Up.",
+  fail:"Puerto 8080 ocupado: detené el WildFly local. Sin salida en 5 min: <code>docker compose logs wildfly</code>. Plan B: arranque manual (README, «Requisitos: instalación manual»)."
+},
+{ pre:1, sec:"Preparación", t:"Cargar atajos y correr el preflight", min:0,
+  where:"Terminal 2 (la de curl) · Git Bash, raíz del repo",
+  do:["Cargar los atajos.","Correr <code>preflight</code>: chequea contenedores, API, suscripción durable de Node, tokens, base limpia y que no haya fallas provocadas.","Tiene que terminar en <b>TODO EN VERDE</b>."],
+  cmds:[
+    {l:"Atajos", c:c`source demo/demo-env.sh`},
+    {l:"Chequeo", c:c`preflight`}
+  ],
+  see:"Todas las líneas <code>OK</code> y «== TODO EN VERDE ==».",
+  fail:"«base limpia» en FALTA: la base quedó usada. <code>docker compose down -v && docker compose up -d</code>, esperar healthy, <code>source demo/demo-env.sh</code> otra vez. Login 401: la base se sembró con otras claves: mismo reset."
+},
+{ pre:1, sec:"Preparación", t:"Smoke test de ensayo (no el día de la demo)", min:0, opt:1,
+  where:"Terminal 2 · solo si todavía no lo corriste",
+  do:["Exportar el mismo secreto JWT del servidor (si no, se saltea el chequeo del token vencido).","Correr el smoke. Tiene que terminar en «… correctas, 0 fallidas».","<b>Dejar la base usada</b>: volver a una base limpia y repetir el preflight."],
+  cmds:[
+    {l:"Secreto (el mismo que usa el servidor; en compose por defecto es el de ejemplo del docker-compose.yml)", c:c`export MEDICONECTA_JWT_SECRETO=<el mismo valor que en .env>`},
+    {l:"Smoke", c:c`bash deploy/smoke-test.sh --rapido`},
+    {l:"Volver a base limpia", c:c`docker compose down -v && docker compose up -d`}
+  ],
+  note:"Una segunda corrida sin limpiar falla con 409: abre franjas en horarios fijos."
+},
+{ pre:1, sec:"Preparación", t:"Ventanas y pestañas", min:0,
+  where:"Escritorio · distribuir antes de empezar",
+  do:[
+    "Navegador, <b>3 pestañas de la SPA</b> escribiendo la URL en cada una (no duplicar: la sesión vive en <code>sessionStorage</code>): <code>http://localhost:8080/mediconecta/</code>",
+    "Postman con la colección <code>postman/MediConecta-Demo…</code>, el <b>entorno seleccionado</b> y la carpeta <b>00 - Setup</b> ya corrida.",
+    "Terminal con logs de WildFly y otra con logs de Node (próximo paso).",
+    "Pestañas abiertas: GitHub Actions, SonarCloud y <code>accesibilidad/README.md</code>."
+  ],
+  fail:"Nombrá cada pestaña en tu cabeza: 1 = Profesional, 2 = Paciente, 3 = Admin. Si se te mezclan, cerrá sesión y entrá de nuevo."
+},
+{ pre:1, sec:"Preparación", t:"Terminales de logs (visibles durante toda la demo)", min:0,
+  where:"Terminal 3 y Terminal 4 · Git Bash, raíz del repo",
+  do:["Terminal 3: logs de WildFly <b>filtrados</b> (solo lo que se muestra). Si el filtro parece mudo, usá la versión sin filtrar.","Terminal 4: logs de Node (recordatorios).","Las dos hacen <code>source demo/demo-env.sh</code> primero."],
+  cmds:[
+    {l:"Terminal 3 (filtrado)", c:c`source demo/demo-env.sh && logs_wf`},
+    {l:"Terminal 3 (sin filtrar, plan B)", c:c`source demo/demo-env.sh && logs_wf_todo`},
+    {l:"Terminal 4", c:c`source demo/demo-env.sh && logs_node`}
+  ]
+},
+{ pre:1, sec:"Preparación", t:"Qué NO mostrar como logrado", min:0,
+  where:"Solo para vos",
+  do:[
+    "Los PR <b>#79</b> (Idempotency-Key y ETag) y <b>#84</b> (carga) <b>ya están mergeados en main</b>: el guion todavía los trata como pendientes. Idempotencia queda como paso opcional (ensayarlo antes).",
+    "<b>No digas «p95 &lt; 500 ms medido»</b>: <code>load-tests/README.md</code> sigue diciendo «Pendiente de medir» y no existe <code>objetivo-50vus-5m.json</code>. Se muestra el script y las mediciones previas, no un resultado nuevo.",
+    "Si alguien pregunta por el tag: «lo creamos con el equipo antes de la entrega» (hoy no existe)."
+  ],
+  note:"Actualizá la sección «Pendiente de merge» de guion-demo-final.md cuando puedas: quedó vieja."
+},
+
+/* ================================ DEMO ================================== */
+{ sec:"Arranque", t:"¡Listo! Iniciar el cronómetro", min:0,
+  where:"Esta pantalla · apretá <kbd>T</kbd> o el cronómetro de arriba",
+  do:["Preflight en verde, 3 pestañas, Postman, 2 terminales de logs.","Arrancar el cronómetro (30 min). Los tiempos de cada paso se comparan con tu avance.","Abrir diciendo qué es MediConecta en una frase y que todo se muestra <b>en vivo</b> (G7)."],
+  say:"«Les muestro el sistema de punta a punta con los tres roles. Todo lo que van a ver corre en vivo, ahora, con un solo docker compose.»"
+},
+
+/* ---- 2.1 Login ---- */
+{ sec:"2.1 Login y roles · D", t:"Tres pestañas, tres roles", min:1,
+  where:"Navegador · pestañas 1, 2 y 3 de la SPA",
+  do:[
+    "Pestaña 1: <code>profesional@mediconecta.com</code> → cae en <b>Mi agenda</b> (<code>/agenda</code>).",
+    "Pestaña 2: <code>paciente@mediconecta.com</code> → cae en <code>/home</code>.",
+    "Pestaña 3: <code>admin@mediconecta.com</code> → cae en <code>/admin</code>.",
+    "Clave de los tres: <code>cambiar123</code>."
+  ],
+  see:"Cada rol aterriza en su pantalla."
+},
+{ sec:"2.1 Login y roles · D", t:"Pantalla por rol y JWT", min:1,
+  where:"Pestaña 2 (Paciente) y terminal 2",
+  do:[
+    "En la pestaña del paciente, escribir <code>/agenda</code> en la URL → vuelve a <code>/home</code>.",
+    "Mostrar el JWT: DevTools → Application → Session Storage, <b>o</b> el curl de abajo.",
+    "Decir que la autorización real es del backend (se prueba en seguridad)."
+  ],
+  cmds:[{l:"Login (devuelve usuario + token + expiraEn)", c:c`curl -s -H 'Content-Type: application/json' -d '{"email":"paciente@mediconecta.com","contrasena":"cambiar123"}' $BASE/usuarios/login`}],
+  see:"<code>SesionDTO</code>: <code>token</code> y <code>expiraEn</code>. HS256, <code>sub</code> = email, <code>groups</code> = rol, 60 minutos.",
+  say:"«Cada pedido lleva Authorization: Bearer. La SPA oculta pantallas, pero quien decide es el backend.»"
+},
+
+/* ---- 2.2 Reserva ---- */
+{ sec:"2.2 Reserva, SOAP, REST, mensajería · G7", t:"El profesional abre franjas", min:1,
+  where:"Pestaña 1 (Profesional) · Mi agenda",
+  do:[
+    "Abrir una franja <b>presencial</b> para hoy (hora futura). Anotá el horario.",
+    "Abrir una franja de <b>telemedicina</b> para hoy, otro horario.",
+    "Repetir el horario presencial → mensaje de conflicto (<b>409</b>)."
+  ],
+  see:"Franjas libres en la agenda; el repetido da conflicto. La agenda se refresca sola cada 15 s.",
+  fail:"Si la franja ya existe de un ensayo previo: elegir otro horario, o resetear la base (SOS)."
+},
+{ sec:"2.2 Reserva, SOAP, REST, mensajería · G7", t:"El paciente reserva (cobertura por SOAP)", min:2,
+  where:"Pestaña 2 (Paciente) · y terminal 3 (logs WildFly)",
+  do:[
+    "<b>Reservar un turno</b> → profesional «Profesional de prueba» → horario presencial → <b>Reservar</b>.",
+    "Señalar: cobertura «Autorizada · 70 %», copago <b>$ 6.000</b> y cuenta regresiva desde 05:00.",
+    "Mirar la terminal 3."
+  ],
+  see:"En el log: <code>Autorización AUT-OS-2002-CONSULTA registrada…</code> (cobertura por <b>SOAP</b> al sistema legado).",
+  say:"«La cobertura se consulta en el legado por SOAP, dentro de la reserva. El turno queda EN_HOLD cinco minutos.»",
+  fail:"409 al reservar: el paciente ya tiene un hold (confirmalo o cancelalo) o la franja ya no está. Sin cobertura: ¿quedó una propiedad de simulación? <code>sims</code>."
+},
+{ sec:"2.2 Reserva, SOAP, REST, mensajería · G7", t:"Confirmar con cobro REST", min:1,
+  where:"Pestaña 2 (Paciente) → vigilar pestaña 1 (Profesional) y terminal 3",
+  do:[
+    "Medio de pago: «Tarjeta de prueba (se aprueba)» → <b>Confirmar turno</b>.",
+    "<b>Anotar el id del turno</b> (lo muestra la pantalla): lo usás en 409 más adelante. Lo llamamos <b>X</b>.",
+    "Ir a la pestaña del profesional: el turno pasó solo a <code>CONFIRMADO</code>."
+  ],
+  see:"«TURNO CONFIRMADO». Log: <code>Pasarela externa: solicitud de cobro por 6000.00 ARS</code> (cobro por <b>REST</b>).",
+  fail:"Si olvidaste el id: <code>mios</code> en la terminal 2 lista tus turnos."
+},
+{ sec:"2.2 Reserva, SOAP, REST, mensajería · G7", t:"Mensajería: tópico, MDB y Node", min:1,
+  where:"Pestaña 2 (Paciente) · terminales 3 y 4",
+  do:[
+    "<b>Notificaciones</b>: «Tu turno #X quedo confirmado…» (la escribió un MDB).",
+    "<b>Mi historia clínica</b>: todavía no existe («Se abre en tu primera consulta»).",
+    "Terminal 3: <code>Notificacion simulada…</code> en hilo <code>Thread-N (activemq-client-global)</code>, no <code>default task-N</code>.",
+    "Terminal 4 (Node): <code>TurnoConfirmado recibido…</code> y <code>Recordatorio programado…</code>. Y el curl:"
+  ],
+  cmds:[{l:"Recordatorio en el servicio Node (cambiá X)", c:c`curl "http://localhost:3000/recordatorios?turnoId=X"`}],
+  say:"«La confirmación publica en un tópico dentro de su transacción. Después del commit lo reciben tres suscriptores, uno de ellos escrito en Node.js por AMQP 1.0.»",
+  fail:"Si no aparece: esperar 5-10 s (corre después del commit). Node mudo: <code>docker compose restart recordatorios</code>."
+},
+{ sec:"2.2 Reserva, SOAP, REST, mensajería · G7", t:"Historia clínica del profesional", min:1,
+  where:"Pestaña 1 (Profesional) · Mi agenda",
+  do:[
+    "<b>Historia clínica</b> del paciente → <b>Abrir historia clínica</b>.",
+    "Registrar una consulta: CIE-10, diagnóstico y <b>una receta con medicamento</b> → «Consulta registrada».",
+    "Probar una receta <b>sin medicamento</b> → mensaje de validación (400).",
+    "En la pestaña del paciente, recargar: ve la entrada."
+  ],
+  see:"La entrada aparece en la historia del paciente al recargar."
+},
+{ sec:"2.2 Reserva, SOAP, REST, mensajería · G7", t:"Reclamos a obras sociales (cola)", min:1,
+  where:"Pestaña 3 (Admin) · /admin",
+  do:[
+    "Panel <b>Reclamos a obras sociales</b>: el reclamo del turno en <code>Enviado</code>, con monto y número de presentación.",
+    "Mostrar filtro por estado y paginado."
+  ],
+  say:"«El reclamo salió de la cola ReclamosFacturacion: un solo consumidor, reintentos y DLQ propia. Presentó el reclamo al legado por SOAP.»",
+  fail:"Si aparece <code>PENDIENTE</code>: esperar unos segundos y recargar."
+},
+{ sec:"2.2 Reserva, SOAP, REST, mensajería · G7", t:"Telemedicina y proveedor de video", min:1,
+  where:"Pestaña 2 (Paciente)",
+  do:[
+    "Reservar la franja de <b>telemedicina</b> y confirmarla (tarjeta de prueba).",
+    "Copago <b>$ 4.500</b> y botón <b>Unirse a la consulta</b>."
+  ],
+  see:"La sala la creó el proveedor de video por <b>REST</b> dentro de la confirmación.",
+  fail:"409 al reservar: ya hay un hold vigente (el límite es uno por paciente). Confirmar o cancelar el anterior."
+},
+{ sec:"2.2 Reserva, SOAP, REST, mensajería · G7", t:"Suscripción durable de Node (si sobra tiempo)", min:2, opt:1,
+  where:"Terminal 2 · y Pestaña 2",
+  do:["Parar Node, confirmar otro turno, arrancar Node: el evento llega al reconectar.","Mirar la terminal 4 al arrancar."],
+  cmds:[
+    {l:"1) Parar Node", c:c`docker compose stop recordatorios`},
+    {l:"2) (confirmar otro turno en la SPA)", c:c`# hacelo en la SPA, con el paciente B o el mismo si no tiene hold`},
+    {l:"3) Arrancar Node", c:c`docker compose start recordatorios`}
+  ],
+  note:"Cuidado: necesita otra franja libre y que el paciente no tenga un hold vigente. Si no podés, saltalo."
+},
+{ sec:"2.2 Reserva, SOAP, REST, mensajería · G7", t:"Contratos SOAP", min:1,
+  where:"Navegador (WSDL) · Postman carpeta 06",
+  do:[
+    "Abrir el WSDL del legado: <code>http://localhost:8080/mediconecta/legado/obrasocial?wsdl</code>. Operaciones: <code>validarCobertura</code>, <code>autorizarPrestacion</code>, <code>presentarReclamo</code>, cada una con su <code>wsdl:fault</code>.",
+    "Postman, carpeta <b>06</b>: un afiliado inexistente vuelve como SOAP Fault (<code>faultcode</code> = <code>Client</code>) y la API lo traduce a <b>400</b>."
+  ]
+},
+
+/* ---- 2.3 Transición inválida ---- */
+{ sec:"2.3 Transición inválida · B", t:"409 con Problem Details", min:2,
+  where:"Terminal 2",
+  do:[
+    "Reemplazar <b>X</b> por el id del turno confirmado (o <code>mios</code> para verlo).",
+    "Correr el curl: confirmar un turno ya confirmado."
+  ],
+  cmds:[
+    {l:"Confirmar de nuevo (cambiá X)", c:c`curl -i -X PUT -H "Authorization: Bearer $PACI" -H 'Content-Type: application/json' -d '{"tokenMedioDePago":"tok_visa_demo"}' "$BASE/turnos/X/confirmar"`},
+    {l:"Otro Problem Details: un 404 (no el index.html de la SPA)", c:c`curl -i -H "Authorization: Bearer $ADMIN" "$BASE/no-existe"`}
+  ],
+  see:"<b>409</b>, <code>Content-Type: application/problem+json</code> (RFC 9457) y <code>\"detail\":\"No se puede confirmar un turno que está confirmado\"</code>. El 404 también es <code>application/problem+json</code>.",
+  fail:"Si responde otra cosa: cancelar dos veces el mismo turno (<code>PUT $BASE/turnos/X/cancelar</code>): la segunda da 409 «No se puede cancelar un turno que está cancelado»."
+},
+{ sec:"2.3 Transición inválida · B", t:"Idempotency-Key y ETag (#79)", min:2, opt:1,
+  where:"Postman · carpeta 10 «Idempotency-Key y ETag (SCRUM-141)»",
+  do:[
+    "<b>Solo si lo ensayaste.</b> El PR #79 ya está en main, pero tu contenedor tiene que haberse construido con ese código.",
+    "Correr en orden la carpeta <b>10</b>: reservar con Idempotency-Key (200 + ETag), repetir con la misma clave (misma respuesta, <code>Idempotent-Replayed</code>), If-Match viejo → 412."
+  ],
+  cmds:[{l:"¿Tu código incluye el PR #79?", c:c`git merge-base --is-ancestor eca897e HEAD && echo "SI, incluido" || echo "NO, no lo muestres"`}],
+  note:"Esa carpeta usa un paciente propio, así que no choca con el hold del Paciente A."
+},
+
+/* ---- 2.4 Resiliencia ---- */
+{ sec:"2.4 Resiliencia · R1 R2 R4 R7", t:"Preparar el «hold vencido» (para el final)", min:0,
+  where:"Postman · Paciente B",
+  do:[
+    "Con Paciente B, <b>reservar y no confirmar</b> (Postman 02b, pedido de reserva). Eso arranca los 5 minutos.",
+    "Al final del bloque, mostrar en el log: <code>Hold vencido (temporizador)…</code> y la franja de vuelta a <code>DISPONIBLE</code>."
+  ],
+  note:"Hacelo ya, antes de las fallas, para que venza mientras mostrás el resto."
+},
+{ sec:"2.4 Resiliencia · R1 R2 R4 R7", t:"Pasarela de pago caída o que rechaza", min:1,
+  where:"Postman · carpeta 08a (o SPA)",
+  do:["Correr 08a: <code>caer_demo</code> y <code>rechazar_demo</code>."],
+  see:"<b>502</b> (caída) y <b>409</b> (rechazo). El turno sigue <code>EN_HOLD</code> y no hay ningún pago <code>APROBADO</code>.",
+  say:"«Si el cobro falla, el turno no se confirma ni se pierde: sigue en hold.»"
+},
+{ sec:"2.4 Resiliencia · R1 R2 R4 R7", t:"Legado caído en la reserva", min:2,
+  where:"Terminal 2 + Postman 08b",
+  do:[
+    "<b>Romper</b> el legado (comando 1).",
+    "Postman 08b: reservar → <b>200</b> con <code>coberturaPendiente: true</code>; copago provisorio = arancel; turno <code>EN_HOLD</code>. Confirmar acá da <b>503</b> y no cobra.",
+    "<b>Restaurar</b> (comando 2): en ~10 s <code>RevalidadorDeCoberturas</code> completa el copago real."
+  ],
+  cmds:[
+    {l:"1) ROMPER el legado", c:c`jcli '/system-property=mediconecta.obrasocial.url:add(value="http://127.0.0.1:1/x")'`},
+    {l:"2) RESTAURAR (no olvidar)", c:c`jcli '/system-property=mediconecta.obrasocial.url:remove'`}
+  ],
+  note:"Con el legado caído ninguna otra reserva funciona. Si algo se interrumpe: restaurar primero."
+},
+{ sec:"2.4 Resiliencia · R1 R2 R4 R7", t:"Legado caído al reclamar (reintentos)", min:1, opt:1,
+  where:"Terminal 2 + Postman 08c",
+  do:[
+    "Romper el legado, confirmar un turno (200), y <b>restaurar antes de ~30 s</b>.",
+    "El reclamo suma <code>intentos</code> y después queda <code>ENVIADO</code>: la cola reintenta sola."
+  ],
+  cmds:[
+    {l:"Romper", c:c`jcli '/system-property=mediconecta.obrasocial.url:add(value="http://127.0.0.1:1/x")'`},
+    {l:"Restaurar (antes del quinto intento, ~30 s)", c:c`jcli '/system-property=mediconecta.obrasocial.url:remove'`}
+  ],
+  note:"Si no restaurás a tiempo, el reclamo queda EN_REVISION_MANUAL."
+},
+{ sec:"2.4 Resiliencia · R1 R2 R4 R7", t:"Proveedor de video caído (degradación)", min:2,
+  where:"Terminal 2 + Postman 08d / SPA",
+  do:[
+    "<b>Romper</b> el video (comando 1).",
+    "Confirmar un turno de telemedicina: <b>200 (degradado)</b>, turno <code>CONFIRMADO</code>, sala <code>PENDIENTE</code> sin enlace, nada que reembolsar.",
+    "<b>Restaurar</b> (comando 2): en ≤15 s <code>ReintentoDeSalas</code> crea la sala y el paciente pagó <b>una sola vez</b>."
+  ],
+  cmds:[
+    {l:"1) ROMPER el video", c:c`jcli '/system-property=mediconecta.video.simular-caida:add(value=true)'`},
+    {l:"2) RESTAURAR (no olvidar)", c:c`jcli '/system-property=mediconecta.video.simular-caida:remove'`}
+  ],
+  say:"«Lo que no decide la confirmación degrada, no falla: el paciente paga una vez y la sala aparece cuando vuelve el proveedor.»"
+},
+{ sec:"2.4 Resiliencia · R1 R2 R4 R7", t:"Circuit breaker (smoke --resiliencia)", min:2, opt:1,
+  where:"Terminal 2 · ensuciará la base: hacelo al final del bloque",
+  do:[
+    "Crear el envoltorio <code>JBOSS_CLI</code> (<b>no probado contra el contenedor: ensayarlo antes</b>).",
+    "Correr el smoke con resiliencia. Muestra legado caído, video caído y circuito de la pasarela abierto.",
+    "En el log: <code>Circuit breaker '…': ABIERTO…</code> y después <code>…: CERRADO, el sistema externo volvio.</code>"
+  ],
+  cmds:[
+    {l:"Envoltorio", c:c`CLI_DIR=$(mktemp -d)
+printf '#!/usr/bin/env bash\nexec docker compose exec -T wildfly /opt/jboss/wildfly/bin/jboss-cli.sh "$@"\n' > "$CLI_DIR/jboss-cli.sh"
+chmod +x "$CLI_DIR/jboss-cli.sh"
+export JBOSS_CLI="$CLI_DIR/jboss-cli.sh"`},
+    {l:"Smoke de resiliencia", c:c`bash deploy/smoke-test.sh --rapido --resiliencia`},
+    {l:"Alternativa: demo del circuit breaker (15 correctas, 0 fallidas el 29/11)", c:c`bash deploy/demo-circuit-breaker.sh`}
+  ],
+  note:"Después de esto la base queda usada: para otro bloque limpio, reset (SOS)."
+},
+{ sec:"2.4 Resiliencia · R1 R2 R4 R7", t:"Cerrar el bloque: nada roto + hold vencido", min:1,
+  where:"Terminal 2 · terminal 3",
+  do:[
+    "Verificar que <b>no queda ninguna propiedad de simulación</b>: tiene que dar <code>\"result\" => []</code>.",
+    "Mostrar en el log el <code>Hold vencido (temporizador)…</code> del Paciente B (si ya pasaron 5 min).",
+    "Si pasaron menos de 5 min: seguir y volver a mostrarlo al final."
+  ],
+  cmds:[{l:"Sin simulaciones", c:c`sims`}],
+  fail:"Si aparece alguna: <code>jcli \"/system-property=NOMBRE:remove\"</code>, una por una."
+},
+
+/* ---- 2.5 Seguridad ---- */
+{ sec:"2.5 Seguridad · D", t:"401: sin token y con token alterado", min:1,
+  where:"Terminal 2",
+  do:["Pedir sin token.","Pedir con un token inventado."],
+  cmds:[
+    {l:"Sin token", c:c`curl -i "$BASE/turnos/mios"`},
+    {l:"Token alterado", c:c`curl -i -H "Authorization: Bearer esto-no-es-un-jwt" "$BASE/turnos/mios"`}
+  ],
+  see:"<b>401</b>, <code>application/problem+json</code> y <code>WWW-Authenticate: Bearer realm=\"MediConecta\"</code> (el primero)."
+},
+{ sec:"2.5 Seguridad · D", t:"403 por rol y BOLA en historia clínica", min:2,
+  where:"Terminal 2",
+  do:[
+    "Un paciente intenta listar usuarios (es del administrador): <b>403</b>.",
+    "BOLA: el paciente pide la historia de <b>otro usuario</b>. El id del admin es <b>1</b> (sale de su login).",
+    "Con su propio id (el del paciente, <b>4</b> en el seed): 200 o 404 si aún no tiene historia."
+  ],
+  cmds:[
+    {l:"403 por rol", c:c`curl -i -H "Authorization: Bearer $PACI" "$BASE/usuarios"`},
+    {l:"BOLA: historia de otro usuario", c:c`curl -i -H "Authorization: Bearer $PACI" "$BASE/historias/paciente/1"`}
+  ],
+  see:"<b>403</b> en ambos. El mensaje puede ser «Un paciente solo puede consultar su propia historia clinica.» o el genérico «No tiene permisos para realizar esta operación.» (probado el 29/11 con el segundo): lo que importa es el 403 de un paciente sobre un id ajeno."
+},
+{ sec:"2.5 Seguridad · D", t:"429 en el login (fuerza bruta)", min:1,
+  where:"Terminal 2",
+  do:["Correr los 6 logins seguidos con un email <b>inventado</b>.","<b>Nunca</b> con una cuenta semilla: la bloquearías 15 min."],
+  cmds:[{l:"Seis logins fallidos", c:c`login429`}],
+  see:"Cinco <code>401</code> y después <code>429</code> (SCRUM-127).",
+  fail:"El 429 no aparece: ese email ya estaba bloqueado o contado. Repetir con otro email inventado (editá <code>demo/demo-env.sh</code>, función <code>login429</code>)."
+},
+{ sec:"2.5 Seguridad · D", t:"Batería de seguridad (OWASP)", min:1, opt:1,
+  where:"Terminal 2 (o una libre)",
+  do:["Correr la batería completa: inyección SQL/JPQL, XSS, mass assignment, entradas maliciosas al SOAP, encabezados y XXE.","Tiene que terminar en «… correctas, 0 fallidas». Se puede repetir sobre la misma base."],
+  cmds:[{l:"Batería", c:c`bash deploy/security-test.sh`}],
+  note:"Medí cuánto tarda en el ensayo; si es largo, lanzala y volvé al resultado al final del bloque."
+},
+
+/* ---- 2.6 IA ---- */
+{ sec:"2.6 IA con gateway · E", t:"Sugerir especialidad y alerta urgente", min:2,
+  where:"Pestaña 2 (Paciente) · Reservar un turno (/disponibilidad)",
+  do:[
+    "En «¿No sabés qué especialista necesitás?» escribir: <code>tengo palpitaciones y me falta el aire</code> → <b>Sugerir especialidad</b>.",
+    "Señalar «Te sugerimos: Cardiología» y el selector filtrado (solo la «Cardióloga de prueba»).",
+    "Señalar la <b>alerta urgente</b>: ir a una guardia o llamar al <b>107</b>.",
+    "<b>Ver todos los profesionales</b>: el filtro se quita sin otra llamada."
+  ],
+  say:"««Falta el aire» es un signo de alarma: el sistema fuerza urgente aunque el modelo no lo marque.»",
+  fail:"429: el paciente agotó sus 10 consultas cada 10 min. Usá Paciente B."
+},
+{ sec:"2.6 IA con gateway · E", t:"El log no tiene los síntomas · y la API", min:1,
+  where:"Terminal 3 (log) · Terminal 2 (curl)",
+  do:[
+    "Log: <code>IA especialidad: fuente=… especialidad=CARDIOLOGIA urgente=true latenciaMs=…</code>. <b>Nunca</b> el texto de los síntomas.",
+    "Por API (<b>200</b>) con <code>especialidad</code>, <code>urgente</code>, <code>explicacion</code> y <code>fuente</code>.",
+    "Mismo pedido con <code>$PROF</code> → <b>403</b>; sin token → <b>401</b>; síntomas en blanco → <b>400</b>."
+  ],
+  cmds:[
+    {l:"200", c:c`curl -s -H "Authorization: Bearer $PACI" -H 'Content-Type: application/json' -d '{"sintomas":"se me hinchan los párpados y me lagrimean"}' "$BASE/ia/especialidad"`},
+    {l:"403 (profesional)", c:c`curl -i -H "Authorization: Bearer $PROF" -H 'Content-Type: application/json' -d '{"sintomas":"dolor de cabeza"}' "$BASE/ia/especialidad"`},
+    {l:"400 (síntomas en blanco)", c:c`curl -i -H "Authorization: Bearer $PACI" -H 'Content-Type: application/json' -d '{"sintomas":"  "}' "$BASE/ia/especialidad"`}
+  ],
+  see:"Todos los errores son Problem Details. <code>fuente</code> = <code>IA</code> (con clave) o <code>RESPALDO</code> (sin clave).",
+  say:"«La IA nunca recibe datos que identifiquen al paciente y nunca se loguean los síntomas.»"
+},
+{ sec:"2.6 IA con gateway · E", t:"Respaldo cuando el modelo falla", min:1,
+  where:"Terminal 2 + Pestaña 2",
+  do:[
+    "Apuntar a un modelo inexistente (se lee en cada llamada) y repetir la sugerencia en la SPA.",
+    "Se ve la nota «El asistente no está disponible ahora, así que esta sugerencia es aproximada.»; la API da <code>\"fuente\":\"RESPALDO\"</code>; en el log <code>fuente=RESPALDO … error=IANoDisponibleException</code>.",
+    "<b>Restaurar</b> (comando 2)."
+  ],
+  cmds:[
+    {l:"1) ROMPER el modelo", c:c`jcli '/system-property=mediconecta.ia.modelo:add(value=modelo-inexistente)'`},
+    {l:"2) RESTAURAR (no olvidar)", c:c`jcli '/system-property=mediconecta.ia.modelo:remove'`},
+    {l:"3) Verificar que no quedó nada", c:c`sims`}
+  ],
+  say:"«Tres fallas seguidas abren el circuito de la IA 30 s. Sin modelo, igual hay límite, guardrail, respaldo y alerta 107.»",
+  fail:"Si ya estaba en RESPALDO (sin clave): perfecto, mostrá el respaldo directo y saltá el comando."
+},
+
+/* ---- 2.7 Accesibilidad ---- */
+{ sec:"2.7 Accesibilidad y responsive · A", t:"Responsive y evidencia de accesibilidad", min:2,
+  where:"Navegador · DevTools · pestaña de accesibilidad/README.md",
+  do:[
+    "DevTools → modo dispositivo a <b>360, 768 y 1280 px</b> sobre <code>/disponibilidad</code> y la agenda: sin scroll horizontal; a 360 px el menú baja de línea.",
+    "Mostrar la tabla de <code>accesibilidad/README.md</code>: Lighthouse 100/100 mobile y desktop en diez pantallas; axe-core 4.14.1 con 0 violaciones a los tres anchos.",
+    "Si sobra tiempo: Lighthouse de Chrome sobre el login (categoría Accesibilidad)."
+  ]
+},
+
+/* ---- 2.8 CI ---- */
+{ sec:"2.8 Calidad y CI · B", t:"GitHub Actions y SonarCloud", min:2,
+  where:"Navegador · pestañas de GitHub Actions y SonarCloud",
+  do:[
+    "GitHub Actions: la última corrida de <code>ci.yml</code> en <b>verde</b> (Vitest, Jest, build con tests de backend y cobertura, PIT, SonarCloud). Como el tag no existe, abrí la corrida de <code>main</code>.",
+    "SonarCloud: <b>quality gate aprobado</b> (badge del README).",
+    "Artefactos de la corrida: <code>jacoco-report</code>, <code>pit-report</code> y el «Resumen de cobertura» del job."
+  ],
+  fail:"Sin red: correr en vivo <code>mvn test</code>, <code>cd frontend && npm test</code> y <code>cd recordatorios && npm test</code>. Las capturas apoyan pero no alcanzan para G7."
+},
+
+/* ---- 2.9 Carga ---- */
+{ sec:"2.9 Carga · C", t:"Qué se dice de carga (sin inventar números)", min:1,
+  where:"Navegador / editor · load-tests/README.md",
+  do:[
+    "Mostrar <code>load-tests/reserva-turnos.js</code> y el README: 50 VUs, 5 min, 3 endpoints críticos, umbral p95 &lt; 500 ms.",
+    "Contar la mejora esperada: antes, PBKDF2 en cada pedido (p95 ~1074 ms con 1 nodo); con JWT corre una sola vez en el login.",
+    "Decir con honestidad que la medición final sobre docker compose está <b>pendiente de correr</b> (el README lo dice)."
+  ],
+  note:"No afirmes p95 &lt; 500 ms conseguido. Si preguntan: ADR 0005 y las mediciones previas en <code>load-tests/resultados/</code>."
+},
+
+/* ---- 2.10 Cierre ---- */
+{ sec:"2.10 Cierre", t:"La frase de cierre", min:1,
+  where:"Cara al tribunal",
+  do:["Leer la frase de cierre. Después abrir preguntas."],
+  say:"«Lo que decide si el turno se confirma (cobertura, cobro y sala) es síncrono y está dentro de la transacción; lo que reacciona a un turno ya confirmado (notificación, reclamo y recordatorio) es asincrónico, corre después del commit y uno de sus suscriptores está escrito en otra tecnología. La IA entra por un gateway propio, con límite, guardrail y respaldo, y nunca recibe datos que identifiquen al paciente.»",
+  note:"Para preguntas: <code>docs/banco-de-preguntas-defensa.md</code> y <code>docs/guion-demo-entrega-2.md</code>."
+},
+{ sec:"Fin", t:"Demo terminada", min:0,
+  where:"—",
+  do:["Parar el cronómetro (<kbd>T</kbd>).","No cierres nada hasta que terminen las preguntas: puede que pidan repetir algo.","Para repetir un bloque limpio: reset (SOS) y <code>preflight</code>."]
+}
+];
+
+/* ------------------------------------------------------------------ ESTADO */
+let S = { i:0, done:{}, skip:true, t0:null, acc:0, theme:null };
+try { Object.assign(S, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch (e) {}
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} };
+const $ = (s) => document.querySelector(s);
+
+// presupuesto acumulado (minutos) hasta el inicio de cada paso, ignorando opcionales y preparación
+const budgetAt = []; (function(){ let a=0; STEPS.forEach((s,k)=>{ budgetAt[k]=a; if(!s.opt && !s.pre) a+=s.min||0; }); budgetAt.total=a; })();
+
+const visible = (k) => !(S.skip && STEPS[k].opt);
+function go(d) {
+  let k = S.i;
+  do { k += d; } while (k>=0 && k<STEPS.length && !visible(k));
+  if (k < 0 || k >= STEPS.length) return;
+  S.i = k; save(); render();
+}
+
+/* ------------------------------------------------------------------ RENDER */
+const esc = (s) => s.replace(/[&<>]/g, (m) => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]));
+function render() {
+  const s = STEPS[S.i];
+  const vis = STEPS.map((_,k)=>k).filter(visible);
+  const n = vis.indexOf(S.i) + 1;
+  $("#bar").style.width = (100 * n / vis.length) + "%";
+  $("#pos").textContent = (s.pre ? "Preparación · " : "") + "Paso " + n + " de " + vis.length;
+  const skipped = STEPS.filter((x)=>x.opt).length;
+  let h = '<div class="meta"><span class="tag ' + (s.pre?'pre':'') + '">' + s.sec + '</span>' +
+    (s.opt ? '<span class="tag opt">OPCIONAL</span>' : '') +
+    (s.min ? '<span>≈ ' + s.min + ' min</span>' : '') + '</div>';
+  h += '<h1>' + s.t + '</h1>';
+  h += '<div class="where-box">📍 ' + s.where + '</div>';
+  if (s.do) {
+    h += '<h2>Hacer</h2><ol class="do">' + s.do.map((x,j)=>'<li data-j="'+j+'"' + (S.done[S.i+"."+j]?' class="done"':'') + '>' + x + '</li>').join("") + '</ol>';
+  }
+  if (s.cmds) {
+    h += '<h2>Comandos</h2>' + s.cmds.map((x,j)=>
+      '<div class="cmd"><div class="lbl"><span>' + (j+1) + ' · ' + x.l + '</span><button class="copy" data-c="'+j+'">Copiar</button></div><pre>' + esc(x.c) + '</pre></div>').join("");
+  }
+  if (s.see)  h += '<h2>Qué se ve</h2><div class="see">' + s.see + '</div>';
+  if (s.say)  h += '<h2>Qué decir</h2><div class="say">' + s.say + '</div>';
+  if (s.note) h += '<h2>Ojo</h2><div class="note">' + s.note + '</div>';
+  if (s.fail) h += '<h2>Si falla (P)</h2><div class="fail" id="failbox">' + s.fail + '</div>';
+  $("#card").innerHTML = h;
+  $("#plan").style.visibility = s.fail ? "visible" : "hidden";
+  $("#prev").disabled = vis.indexOf(S.i) === 0;
+  const last = vis.indexOf(S.i) === vis.length - 1;
+  $("#next").textContent = last ? "Fin ✔" : "Siguiente →";
+  document.title = "Runbook · " + s.t;
+  window.scrollTo(0, 0);
+  updateTimer();
+}
+
+/* ------------------------------------------------------------------ COPIAR */
+function copyText(t) {
+  const fallback = () => { const a=document.createElement("textarea"); a.value=t; a.style.position="fixed"; a.style.opacity="0";
+    document.body.appendChild(a); a.select(); let ok=false; try{ ok=document.execCommand("copy"); }catch(e){} a.remove(); return ok; };
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).then(()=>true, ()=>fallback());
+  return Promise.resolve(fallback());
+}
+function copyCmd(j) {
+  const s = STEPS[S.i]; if (!s.cmds || !s.cmds[j]) return;
+  const btn = document.querySelector('.copy[data-c="'+j+'"]');
+  copyText(s.cmds[j].c).then((ok)=>{ if(!btn) return; btn.textContent = ok ? "Copiado ✓" : "Seleccioná a mano"; btn.classList.toggle("ok", ok);
+    setTimeout(()=>{ btn.textContent="Copiar"; btn.classList.remove("ok"); }, 1500); });
+}
+
+/* ------------------------------------------------------------------ CRONÓMETRO */
+const fmt = (ms) => { const t=Math.max(0,Math.floor(ms/1000)); return String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0"); };
+const elapsed = () => S.acc + (S.t0 ? Date.now() - S.t0 : 0);
+function updateTimer() {
+  const el = $("#timer"), e = elapsed();
+  let txt = (S.t0 ? "⏱ " : "⏸ ") + fmt(e);
+  el.className = "timer";
+  const s = STEPS[S.i];
+  const b = budgetAt[S.i] * 60000;
+  if (!s.pre && (S.t0 || S.acc)) {
+    const diff = e - b;
+    if (diff > 60000) { el.classList.add("late"); txt += "  (+" + fmt(diff) + ")"; }
+    else if (diff < -60000) { el.classList.add("ok"); txt += "  (" + fmt(-diff) + " de ventaja)"; }
+  }
+  el.textContent = txt;
+  $("#budget").textContent = s.pre ? "" : "objetivo: llegar a este paso al minuto " + budgetAt[S.i] + " de " + budgetAt.total;
+}
+function toggleTimer() {
+  if (S.t0) { S.acc += Date.now() - S.t0; S.t0 = null; } else { S.t0 = Date.now(); }
+  save(); updateTimer();
+}
+setInterval(updateTimer, 1000);
+
+/* ------------------------------------------------------------------ ÍNDICE */
+function buildList() {
+  let last = "", h = "";
+  STEPS.forEach((s,k)=>{
+    if (s.sec !== last) { h += '<div class="sec">' + s.sec + '</div>'; last = s.sec; }
+    h += '<button data-k="'+k+'" class="'+(k===S.i?'cur':'')+'"><span class="n">'+(k+1)+'</span><span class="chk">'+(k<S.i?'✓':'')+'</span><span>'+s.t+(s.opt?' <i style="color:var(--warn)">(opcional)</i>':'')+'</span></button>';
+  });
+  $("#list").innerHTML = h;
+}
+const open = (id) => { if (id==="#ovList") buildList(); $(id).classList.add("show"); };
+const closeAll = () => document.querySelectorAll(".overlay").forEach((o)=>o.classList.remove("show"));
+
+/* ------------------------------------------------------------------ EVENTOS */
+$("#next").onclick = () => go(1);
+$("#prev").onclick = () => go(-1);
+$("#plan").onclick = () => { const f=$("#failbox"); if (f) f.classList.toggle("show"); };
+$("#sos").onclick = () => open("#ovSos");
+$("#btnlist").onclick = () => open("#ovList");
+$("#timer").onclick = toggleTimer;
+$("#timer").ondblclick = () => { if (confirm("¿Reiniciar el cronómetro?")) { S.acc=0; S.t0=null; save(); updateTimer(); } };
+$("#skipopt").checked = S.skip;
+$("#skipopt").onchange = (e) => { S.skip = e.target.checked; if (!visible(S.i)) go(1); else render(); save(); };
+$("#btntheme").onclick = () => { const r=document.documentElement; const dark = getComputedStyle(r).getPropertyValue("--bg").trim()==="#0e1218";
+  S.theme = dark ? "light" : "dark"; r.setAttribute("data-theme", S.theme); save(); };
+if (S.theme) document.documentElement.setAttribute("data-theme", S.theme);
+$("#reset").onclick = () => { if (confirm("¿Reiniciar todo el progreso?")) { S = {i:0,done:{},skip:true,t0:null,acc:0,theme:S.theme}; save(); closeAll(); render(); } };
+$("#card").addEventListener("click", (e) => {
+  const b = e.target.closest(".copy"); if (b) { copyCmd(+b.dataset.c); return; }
+  const li = e.target.closest("li[data-j]"); if (li) { const key=S.i+"."+li.dataset.j; S.done[key]=!S.done[key]; li.classList.toggle("done"); save(); }
+});
+$("#list").addEventListener("click", (e) => { const b=e.target.closest("button[data-k]"); if (b) { S.i=+b.dataset.k; save(); closeAll(); render(); } });
+document.querySelectorAll("[data-close]").forEach((b)=>b.onclick=closeAll);
+document.querySelectorAll(".overlay").forEach((o)=>o.addEventListener("click",(e)=>{ if(e.target===o) closeAll(); }));
+
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (k === "Escape") { closeAll(); return; }
+  if (document.querySelector(".overlay.show")) { if (k==="g"||k==="G") closeAll(); return; }
+  if (k === "ArrowRight" || k === " " || k === "Enter" || k === "n" || k === "PageDown") { e.preventDefault(); go(1); }
+  else if (k === "ArrowLeft" || k === "b" || k === "PageUp") { e.preventDefault(); go(-1); }
+  else if (k >= "1" && k <= "9") copyCmd(+k - 1);
+  else if (k === "p" || k === "P") $("#plan").click();
+  else if (k === "s" || k === "S") $("#sos").click();
+  else if (k === "g" || k === "G") $("#btnlist").click();
+  else if (k === "t" || k === "T") toggleTimer();
+});
+
+if (S.i >= STEPS.length || S.i < 0) S.i = 0;
+render();
+</script>
+</body>
+</html>

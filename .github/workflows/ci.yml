@@ -101,3 +101,111 @@ jobs:
           name: pit-report
           path: target/pit-reports
           if-no-files-found: warn
+
+  e2e-playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      # La app real contra la que corren los 5 escenarios (SCRUM-388): el
+      # mismo WAR via docker compose, nunca el dev server de Vite.
+      # MEDICONECTA_JWT_SECRETO se genera al vuelo y solo vive en el entorno
+      # de este paso: no se escribe en ningun archivo ni se commitea.
+      - name: Levantar la app con docker compose
+        run: |
+          export MEDICONECTA_JWT_SECRETO="$(openssl rand -hex 32)"
+          docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Instalar dependencias y Chromium de Playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Correr los escenarios E2E
+        working-directory: e2e
+        run: npx playwright test
+
+      - name: Logs de docker compose (si algo fallo)
+        if: failure()
+        run: docker compose logs
+
+      - name: Publicar el reporte de Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          if-no-files-found: warn
+
+      - name: Bajar docker compose
+        if: always()
+        run: docker compose down -v
+
+  # Eje B: pruebas de API (Newman) y de contrato (Schemathesis contra el
+  # OpenAPI, validacion SOAP contra el WSDL). Misma app real que el E2E: el WAR
+  # via docker compose, con la base vacia.
+  api-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar lxml (validacion XSD del contrato SOAP)
+        run: pip install lxml==5.2.1
+
+      # MEDICONECTA_JWT_SECRETO se genera al vuelo y solo vive en el entorno
+      # de este paso: no se escribe en ningun archivo ni se commitea.
+      - name: Levantar la app con docker compose
+        run: |
+          export MEDICONECTA_JWT_SECRETO="$(openssl rand -hex 32)"
+          docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Pruebas de API (Newman)
+        run: bash postman/correr-newman.sh
+
+      - name: Contrato SOAP contra docs/obrasocial.wsdl
+        run: python3 contract/validar_soap.py
+
+      - name: Contrato REST contra docs/openapi.yaml (Schemathesis)
+        run: bash contract/run-schemathesis.sh
+
+      - name: Logs de docker compose (si algo fallo)
+        if: failure()
+        run: docker compose logs
+
+      - name: Publicar los reportes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-contract-reports
+          path: |
+            postman/reportes
+            contract/reportes
+          if-no-files-found: warn
+
+      - name: Bajar docker compose
+        if: always()
+        run: docker compose down -v

@@ -204,7 +204,7 @@ sequenceDiagram
         SA->>PV: POST /api/externo/salas (3 s y 5 s)
         alt proveedor caído
             Note over SA,PV: SesionVideo PENDIENTE, la confirmación sigue (SCRUM-146)
-            ST-->>P: 200, CONFIRMADO; ReintentoDeSalas crea la sala después
+            ST-->>P: 200, CONFIRMADO. ReintentoDeSalas crea la sala después
         else sala o commit fallan
             SA--xP: rollback, 500: el turno sigue EN_HOLD
             Note over PV,CC: AFTER_FAILURE, fuera de la TX
@@ -226,7 +226,7 @@ sequenceDiagram
 - `TurnoConfirmadoFacturacionMDB` (`@RunAs(ADMINISTRADOR)`, porque un MDB no tiene un usuario autenticado) llama a `registrarReclamo`. El reclamo se crea solo si el turno sigue `CONFIRMADO`, tiene cobertura autorizada y todavía no tiene reclamo. En la misma transacción se encola en `ReclamosFacturacion`.
 - `ServicioDeRecordatorios` (NestJS) se suscribe por **AMQP 1.0** con `rhea`, en una suscripción **durable** autenticada con SASL PLAIN. Programa un recordatorio 24 h antes del turno y lo expone en `GET /recordatorios`.
 
-Los dos MDB del tópico usan suscripciones **durables** (`subscriptionDurability=Durable`, cada uno con su `clientId` y su `subscriptionName`): un mensaje publicado mientras uno no está conectado, por ejemplo con WildFly reiniciándose, queda en el journal de Artemis y se entrega al volver. La entrega es "al menos una vez", así que los consumidores son idempotentes: `Reclamo.turnoId` y `Notificacion.turnoId` son `UNIQUE`, y si dos entregas del mismo mensaje chocan, el duplicado se descarta sin error. `smoke-test.sh --reinicio` lo demuestra (`demo/13-reinicio-sin-perdida.ps1` no corre desde un clon limpio porque depende de un archivo que nunca se versionó: DEF-17 del [registro de defectos](registro-de-defectos.md)). Facturación es un suscriptor del tópico, y no un observador de `TurnoEnConfirmacion`, por un motivo preciso. Encolar el reclamo desde un observador no lo dejaría salir antes del commit (el `JMSContext` está enlistado), así que no habría reclamos para turnos sin confirmar. El problema real es que ese observador correría dentro de la transacción del paciente: su falla revertiría la confirmación y su trabajo la demoraría.
+Los dos MDB del tópico usan suscripciones **durables** (`subscriptionDurability=Durable`, cada uno con su `clientId` y su `subscriptionName`): un mensaje publicado mientras uno no está conectado, por ejemplo con WildFly reiniciándose, queda en el journal de Artemis y se entrega al volver. La entrega es "al menos una vez", así que los consumidores son idempotentes: `Reclamo.turnoId` y `Notificacion.turnoId` son `UNIQUE`, y si dos entregas del mismo mensaje chocan, el duplicado se descarta sin error. `smoke-test.sh --reinicio` lo demuestra. Facturación es un suscriptor del tópico, y no un observador de `TurnoEnConfirmacion`, por un motivo preciso. Encolar el reclamo desde un observador no lo dejaría salir antes del commit (el `JMSContext` está enlistado), así que no habría reclamos para turnos sin confirmar. El problema real es que ese observador correría dentro de la transacción del paciente: su falla revertiría la confirmación y su trabajo la demoraría.
 
 ```mermaid
 sequenceDiagram

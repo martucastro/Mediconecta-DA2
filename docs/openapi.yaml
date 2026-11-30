@@ -1,0 +1,984 @@
+openapi: 3.0.3
+info:
+  title: MediConecta API REST
+  version: "1.0.0"
+  description: |
+    Contrato de la API REST de MediConecta (JAX-RS, ApplicationPath `/api`).
+    Los errores siguen RFC 7807 (`application/problem+json`).
+
+    Este archivo es el contrato contra el que corre Schemathesis en el CI
+    (`contract/run-schemathesis.sh`). Si cambia un endpoint, un DTO o un codigo
+    de estado, hay que actualizarlo aca: el CI falla si la API responde algo
+    que no esta declarado.
+servers:
+  - url: http://localhost:8080/mediconecta/api
+security:
+  - bearerAuth: []
+tags:
+  - name: Usuarios
+  - name: Turnos
+  - name: Historia clinica
+  - name: IA
+  - name: Notificaciones
+  - name: Facturacion
+  - name: Obras sociales
+  - name: Pagos
+  - name: Telemedicina
+  - name: Sistemas externos simulados
+
+paths:
+  /usuarios:
+    get:
+      tags: [Usuarios]
+      operationId: listarUsuarios
+      summary: Lista todos los usuarios (solo ADMINISTRADOR)
+      responses:
+        "200":
+          description: Usuarios registrados
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Usuario" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+    post:
+      tags: [Usuarios]
+      operationId: registrarUsuario
+      summary: Registra un usuario (publico)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegistroUsuario" }
+      responses:
+        "201":
+          description: Usuario creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Usuario" }
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+        "415": { $ref: "#/components/responses/Problema" }
+
+  /usuarios/login:
+    post:
+      tags: [Usuarios]
+      operationId: login
+      summary: Inicia sesion y devuelve un JWT (publico)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Login" }
+      responses:
+        "429": { $ref: "#/components/responses/Problema" }
+        "200":
+          description: Sesion iniciada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sesion" }
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "415": { $ref: "#/components/responses/Problema" }
+
+  /usuarios/profesionales:
+    get:
+      tags: [Usuarios]
+      operationId: listarProfesionales
+      summary: Profesionales, con filtro opcional por especialidad (publico)
+      security: []
+      parameters:
+        - name: especialidad
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Especialidad" }
+      responses:
+        "200":
+          description: Profesionales
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Profesional" }
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+
+  /usuarios/{id}:
+    get:
+      tags: [Usuarios]
+      operationId: obtenerUsuario
+      summary: Un usuario (el propio, o cualquiera si es ADMINISTRADOR)
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "200":
+          description: El usuario
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Usuario" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /turnos:
+    get:
+      tags: [Turnos]
+      operationId: consultarDisponibilidad
+      summary: Franjas disponibles de un profesional (publico)
+      security: []
+      parameters:
+        - name: profesionalId
+          in: query
+          required: false
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Franjas disponibles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Turno" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+    post:
+      tags: [Turnos]
+      operationId: reservarTurno
+      summary: Reserva una franja (queda EN_HOLD). Admite Idempotency-Key
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReservaTurno" }
+      responses:
+        "200":
+          description: Turno reservado (o respuesta repetida si la clave ya se uso)
+          headers:
+            ETag: { schema: { type: string } }
+            Idempotent-Replayed: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Turno" }
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+        "415": { $ref: "#/components/responses/Problema" }
+        "422": { $ref: "#/components/responses/Problema" }
+
+  /turnos/mios:
+    get:
+      tags: [Turnos]
+      operationId: misTurnos
+      summary: Turnos del usuario autenticado (PACIENTE o PROFESIONAL)
+      parameters:
+        - name: fecha
+          in: query
+          required: false
+          description: Filtra la agenda por dia (AAAA-MM-DD)
+          schema: { type: string }
+      responses:
+        "200":
+          description: Turnos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Turno" }
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+
+  /turnos/disponibilidad:
+    post:
+      tags: [Turnos]
+      operationId: abrirDisponibilidad
+      summary: El PROFESIONAL abre una franja
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevaDisponibilidad" }
+      responses:
+        "201":
+          description: Franja creada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Turno" }
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+        "415": { $ref: "#/components/responses/Problema" }
+
+  /turnos/{id}:
+    get:
+      tags: [Turnos]
+      operationId: obtenerTurno
+      summary: Un turno, con ETag. Solo su paciente, su profesional o un ADMINISTRADOR
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "200":
+          description: El turno
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Turno" }
+        "304":
+          description: Sin cambios (coincide If-None-Match)
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /turnos/{id}/confirmar:
+    put:
+      tags: [Turnos]
+      operationId: confirmarTurno
+      summary: Confirma el hold y cobra el copago. Admite Idempotency-Key e If-Match
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfirmarTurno" }
+      responses:
+        "200":
+          description: Turno confirmado
+          headers:
+            ETag: { schema: { type: string } }
+            Idempotent-Replayed: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Turno" }
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+        "412": { $ref: "#/components/responses/Problema" }
+        "415": { $ref: "#/components/responses/Problema" }
+        "422": { $ref: "#/components/responses/Problema" }
+        "502": { $ref: "#/components/responses/Problema" }
+        "503": { $ref: "#/components/responses/Problema" }
+
+  /turnos/{id}/cancelar:
+    put:
+      tags: [Turnos]
+      operationId: cancelarTurno
+      summary: Cancela el turno. Admite If-Match
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "200":
+          description: Turno cancelado
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Turno" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+        "412": { $ref: "#/components/responses/Problema" }
+
+  /historias/paciente/{pacienteId}:
+    post:
+      tags: [Historia clinica]
+      operationId: crearHistoria
+      summary: El PROFESIONAL abre la historia clinica de un paciente
+      parameters:
+        - $ref: "#/components/parameters/PacienteId"
+      responses:
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "201":
+          description: Historia creada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HistoriaClinica" }
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+    get:
+      tags: [Historia clinica]
+      operationId: obtenerHistoria
+      summary: Historia clinica de un paciente (el propio paciente, un profesional o un administrador)
+      parameters:
+        - $ref: "#/components/parameters/PacienteId"
+      responses:
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "200":
+          description: La historia
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HistoriaClinica" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /historias/paciente/{pacienteId}/entradas:
+    get:
+      tags: [Historia clinica]
+      operationId: listarEntradas
+      summary: Entradas de la historia clinica
+      parameters:
+        - $ref: "#/components/parameters/PacienteId"
+      responses:
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "200":
+          description: Entradas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/EntradaClinica" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+    post:
+      tags: [Historia clinica]
+      operationId: agregarEntrada
+      summary: El PROFESIONAL agrega una entrada (antecedente, diagnostico o receta)
+      parameters:
+        - $ref: "#/components/parameters/PacienteId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NuevaEntrada" }
+      responses:
+        "201":
+          description: Entrada creada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntradaClinica" }
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "415": { $ref: "#/components/responses/Problema" }
+
+  /historias/paciente/{pacienteId}/consultas:
+    post:
+      tags: [Historia clinica]
+      operationId: registrarConsulta
+      summary: El PROFESIONAL registra una consulta (un diagnostico y sus recetas)
+      parameters:
+        - $ref: "#/components/parameters/PacienteId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegistrarConsulta" }
+      responses:
+        "201":
+          description: Consulta registrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HistoriaClinica" }
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "415": { $ref: "#/components/responses/Problema" }
+
+  /ia/especialidad:
+    post:
+      tags: [IA]
+      operationId: sugerirEspecialidad
+      summary: Sugiere una especialidad a partir de los sintomas (PACIENTE)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Sintomas" }
+      responses:
+        "429": { $ref: "#/components/responses/Problema" }
+        "200":
+          description: Sugerencia
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Sugerencia" }
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "415": { $ref: "#/components/responses/Problema" }
+
+  /notificaciones/mias:
+    get:
+      tags: [Notificaciones]
+      operationId: misNotificaciones
+      summary: Notificaciones del PACIENTE autenticado
+      responses:
+        "200":
+          description: Notificaciones
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Notificacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+
+  /reclamos:
+    get:
+      tags: [Facturacion]
+      operationId: listarReclamos
+      summary: Reclamos a la obra social (solo ADMINISTRADOR)
+      responses:
+        "200":
+          description: Reclamos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Reclamo" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+
+  /afiliaciones:
+    post:
+      tags: [Obras sociales]
+      operationId: registrarAfiliacion
+      summary: Registra la afiliacion de un paciente (solo ADMINISTRADOR)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegistroAfiliacion" }
+      responses:
+        "200":
+          description: Afiliacion registrada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Afiliacion" }
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+        "415": { $ref: "#/components/responses/Problema" }
+
+  /afiliaciones/mia:
+    get:
+      tags: [Obras sociales]
+      operationId: miAfiliacion
+      summary: Afiliacion del PACIENTE autenticado
+      responses:
+        "200":
+          description: La afiliacion
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Afiliacion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /pagos:
+    get:
+      tags: [Pagos]
+      operationId: listarPagosPorTurno
+      summary: Pagos de un turno
+      parameters:
+        - name: turnoId
+          in: query
+          required: false
+          schema: { type: integer, format: int64 }
+      responses:
+        "200":
+          description: Pagos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Pago" }
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /pagos/{id}:
+    get:
+      tags: [Pagos]
+      operationId: consultarPago
+      summary: Un pago
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "200":
+          description: El pago
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Pago" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /pagos/{id}/reembolso:
+    put:
+      tags: [Pagos]
+      operationId: reembolsarPago
+      summary: Reembolsa un pago (solo ADMINISTRADOR)
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "200":
+          description: Pago reembolsado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Pago" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+        "502": { $ref: "#/components/responses/Problema" }
+        "503": { $ref: "#/components/responses/Problema" }
+
+  /telemedicina/turno/{turnoId}:
+    parameters:
+      - name: turnoId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    post:
+      tags: [Telemedicina]
+      operationId: crearSesion
+      summary: Crea (o devuelve) la sala de video de un turno de telemedicina
+      responses:
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "200":
+          description: La sala ya existia
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnlaceSesion" }
+        "201":
+          description: Sala creada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnlaceSesion" }
+        "202":
+          description: Proveedor de video caido, la sala queda PENDIENTE
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnlaceSesion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflicto" }
+    get:
+      tags: [Telemedicina]
+      operationId: obtenerEnlace
+      summary: Enlace de la sala de video para el usuario autenticado
+      responses:
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "200":
+          description: El enlace
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnlaceSesion" }
+        "401": { $ref: "#/components/responses/NoAutenticado" }
+        "403": { $ref: "#/components/responses/Prohibido" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+
+  /externo/pagos:
+    post:
+      tags: [Sistemas externos simulados]
+      operationId: pasarelaCobrar
+      summary: Pasarela de pago simulada (publica)
+      description: |
+        Aprueba salvo que `cardToken` empiece con `rechazar` (responde
+        `rejected`) o con `caer` (503, pasarela caida).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CobroExterno" }
+      responses:
+        "200":
+          description: Resultado del cobro (approved o rejected)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultadoExterno" }
+        "400": { $ref: "#/components/responses/ProblemaExterno" }
+        "415": { $ref: "#/components/responses/Problema" }
+        "503":
+          description: Pasarela caida (sin cuerpo)
+
+  /externo/pagos/{transactionId}/reembolsos:
+    post:
+      tags: [Sistemas externos simulados]
+      operationId: pasarelaReembolsar
+      summary: Reembolso en la pasarela simulada (publica)
+      security: []
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "400": { $ref: "#/components/responses/PedidoInvalido" }
+        "200":
+          description: Reembolso aplicado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResultadoExterno" }
+
+  /externo/salas:
+    post:
+      tags: [Sistemas externos simulados]
+      operationId: proveedorCrearSala
+      summary: Proveedor de video simulado (publico)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reference: { type: string }
+      responses:
+        "200":
+          description: Sala creada
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "400": { $ref: "#/components/responses/ProblemaExterno" }
+        "415": { $ref: "#/components/responses/Problema" }
+        "503":
+          description: Proveedor caido (sin cuerpo)
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    PacienteId:
+      name: pacienteId
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      schema: { type: string }
+
+  responses:
+    PedidoInvalido:
+      description: Datos invalidos
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problema" }
+    NoAutenticado:
+      description: Falta el JWT o es invalido
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problema" }
+    Prohibido:
+      description: El rol o el usuario no tiene permiso
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problema" }
+    NoEncontrado:
+      description: No existe el recurso
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problema" }
+    Conflicto:
+      description: El estado actual no permite la operacion
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problema" }
+    Problema:
+      description: Error de la operacion (RFC 7807)
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problema" }
+    ProblemaExterno:
+      description: Pedido invalido en el sistema externo simulado
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problema" }
+
+  schemas:
+    Problema:
+      type: object
+      required: [status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        error: { type: string }
+
+    Especialidad:
+      type: string
+      enum:
+        - CLINICA_MEDICA
+        - CARDIOLOGIA
+        - DERMATOLOGIA
+        - GASTROENTEROLOGIA
+        - GINECOLOGIA
+        - NEUROLOGIA
+        - OFTALMOLOGIA
+        - OTORRINOLARINGOLOGIA
+        - PEDIATRIA
+        - PSIQUIATRIA
+        - TRAUMATOLOGIA
+
+    Usuario:
+      type: object
+      required: [id, nombre, email, rol]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+        email: { type: string }
+        rol: { type: string, enum: [ADMINISTRADOR, PROFESIONAL, PACIENTE] }
+    Profesional:
+      type: object
+      required: [id, nombre]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+        especialidad: { $ref: "#/components/schemas/Especialidad" }
+    RegistroUsuario:
+      type: object
+      properties:
+        nombre: { type: string }
+        email: { type: string }
+        rol: { type: string }
+        contrasena: { type: string }
+        especialidad: { type: string }
+    Login:
+      type: object
+      properties:
+        # El patron acota los casos que genera Schemathesis a emails descartables:
+        # el login bloquea por email tras 5 fallos (SCRUM-127), y el fuzzing no
+        # tiene que poder bloquear las cuentas de prueba reales. No es una
+        # restriccion de la API, que acepta cualquier email.
+        email:
+          type: string
+          pattern: '^fuzz-[a-z0-9]{1,12}@mediconecta\.test$'
+          example: fuzz-ejemplo@mediconecta.test
+        contrasena: { type: string }
+    Sesion:
+      type: object
+      required: [id, nombre, email, rol, token, expiraEn]
+      properties:
+        id: { type: integer, format: int64 }
+        nombre: { type: string }
+        email: { type: string }
+        rol: { type: string }
+        token: { type: string }
+        expiraEn: { type: integer, format: int64 }
+
+    Turno:
+      type: object
+      required: [id, fechaHora, estado, coberturaPendiente]
+      properties:
+        id: { type: integer, format: int64 }
+        fechaHora: { type: string }
+        estado: { type: string }
+        profesionalId: { type: integer, format: int64 }
+        profesionalNombre: { type: string }
+        pacienteId: { type: integer, format: int64 }
+        pacienteNombre: { type: string }
+        inicioHold: { type: string }
+        modalidad: { type: string }
+        consultorio: { type: string }
+        coberturaAutorizada: { type: boolean }
+        coberturaPorcentaje: { type: number }
+        copago: { type: number }
+        numeroAutorizacion: { type: string }
+        version: { type: integer, format: int64 }
+        coberturaPendiente: { type: boolean }
+    ReservaTurno:
+      type: object
+      properties:
+        turnoId: { type: integer, format: int64 }
+    ConfirmarTurno:
+      type: object
+      properties:
+        tokenMedioDePago: { type: string }
+    NuevaDisponibilidad:
+      type: object
+      properties:
+        fechaHora: { type: string }
+        modalidad: { type: string }
+        consultorio: { type: string }
+
+    EntradaClinica:
+      type: object
+      required: [id, tipo]
+      properties:
+        id: { type: integer, format: int64 }
+        tipo: { type: string, enum: [ANTECEDENTE, DIAGNOSTICO, RECETA] }
+        profesionalId: { type: integer, format: int64 }
+        fecha: { type: string }
+        tipoAntecedente: { type: string }
+        detalle: { type: string }
+        codigoCIE10: { type: string }
+        descripcion: { type: string }
+        medicamento: { type: string }
+        dosis: { type: string }
+        diasTratamiento: { type: integer }
+    HistoriaClinica:
+      type: object
+      required: [id, pacienteId, entradas]
+      properties:
+        id: { type: integer, format: int64 }
+        pacienteId: { type: integer, format: int64 }
+        fechaCreacion: { type: string }
+        entradas:
+          type: array
+          items: { $ref: "#/components/schemas/EntradaClinica" }
+    NuevaEntrada:
+      type: object
+      properties:
+        tipo: { type: string }
+        profesionalId: { type: integer, format: int64 }
+        tipoAntecedente: { type: string }
+        detalle: { type: string }
+        codigoCIE10: { type: string }
+        descripcion: { type: string }
+        medicamento: { type: string }
+        dosis: { type: string }
+        diasTratamiento: { type: integer }
+    RegistrarConsulta:
+      type: object
+      properties:
+        profesionalId: { type: integer, format: int64 }
+        diagnostico: { $ref: "#/components/schemas/NuevaEntrada" }
+        recetas:
+          type: array
+          items: { $ref: "#/components/schemas/NuevaEntrada" }
+
+    Sintomas:
+      type: object
+      properties:
+        sintomas: { type: string }
+    Sugerencia:
+      type: object
+      required: [especialidad, urgente, explicacion, fuente]
+      properties:
+        especialidad: { $ref: "#/components/schemas/Especialidad" }
+        urgente: { type: boolean }
+        explicacion: { type: string }
+        fuente: { type: string, enum: [IA, RESPALDO] }
+
+    Notificacion:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+        turnoId: { type: integer, format: int64 }
+        canal: { type: string }
+        mensaje: { type: string }
+        fechaEnvio: { type: string }
+
+    Reclamo:
+      type: object
+      required: [id, estado]
+      properties:
+        id: { type: integer, format: int64 }
+        turnoId: { type: integer, format: int64 }
+        pacienteId: { type: integer, format: int64 }
+        numeroAutorizacion: { type: string }
+        coberturaPorcentaje: { type: number }
+        monto: { type: number }
+        estado: { type: string, enum: [PENDIENTE, ENVIADO, EN_REVISION_MANUAL] }
+        intentos: { type: integer }
+        ultimoError: { type: string }
+        numeroPresentacion: { type: string }
+        creadoEn: { type: string }
+        actualizadoEn: { type: string }
+
+    RegistroAfiliacion:
+      type: object
+      properties:
+        pacienteId: { type: integer, format: int64 }
+        dni: { type: string }
+        numeroAfiliado: { type: string }
+    Afiliacion:
+      type: object
+      properties:
+        pacienteId: { type: integer, format: int64 }
+        dni: { type: string }
+        numeroAfiliado: { type: string }
+
+    Pago:
+      type: object
+      required: [id, estado]
+      properties:
+        id: { type: integer, format: int64 }
+        turnoId: { type: integer, format: int64 }
+        monto: { type: number }
+        moneda: { type: string }
+        estado:
+          type: string
+          enum: [PENDIENTE, APROBADO, RECHAZADO, REEMBOLSADO, COMPENSACION_PENDIENTE]
+        idTransaccionExterna: { type: string }
+        fecha: { type: string }
+
+    EnlaceSesion:
+      type: object
+      properties:
+        turnoId: { type: integer, format: int64 }
+        rol: { type: string }
+        enlace: { type: string }
+        estado: { type: string }
+
+    CobroExterno:
+      type: object
+      properties:
+        amount: { type: number }
+        currency: { type: string }
+        cardToken: { type: string }
+    ResultadoExterno:
+      type: object
+      properties:
+        status: { type: string }
+        transactionId: { type: string }

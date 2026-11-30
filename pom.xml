@@ -118,6 +118,24 @@
             <version>2.0.5</version>
             <scope>test</scope>
         </dependency>
+        <!-- Pruebas de integracion con el broker real (eje B de la catedra):
+             Artemis en contenedor via Testcontainers (testcontainers-junit-jupiter,
+             declarado arriba, una sola version 2.x para todo). Los tests *IntegracionTest
+             los corre maven-failsafe en "mvn verify" y se saltean solos si no hay
+             Docker (@Testcontainers(disabledWithoutDocker = true)). El cliente
+             es el mismo protocolo CORE que usa el resource adapter de WildFly. -->
+        <dependency>
+            <groupId>org.apache.activemq</groupId>
+            <artifactId>artemis-jakarta-client</artifactId>
+            <version>2.40.0</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.awaitility</groupId>
+            <artifactId>awaitility</artifactId>
+            <version>4.2.2</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
     <build>
         <finalName>mediconecta</finalName>
@@ -147,6 +165,30 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.4</version>
+                <configuration>
+                    <!-- Los *IntegracionTest necesitan Docker y los corre failsafe. -->
+                    <excludes>
+                        <exclude>**/*IntegracionTest.java</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <version>3.5.4</version>
+                <configuration>
+                    <includes>
+                        <include>**/*IntegracionTest.java</include>
+                    </includes>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.jacoco</groupId>
@@ -159,12 +201,44 @@
                             <goal>prepare-agent</goal>
                         </goals>
                     </execution>
+                    <!-- Agente para failsafe: los *IntegracionTest (DAO y MDB) escriben
+                         en jacoco-it.exec, sin pisar la cobertura de surefire. -->
+                    <execution>
+                        <id>jacoco-prepare-agent-integration</id>
+                        <goals>
+                            <goal>prepare-agent-integration</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>jacoco-merge</id>
+                        <phase>post-integration-test</phase>
+                        <goals>
+                            <goal>merge</goal>
+                        </goals>
+                        <configuration>
+                            <fileSets>
+                                <fileSet>
+                                    <directory>${project.build.directory}</directory>
+                                    <includes>
+                                        <include>jacoco.exec</include>
+                                        <include>jacoco-it.exec</include>
+                                    </includes>
+                                </fileSet>
+                            </fileSets>
+                            <destFile>${project.build.directory}/jacoco-merged.exec</destFile>
+                        </configuration>
+                    </execution>
+                    <!-- target/site/jacoco (lo lee SonarCloud y el resumen del CI)
+                         sale de la cobertura unitaria + integracion combinada. -->
                     <execution>
                         <id>jacoco-report</id>
                         <phase>verify</phase>
                         <goals>
                             <goal>report</goal>
                         </goals>
+                        <configuration>
+                            <dataFile>${project.build.directory}/jacoco-merged.exec</dataFile>
+                        </configuration>
                     </execution>
                     <execution>
                         <id>jacoco-check-negocio</id>
@@ -173,6 +247,7 @@
                             <goal>check</goal>
                         </goals>
                         <configuration>
+                            <dataFile>${project.build.directory}/jacoco-merged.exec</dataFile>
                             <haltOnFailure>true</haltOnFailure>
                             <includes>
                                 <include>ar/edu/uade/da2/mediconecta/**/negocio/**</include>
@@ -216,6 +291,10 @@
                     <targetTests>
                         <param>ar.edu.uade.da2.mediconecta.*</param>
                     </targetTests>
+                    <!-- Los *IntegracionTest necesitan Docker y los corre failsafe. -->
+                    <excludedTestClasses>
+                        <param>*IntegracionTest</param>
+                    </excludedTestClasses>
                     <mutationThreshold>60</mutationThreshold>
                     <outputFormats>
                         <param>HTML</param>

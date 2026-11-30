@@ -26,11 +26,12 @@ test asociado, o figura explícitamente como **"sin cobertura automatizada"**.
 | Métrica | Valor |
 |---|---|
 | HU en alcance | 31 (las 30 de la documentación funcional y la sugerencia de especialidad, SCRUM-144) |
-| HU con al menos un test automatizado | 30 |
-| HU sin cobertura automatizada | 1 (SPA, pantallas distintas del login) |
+| HU con al menos un test automatizado | 31 |
+| HU sin cobertura automatizada | 0 |
 | Clases de test backend (JUnit) | 63 (581 pruebas; CI sobre `main` en `5dee829`, 29/11/2026) |
 | Archivos de test SPA (Vitest) | 7 (77 pruebas, misma corrida) |
 | Suites `recordatorios` (Jest) | 3 (27 pruebas, misma corrida) |
+| Specs E2E (Playwright, SCRUM-388) | 5 archivos, 7 escenarios, contra `docker compose` |
 
 ## Paciente
 
@@ -88,7 +89,7 @@ test asociado, o figura explícitamente como **"sin cobertura automatizada"**.
 
 | HU | Criterios de aceptación | Tests automatizados | MoSCoW | Estado |
 |---|---|---|---|---|
-| Operar el sistema desde una interfaz web | Login conectado a la API real, redirige por rol (PR #12/#14) · **resto de pantallas con datos de prototipo (SCRUM-83 a 87, pendiente)** | SPA: `api.test.ts`, `fechas.test.ts`, `paginado.test.ts`, `historia.test.ts`, `reclamos.test.ts`, `proximoTurno.test.ts`, `especialidad.test.tsx` (unitario); **login E2E manual** | Should | **Parcial / pantallas sin cobertura E2E** |
+| Operar el sistema desde una interfaz web | Login conectado a la API real, redirige por rol · reservar, confirmar con copago, cancelar y ver "Mis turnos" · profesional abre disponibilidad y la ve en su agenda · sugerencia de especialidad por síntomas (SCRUM-388) | SPA: `api.test.ts`, `fechas.test.ts`, `paginado.test.ts`, `historia.test.ts`, `reclamos.test.ts`, `proximoTurno.test.ts`, `especialidad.test.tsx` (unitario); **E2E (Playwright, SCRUM-388), contra la app real con `docker compose`:** `e2e/tests/01-login-roles.spec.ts`, `02-reservar-confirmar-turno.spec.ts`, `03-cancelar-turno.spec.ts`, `04-abrir-disponibilidad.spec.ts`, `05-sugerencia-especialidad.spec.ts` | Should | Cubierta |
 | Atender o atenderse por videoconsulta | Proveedor de video simulado (`POST /api/externo/salas`, `.../telemedicina/turno/{id}`) · sala creada al confirmar un turno TELEMEDICINA · cancelar cancela la sala · enganche por SPA planificado (SCRUM-95) | `ServicioDeTelemedicinaTest`, `ProveedorDeVideoRestClientTest`, `SalaAlConfirmarTest`, `SalaAlCancelarTest`, `ProveedorDeVideoExternoResourceTest` | Could | Cubierta (backend) |
 
 ## Cobertura transversal (no atada a una sola HU)
@@ -100,11 +101,13 @@ test asociado, o figura explícitamente como **"sin cobertura automatizada"**.
 | Headers de seguridad y rutas de la SPA | `EncabezadosDeSeguridadTest`, `RutasDelFrontendTest` |
 | Reparación de esquema al desplegar | `ReparacionDeEsquemaTest` |
 | Recordatorios (componente aparte) | `repositorio-de-recordatorios.spec.ts`, `servicio-de-recordatorios.spec.ts`, `suscriptor-turno-confirmado.spec.ts` |
+| E2E de punta a punta (SCRUM-388) | 5 escenarios con Playwright (`e2e/`), solo Chromium, contra la app real levantada con `docker compose`: login por rol, reservar + confirmar con copago, cancelar, abrir disponibilidad y sugerencia de especialidad (IA en modo respaldo). Job `e2e-playwright` en `.github/workflows/ci.yml`, en cada push |
 
 ## Huecos declarados
 
-- **SPA fuera del login:** las pantallas de agenda, disponibilidad, historia y hold muestran datos
-  de prototipo; no hay E2E que las cubra. Es la única HU sin cobertura automatizada completa.
+- **Cancelar un turno ya confirmado:** la SPA no tiene ningún botón para eso (solo "Liberar el
+  turno" mientras está `EN_HOLD`, que es lo que cubre el escenario 3 de E2E); no hay caso E2E de un
+  `CONFIRMADO → CANCELADO` disparado desde la interfaz.
 - **Afiliar a un paciente:** cubierta en negocio, pero sin endpoint expuesto, así que no hay caso de
   API (ni Postman ni smoke) end-to-end; se ejercita por el seed.
 - La trazabilidad fina (criterio por criterio en formato Gherkin, con Id de caso y evidencia) es el
