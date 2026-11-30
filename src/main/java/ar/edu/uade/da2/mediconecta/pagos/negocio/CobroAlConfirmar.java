@@ -96,7 +96,8 @@ public class CobroAlConfirmar {
             pago = servicioDePagos.cobrar(cobro);
         } catch (CobroInciertoException e) {
             // El pedido salio y no hubo respuesta: puede haberse cobrado. No se
-            // ofrece reintentar (podria cobrar dos veces); queda INCIERTO.
+            // ofrece reintentar; queda INCIERTO y ServicioDePagos rechaza (409)
+            // otra confirmacion del turno hasta que se concilie (DEF-23).
             throw e;
         } catch (PasarelaNoDisponibleException e) {
             // Fallback (SCRUM-146): no se cobra a ciegas. La excepcion ya marco la

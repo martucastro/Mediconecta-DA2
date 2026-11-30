@@ -204,14 +204,44 @@ class ExpiradorDeHoldsTest {
 
     @Test
     void elTemporizadorNoLiberaUnHoldRecienTomado() {
-        // El temporizador de A ya estaba corriendo cuando el barrido libero el
-        // turno y B lo reservo: ese hold es de B y lo libera su temporizador.
+        // Aunque el info coincida, un hold de menos de un minuto no lo libera
+        // el temporizador: el margen absorbe la precision del timer.
         Turno holdNuevo = enHold(12L, AHORA.minusSeconds(30));
         when(turnoDAO.buscarParaActualizar(12L)).thenReturn(holdNuevo);
 
-        expirador.expirar(timerDe(12L));
+        expirador.expirar(timerDe(holdNuevo));
 
         assertSigueRetenido(holdNuevo);
+        verify(turnoDAO, never()).actualizar(any());
+    }
+
+    @Test
+    void unTemporizadorViejoNoLiberaElHoldNuevoDelMismoTurno() {
+        // DEF-11: con mas de una instancia, el temporizador del hold de A
+        // (empezado hace 5 minutos) sobrevive en la otra JVM. El turno se
+        // libero y B lo reservo hace 3: el margen de un minuto no lo cubre,
+        // pero el inicioHold del info no es el del hold actual.
+        LocalDateTime inicioDeB = AHORA.minusMinutes(3);
+        Turno holdDeB = enHold(13L, inicioDeB);
+        when(turnoDAO.buscarParaActualizar(13L)).thenReturn(holdDeB);
+
+        expirador.expirar(timerDe(13L, AHORA.minusMinutes(5)));
+
+        assertSigueRetenido(holdDeB);
+        assertEquals(inicioDeB, holdDeB.getInicioHold());
+        verify(turnoDAO, never()).actualizar(any());
+    }
+
+    @Test
+    void elTemporizadorDeUnTurnoQueYaNoEstaEnHoldNoLoToca() {
+        // El hold de A vencio por el barrido y nadie lo volvio a reservar.
+        Turno disponible = enHold(14L, AHORA.minusMinutes(5));
+        disponible.expirar();
+        when(turnoDAO.buscarParaActualizar(14L)).thenReturn(disponible);
+
+        expirador.expirar(timerDe(14L, AHORA.minusMinutes(5)));
+
+        assertEquals(EstadoTurno.DISPONIBLE, disponible.getEstado());
         verify(turnoDAO, never()).actualizar(any());
     }
 
@@ -220,7 +250,7 @@ class ExpiradorDeHoldsTest {
         Turno sinInicio = enHold(7L, null);
         when(turnoDAO.buscarParaActualizar(7L)).thenReturn(sinInicio);
 
-        expirador.expirar(timerDe(7L));
+        expirador.expirar(timerDe(sinInicio));
 
         assertLiberado(sinInicio);
         verify(turnoDAO).actualizar(sinInicio);
@@ -252,7 +282,7 @@ class ExpiradorDeHoldsTest {
         Turno vencido = enHold(4L, AHORA.minusMinutes(5));
         when(turnoDAO.buscarParaActualizar(4L)).thenReturn(vencido);
 
-        expirador.expirar(timerDe(4L));
+        expirador.expirar(timerDe(vencido));
 
         assertLiberado(vencido);
         verify(turnoDAO).actualizar(vencido);
@@ -263,7 +293,7 @@ class ExpiradorDeHoldsTest {
         Turno confirmado = confirmado(5L);
         when(turnoDAO.buscarParaActualizar(5L)).thenReturn(confirmado);
 
-        expirador.expirar(timerDe(5L));
+        expirador.expirar(timerDe(confirmado));
 
         assertNoLiberado(confirmado);
         verify(turnoDAO, never()).actualizar(any());
@@ -273,7 +303,7 @@ class ExpiradorDeHoldsTest {
     void elTemporizadorDeUnTurnoQueYaNoExisteNoHaceNada() {
         when(turnoDAO.buscarParaActualizar(6L)).thenReturn(null);
 
-        expirador.expirar(timerDe(6L));
+        expirador.expirar(timerDe(6L, AHORA.minusMinutes(5)));
 
         verify(turnoDAO, never()).actualizar(any());
     }
@@ -318,16 +348,17 @@ class ExpiradorDeHoldsTest {
     }
 
     @Test
-    void programarReemplazaElTemporizadorAnteriorYGuardaElIdDelTurno() {
+    void programarReemplazaElTemporizadorAnteriorYGuardaElTurnoYSuHold() {
         Timer anterior = timerDe(9L);
         when(timerService.getTimers()).thenReturn(List.of(anterior));
 
-        expirador.programar(9L, ExpiradorDeHolds.DURACION_HOLD_MS);
+        LocalDateTime inicioHold = AHORA.minusSeconds(1);
+        expirador.programar(9L, inicioHold, ExpiradorDeHolds.DURACION_HOLD_MS);
 
         verify(anterior).cancel();
         ArgumentCaptor<TimerConfig> config = ArgumentCaptor.forClass(TimerConfig.class);
         verify(timerService).createSingleActionTimer(eq(ExpiradorDeHolds.DURACION_HOLD_MS), config.capture());
-        assertEquals(9L, config.getValue().getInfo());
+        assertEquals(new ExpiradorDeHolds.HoldProgramado(9L, inicioHold), config.getValue().getInfo());
         // No persistente: el barrido cubre los holds que sobreviven a un reinicio.
         assertFalse(config.getValue().isPersistent());
     }
@@ -362,8 +393,17 @@ class ExpiradorDeHoldsTest {
     }
 
     private static Timer timerDe(Long turnoId) {
+        return timerDe(turnoId, null);
+    }
+
+    /** El temporizador que se programo para el hold actual del turno. */
+    private static Timer timerDe(Turno turno) {
+        return timerDe(turno.getId(), turno.getInicioHold());
+    }
+
+    private static Timer timerDe(Long turnoId, LocalDateTime inicioHold) {
         Timer timer = mock(Timer.class);
-        when(timer.getInfo()).thenReturn(turnoId);
+        when(timer.getInfo()).thenReturn(new ExpiradorDeHolds.HoldProgramado(turnoId, inicioHold));
         return timer;
     }
 

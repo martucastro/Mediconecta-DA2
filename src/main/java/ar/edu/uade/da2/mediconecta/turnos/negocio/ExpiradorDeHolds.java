@@ -1,8 +1,10 @@
 package ar.edu.uade.da2.mediconecta.turnos.negocio;
 
+import java.io.Serializable;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.logging.Logger;
 
 import ar.edu.uade.da2.mediconecta.turnos.datos.EstadoTurno;
@@ -93,12 +95,21 @@ public class ExpiradorDeHolds {
     }
 
     /**
-     * Programa la liberacion automatica de un turno retenido.
-     * El id del turno viaja como info del timer para poder identificarlo despues.
+     * Lo que viaja como info de cada temporizador: el turno, para poder
+     * cancelarlo despues, y el inicio del hold para el que se creo, para que
+     * al vencer solo libere ese hold (DEF-11).
      */
-    public void programar(Long turnoId, long duracionMs) {
+    record HoldProgramado(Long turnoId, LocalDateTime inicioHold) implements Serializable {
+    }
+
+    /**
+     * Programa la liberacion automatica de un turno retenido.
+     * El id del turno y el inicio de su hold viajan como info del timer.
+     */
+    public void programar(Long turnoId, LocalDateTime inicioHold, long duracionMs) {
         cancelar(turnoId);
-        timerService.createSingleActionTimer(duracionMs, new TimerConfig(turnoId, false));
+        timerService.createSingleActionTimer(duracionMs,
+                new TimerConfig(new HoldProgramado(turnoId, inicioHold), false));
     }
 
     /**
@@ -118,7 +129,7 @@ public class ExpiradorDeHolds {
     public void cancelar(Long turnoId) {
         for (Timer timer : timerService.getTimers()) {
             try {
-                if (turnoId.equals(timer.getInfo())) {
+                if (timer.getInfo() instanceof HoldProgramado hold && turnoId.equals(hold.turnoId())) {
                     timer.cancel();
                 }
             } catch (NoSuchObjectLocalException yaNoExiste) {
@@ -134,7 +145,19 @@ public class ExpiradorDeHolds {
         // hold: uno de menos de un minuto es de otro paciente, que reservo
         // mientras este ya corria, y lo libera su propio temporizador. El
         // minuto de margen absorbe la precision de inicioHold y del timer.
-        liberar((Long) timer.getInfo(), "temporizador", LocalDateTime.now(reloj).minusMinutes(1));
+        //
+        // Ademas, solo libera el hold para el que se creo (DEF-11): con mas de
+        // una instancia, el temporizador de un hold vencido sigue vivo en la
+        // otra JVM aunque el turno se haya vuelto a reservar, y el margen no
+        // cubre un hold nuevo de mas de un minuto.
+        HoldProgramado hold = (HoldProgramado) timer.getInfo();
+        Turno turno = turnoDAO.buscarParaActualizar(hold.turnoId());
+        if (turno != null && !Objects.equals(turno.getInicioHold(), hold.inicioHold())) {
+            LOGGER.fine("Temporizador de un hold anterior del turno " + hold.turnoId()
+                    + ": el hold actual lo libera su propio vencimiento.");
+            return;
+        }
+        liberar(turno, "temporizador", LocalDateTime.now(reloj).minusMinutes(1));
     }
 
     /**
@@ -150,18 +173,17 @@ public class ExpiradorDeHolds {
         LocalDateTime limite = LocalDateTime.now(reloj).minusNanos(DURACION_HOLD_MS * 1_000_000);
         List<Turno> vencidos = turnoDAO.listarHoldsVencidos(limite);
         for (Turno turno : vencidos) {
-            liberar(turno.getId(), "barrido", limite);
+            liberar(turnoDAO.buscarParaActualizar(turno.getId()), "barrido", limite);
         }
     }
 
     /**
-     * Libera el hold si al tomar el lock sigue EN_HOLD y no empezo despues de
-     * limite. Entre la consulta del barrido (o el disparo del temporizador) y
+     * Libera el hold del turno ya bloqueado (buscarParaActualizar) si sigue
+     * EN_HOLD y no empezo despues de limite. Entre la consulta del barrido (o el disparo del temporizador) y
      * el lock, el hold vencido pudo liberarse y otro paciente reservar el
      * turno: ese hold nuevo empezo despues de limite y no se toca.
      */
-    private void liberar(Long turnoId, String origen, LocalDateTime limite) {
-        Turno turno = turnoDAO.buscarParaActualizar(turnoId);
+    private void liberar(Turno turno, String origen, LocalDateTime limite) {
         if (turno == null || turno.getEstado() != EstadoTurno.EN_HOLD) {
             return;
         }
@@ -170,7 +192,7 @@ public class ExpiradorDeHolds {
         }
         turno.expirar();
         turnoDAO.actualizar(turno);
-        LOGGER.info("Hold vencido (" + origen + "): el turno " + turnoId
+        LOGGER.info("Hold vencido (" + origen + "): el turno " + turno.getId()
                 + " vuelve a estar disponible.");
     }
 }

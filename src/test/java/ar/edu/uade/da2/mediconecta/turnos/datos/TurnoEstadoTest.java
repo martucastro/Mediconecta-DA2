@@ -52,6 +52,15 @@ class TurnoEstadoTest {
     }
 
     @Test
+    void elInicioDelHoldTieneLaPrecisionDeLaColumna() {
+        // El temporizador lo compara con el que relee de la base (timestamp(6)):
+        // con nanosegundos, la base lo redondea y el hold no se liberaba (DEF-11).
+        Turno turno = turnoEn(EstadoTurno.DISPONIBLE);
+        turno.reservar();
+        assertEquals(0, turno.getInicioHold().getNano() % 1_000);
+    }
+
+    @Test
     void enHoldSeConfirmaYQuedaConfirmado() {
         Turno turno = turnoEn(EstadoTurno.EN_HOLD);
         turno.confirmar();

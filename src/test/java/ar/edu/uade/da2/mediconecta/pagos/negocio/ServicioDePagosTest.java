@@ -195,6 +195,75 @@ class ServicioDePagosTest {
     }
 
     @Test
+    void conUnPagoInciertoPrevioNoSeVuelveACobrar() {
+        // DEF-23: el 502 revierte la confirmacion y su Idempotency-Key, pero el
+        // pago INCIERTO sobrevive. Reintentar (con la misma clave o con otra)
+        // no puede volver a llamar a la pasarela: el primer cobro pudo salir.
+        comoElPacienteDelTurno();
+        when(pagoDAO.listarPorTurno(TURNO)).thenReturn(List.of(
+                pago(EstadoPago.RECHAZADO, null), pago(EstadoPago.INCIERTO, null)));
+
+        ConflictoDeNegocioException e = assertThrows(ConflictoDeNegocioException.class,
+                () -> servicio.cobrar(cobro("tok_visa_demo")));
+
+        assertTrue(e.getMessage().contains("INCIERTO"), e.getMessage());
+        assertTrue(e.getMessage().contains("administrador"), e.getMessage());
+        verify(pasarela, never()).cobrar(any(), any(), any());
+        verify(pagoDAO, never()).guardarEnNuevaTransaccion(any());
+        verify(cobroAprobado, never()).fire(any());
+    }
+
+    @Test
+    void unPagoInciertoDeUnaReservaAnteriorNoBloqueaLaReservaActual() {
+        // El pago no guarda el paciente: un INCIERTO de un hold que ya vencio
+        // no puede bloquear para siempre al siguiente paciente del turno.
+        Turno turno = comoElPacienteDelTurno();
+        turno.setInicioHold(LocalDateTime.now().minusMinutes(2));
+        Pago deLaReservaAnterior = pago(EstadoPago.INCIERTO, null);
+        deLaReservaAnterior.setFecha(LocalDateTime.now().minusHours(1));
+        when(pagoDAO.listarPorTurno(TURNO)).thenReturn(List.of(deLaReservaAnterior));
+        when(pasarela.cobrar(any(), any(), any()))
+                .thenReturn(new ResultadoPasarela(EstadoPago.APROBADO, "tx-41"));
+        when(pagoDAO.actualizar(any())).thenAnswer(i -> i.getArgument(0));
+
+        Pago pago = servicio.cobrar(cobro("tok_visa_demo"));
+
+        assertEquals(EstadoPago.APROBADO, pago.getEstado());
+        verify(pasarela).cobrar(any(), any(), any());
+    }
+
+    @Test
+    void unPagoInciertoDeLaReservaActualBloqueaElReintento() {
+        Turno turno = comoElPacienteDelTurno();
+        turno.setInicioHold(LocalDateTime.now().minusMinutes(2));
+        Pago deEstaReserva = pago(EstadoPago.INCIERTO, null);
+        deEstaReserva.setFecha(LocalDateTime.now().minusMinutes(1));
+        when(pagoDAO.listarPorTurno(TURNO)).thenReturn(List.of(deEstaReserva));
+
+        assertThrows(ConflictoDeNegocioException.class,
+                () -> servicio.cobrar(cobro("tok_visa_demo")));
+        verify(pasarela, never()).cobrar(any(), any(), any());
+    }
+
+    @Test
+    void conPagosPreviosRechazadosOPendientesSeCobraNormalmente() {
+        // Un rechazo o una pasarela caida (PENDIENTE) no cobraron: reintentar
+        // sigue permitido.
+        comoElPacienteDelTurno();
+        when(pagoDAO.listarPorTurno(TURNO)).thenReturn(List.of(
+                pago(EstadoPago.RECHAZADO, null), pago(EstadoPago.PENDIENTE, null)));
+        when(pasarela.cobrar(any(), any(), any()))
+                .thenReturn(new ResultadoPasarela(EstadoPago.APROBADO, "tx-40"));
+        when(pagoDAO.actualizar(any())).thenAnswer(i -> i.getArgument(0));
+
+        Pago pago = servicio.cobrar(cobro("tok_visa_demo"));
+
+        assertEquals(EstadoPago.APROBADO, pago.getEstado());
+        verify(pasarela).cobrar(any(), any(), any());
+        verify(pagoDAO).guardarEnNuevaTransaccion(pago);
+    }
+
+    @Test
     void unTokenDeMasDe255CaracteresEsDatoInvalido() {
         // Sin tope, un token de 200 KB se aceptaba y se cobraba.
         DatosInvalidosException e = assertThrows(DatosInvalidosException.class,
@@ -586,7 +655,7 @@ class ServicioDePagosTest {
         when(servicioDeUsuarios.obtenerPorEmail(otro.getEmail())).thenReturn(otro);
     }
 
-    private void comoElPacienteDelTurno() {
+    private Turno comoElPacienteDelTurno() {
         Usuario paciente = new Usuario("Paciente", "paciente@mediconecta.com",
                 ServicioDeUsuarios.ROL_PACIENTE, "hash");
         paciente.setId(1L);
@@ -598,6 +667,7 @@ class ServicioDePagosTest {
         when(servicioDeTurnos.obtenerTurno(TURNO)).thenReturn(turno);
         when(contexto.getCallerPrincipal()).thenReturn(principal);
         when(servicioDeUsuarios.obtenerPorEmail(paciente.getEmail())).thenReturn(paciente);
+        return turno;
     }
 
     // IDENTITY asigna el id al persistir: el mock lo simula, uno por cobro.

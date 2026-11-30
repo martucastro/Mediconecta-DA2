@@ -1,6 +1,7 @@
 package ar.edu.uade.da2.mediconecta.turnos.datos;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 import ar.edu.uade.da2.mediconecta.comun.negocio.ConflictoDeNegocioException;
 
@@ -47,7 +48,9 @@ public enum EstadoTurno {
     final void reservar(Turno turno) {
         verificarReservable(turno);
         turno.pasarA(EN_HOLD);
-        turno.setInicioHold(LocalDateTime.now());
+        // En microsegundos, lo que guarda la columna: el temporizador compara
+        // este valor con el que relee de la base (DEF-11).
+        turno.setInicioHold(LocalDateTime.now().truncatedTo(ChronoUnit.MICROS));
     }
 
     void verificarConfirmable(Turno turno) {

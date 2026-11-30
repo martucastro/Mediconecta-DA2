@@ -1,6 +1,7 @@
 package ar.edu.uade.da2.mediconecta.pagos.negocio;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.logging.Logger;
 
@@ -107,6 +108,7 @@ public class ServicioDePagos implements ServicioDePagosLocal {
         // Solo se puede cobrar un turno propio: el paciente tiene que ser quien lo
         // reservo. Sin esto, con el rol PACIENTE bastaba para pagar un turno ajeno.
         verificarQueElTurnoEsDelCaller(datos.getTurnoId());
+        rechazarSiHayUnCobroIncierto(datos.getTurnoId());
 
         // Se registra el intento en su propia transaccion (REQUIRES_NEW) antes de
         // llamar a la pasarela: si esa llamada falla y hace rollback del cobro, el
@@ -267,6 +269,31 @@ public class ServicioDePagos implements ServicioDePagosLocal {
             }
             pago.setEstado(resultado.getEstado());
             pagoDAO.actualizarEnNuevaTransaccion(pago);
+        }
+    }
+
+    /**
+     * DEF-23: un cobro INCIERTO pudo haber salido. El 502 revierte la
+     * confirmacion y su Idempotency-Key, pero el pago INCIERTO se guardo en su
+     * propia transaccion y sigue ahi: con el, un reintento (con la misma clave
+     * o con otra) no vuelve a llamar a la pasarela hasta que un administrador
+     * lo concilie. Un pago PENDIENTE (pasarela caida) o RECHAZADO no cobro.
+     * Solo cuentan los pagos de la reserva actual (desde el inicio del hold): el
+     * pago no guarda el paciente, y un INCIERTO de una reserva anterior que ya
+     * vencio no puede bloquear para siempre al siguiente paciente del turno.
+     */
+    private void rechazarSiHayUnCobroIncierto(Long turnoId) {
+        Turno turno = servicioDeTurnos.obtenerTurno(turnoId);
+        LocalDateTime inicioDeLaReserva = turno == null ? null : turno.getInicioHold();
+        boolean hayIncierto = pagoDAO.listarPorTurno(turnoId).stream()
+                .anyMatch(pago -> pago.getEstado() == EstadoPago.INCIERTO
+                        && (inicioDeLaReserva == null || pago.getFecha() == null
+                                || !pago.getFecha().isBefore(inicioDeLaReserva)));
+        if (hayIncierto) {
+            throw new ConflictoDeNegocioException("El turno " + turnoId
+                    + " tiene un pago anterior en estado INCIERTO: la pasarela no respondio y"
+                    + " puede haberse cobrado. Un administrador tiene que conciliarlo antes de"
+                    + " volver a confirmar el turno.");
         }
     }
 
