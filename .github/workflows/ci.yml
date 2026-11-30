@@ -101,3 +101,53 @@ jobs:
           name: pit-report
           path: target/pit-reports
           if-no-files-found: warn
+
+  e2e-playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      # La app real contra la que corren los 5 escenarios (SCRUM-388): el
+      # mismo WAR via docker compose, nunca el dev server de Vite.
+      # MEDICONECTA_JWT_SECRETO se genera al vuelo y solo vive en el entorno
+      # de este paso: no se escribe en ningun archivo ni se commitea.
+      - name: Levantar la app con docker compose
+        run: |
+          export MEDICONECTA_JWT_SECRETO="$(openssl rand -hex 32)"
+          docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Instalar dependencias y Chromium de Playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Correr los escenarios E2E
+        working-directory: e2e
+        run: npx playwright test
+
+      - name: Logs de docker compose (si algo fallo)
+        if: failure()
+        run: docker compose logs
+
+      - name: Publicar el reporte de Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          if-no-files-found: warn
+
+      - name: Bajar docker compose
+        if: always()
+        run: docker compose down -v
