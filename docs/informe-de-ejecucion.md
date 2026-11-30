@@ -37,8 +37,8 @@ que se cita. Lo que no se pudo medir se declara como no medido.
   p95 entre 13,9 ms y 21,1 ms por endpoint, con 0,00 % de errores → CUMPLE.
 - Defectos abiertos: 1 Mayor (DEF-25, el respaldo de la IA no marca urgentes tres signos de alarma); DEF-10, DEF-11 y DEF-23 se cerraron el 30/11. Ver el
   [registro de defectos](registro-de-defectos.md).
-- Brechas abiertas: ZAP activo autenticado, evaluación de la IA contra el modelo real y los 13 casos
-  manuales (ver sección 9).
+- Brechas abiertas: ZAP activo autenticado y los 13 casos manuales (ver sección 9). La evaluación de
+  la IA contra el modelo real se corrió el 30/11 y cumple ([reporte](../ia-eval/README.md)).
 
 ## 3. Totales por nivel
 

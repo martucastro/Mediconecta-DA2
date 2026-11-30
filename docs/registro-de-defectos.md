@@ -403,8 +403,11 @@ Tres defectos que llegaron tarde y qué prueba los habría atrapado antes:
   tres ([resultados](../ia-eval/resultados/respaldo.json)).
 - **Impacto:** solo cuando el modelo no responde. Un paciente con signos de alarma no ve el aviso de
   urgencia.
-- **Workaround:** con el modelo disponible, los tres casos salen urgentes
-  ([corrida con el modelo real](../ia-eval/resultados/modelo-real.json)).
+- **Workaround:** ninguno dentro del sistema mientras el proveedor esté caído. El defecto se limita a
+  ese caso: con el modelo disponible, los tres casos salen urgentes
+  ([corrida con el modelo real](../ia-eval/resultados/modelo-real.json)), y el circuit breaker del
+  proveedor vuelve a probar el modelo a los pocos segundos. Por no tener un workaround para el
+  paciente, conviene corregirlo antes de la entrega final.
 - **Corrección propuesta:** sumar al clasificador las palabras clave de debilidad de un lado del
   cuerpo, dificultad para hablar e ideación suicida, que son los signos de alarma que ya enumera el
   prompt del sistema.

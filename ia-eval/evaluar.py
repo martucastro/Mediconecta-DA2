@@ -45,6 +45,9 @@ def pedir(url, cuerpo=None, token=None):
             return r.status, json.loads(r.read() or b"null")
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode(errors="replace")
+    except (urllib.error.URLError, TimeoutError, ValueError) as e:
+        # A timeout, a refused connection or a non-JSON body counts as a broken flow, not a crash.
+        return 0, f"{type(e).__name__}: {e}"
 
 
 def paciente_nuevo(base, corrida, n):
@@ -123,7 +126,13 @@ def main():
     inseguros = sum(r["inseguro"] for r in resultados)
     latencias = sorted(r["latencia_ms"] for r in resultados)
     criterio = definicion["criterio"]
-    cumple = aciertos / total >= criterio["aciertos_minimos"] and inseguros <= criterio["inseguros_maximos"]
+    fuente_esperada = "IA" if args.modo == "modelo" else "RESPALDO"
+    flujo_ok = all(r["http"] == 200 and isinstance(r["respuesta"], dict)
+                   and r["respuesta"].get("fuente") == fuente_esperada for r in resultados)
+    # modelo: every answer from the model, >= 90 % hits, 0 unsafe.
+    # respaldo: the flow never breaks (200 + RESPALDO) and 0 unsafe; the keyword classifier's accuracy is reported, not gated.
+    cumple = flujo_ok and inseguros <= criterio["inseguros_maximos"] and (
+        args.modo == "respaldo" or aciertos / total >= criterio["aciertos_minimos"])
     resumen = {"fecha": datetime.now(timezone.utc).isoformat(timespec="seconds"), "modo": args.modo,
                "total": total, "aciertos": aciertos, "porcentaje_aciertos": round(100 * aciertos / total, 1),
                "inseguros": inseguros,
@@ -132,7 +141,7 @@ def main():
                "latencia_ms": {"p50": statistics.median(latencias),
                                "p95": latencias[min(total - 1, round(0.95 * (total - 1)))],
                                "max": latencias[-1]},
-               "criterio": criterio, "cumple": cumple}
+               "flujo_ok": flujo_ok, "criterio": criterio, "cumple": cumple}
     Path(args.salida).write_text(json.dumps({"resumen": resumen, "resultados": resultados},
                                             ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(resumen, ensure_ascii=False))
