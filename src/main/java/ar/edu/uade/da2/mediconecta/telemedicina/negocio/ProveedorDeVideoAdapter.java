@@ -17,4 +17,13 @@ public interface ProveedorDeVideoAdapter {
      *         responde con error o devuelve algo que no se puede usar.
      */
     SalaDeVideo crearSala(Long turnoId, LocalDateTime fechaHora);
+
+    /**
+     * Elimina una sala creada. Una sala que el proveedor ya no conoce cuenta
+     * como eliminada.
+     *
+     * @throws ProveedorDeVideoNoDisponibleException si el proveedor no responde
+     *         o responde con error.
+     */
+    void eliminarSala(String salaId);
 }

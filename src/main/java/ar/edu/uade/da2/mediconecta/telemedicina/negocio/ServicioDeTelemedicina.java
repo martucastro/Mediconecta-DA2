@@ -21,6 +21,7 @@ import jakarta.ejb.SessionContext;
 import jakarta.ejb.Stateless;
 import jakarta.ejb.TransactionAttribute;
 import jakarta.ejb.TransactionAttributeType;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 
 /**
@@ -55,24 +56,30 @@ public class ServicioDeTelemedicina implements ServicioDeTelemedicinaLocal {
 
     private final ServicioDeUsuariosLocal servicioDeUsuarios;
 
+    // Aviso transaccional de que el proveedor ya creo una sala: si la
+    // transaccion no se confirma, CompensacionDeSala la elimina (DEF-10).
+    private final Event<SalaCreada> salaCreada;
+
     @Resource
     private SessionContext contexto;
 
     @Inject
     public ServicioDeTelemedicina(SesionVideoDAO sesionDAO, ProveedorDeVideoAdapter proveedor,
                                   ServicioDeTurnosLocal servicioDeTurnos,
-                                  ServicioDeUsuariosLocal servicioDeUsuarios) {
-        this(sesionDAO, proveedor, servicioDeTurnos, servicioDeUsuarios, null);
+                                  ServicioDeUsuariosLocal servicioDeUsuarios,
+                                  Event<SalaCreada> salaCreada) {
+        this(sesionDAO, proveedor, servicioDeTurnos, servicioDeUsuarios, salaCreada, null);
     }
 
     // Para las pruebas: un contexto de llamada propio.
     ServicioDeTelemedicina(SesionVideoDAO sesionDAO, ProveedorDeVideoAdapter proveedor,
                            ServicioDeTurnosLocal servicioDeTurnos, ServicioDeUsuariosLocal servicioDeUsuarios,
-                           SessionContext contexto) {
+                           Event<SalaCreada> salaCreada, SessionContext contexto) {
         this.sesionDAO = sesionDAO;
         this.proveedor = proveedor;
         this.servicioDeTurnos = servicioDeTurnos;
         this.servicioDeUsuarios = servicioDeUsuarios;
+        this.salaCreada = salaCreada;
         this.contexto = contexto;
     }
 
@@ -141,6 +148,9 @@ public class ServicioDeTelemedicina implements ServicioDeTelemedicinaLocal {
                     dejarPendiente(turno, existente, pacienteId, e)), !pendienteDelMismoPaciente);
         }
         LOGGER.info(() -> "Sala de video " + sala.salaId() + " creada para el turno " + turnoId);
+        // DEF-10: desde aca la sala existe en el proveedor y el rollback no la
+        // alcanza. Si la transaccion no se confirma, CompensacionDeSala la elimina.
+        salaCreada.fire(new SalaCreada(turnoId, sala.salaId()));
 
         if (existente != null) {
             existente.asignarSala(pacienteId, sala.salaId(), sala.enlaceProfesional(),

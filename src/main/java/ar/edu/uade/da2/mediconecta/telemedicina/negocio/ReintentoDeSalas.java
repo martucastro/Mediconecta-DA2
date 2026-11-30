@@ -78,13 +78,22 @@ public class ReintentoDeSalas {
             }
             try {
                 SalaDeVideo sala = proveedor.crearSala(turno.getId(), turno.getFechaHora());
-                if (sesionDAO.completarSiPendiente(turno.getId(), sesion.getPacienteId(), sala.salaId(),
-                        sala.enlaceProfesional(), sala.enlacePaciente())) {
+                boolean guardada;
+                try {
+                    guardada = sesionDAO.completarSiPendiente(turno.getId(), sesion.getPacienteId(),
+                            sala.salaId(), sala.enlaceProfesional(), sala.enlacePaciente());
+                } catch (RuntimeException e) {
+                    // DEF-10: sin la fila, nadie tiene el enlace de esa sala.
+                    eliminarSinFallar(sala, turno.getId());
+                    throw e;
+                }
+                if (guardada) {
                     LOGGER.info("Sala de video " + sala.salaId() + " creada para el turno " + turno.getId()
                             + " (estaba pendiente).");
                 } else {
                     LOGGER.warning("La sala " + sala.salaId() + " del turno " + turno.getId()
-                            + " se creo pero la sesion ya no estaba pendiente.");
+                            + " se creo pero la sesion ya no estaba pendiente: se borra del proveedor.");
+                    eliminarSinFallar(sala, turno.getId());
                 }
             } catch (ProveedorDeVideoNoDisponibleException e) {
                 LOGGER.fine("El proveedor de video sigue sin responder: quedan " + pendientes.size()
@@ -96,6 +105,15 @@ public class ReintentoDeSalas {
             } catch (RuntimeException e) {
                 LOGGER.log(Level.WARNING, "No se pudo crear la sala del turno " + turno.getId(), e);
             }
+        }
+    }
+
+    private void eliminarSinFallar(SalaDeVideo sala, Long turnoId) {
+        try {
+            proveedor.eliminarSala(sala.salaId());
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.WARNING, "No se pudo borrar la sala huerfana " + sala.salaId() + " del turno "
+                    + turnoId + ": conciliar a mano con el proveedor.", e);
         }
     }
 

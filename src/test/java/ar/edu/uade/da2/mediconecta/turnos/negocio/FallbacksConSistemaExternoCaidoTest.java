@@ -367,7 +367,8 @@ class FallbacksConSistemaExternoCaidoTest {
         when(turnos.obtenerTurnoParaActualizar(TURNO_ID)).thenReturn(turno);
 
         ServicioDeTelemedicina telemedicina =
-                new ServicioDeTelemedicina(sesiones, proveedor, turnos, servicioDeUsuarios);
+                new ServicioDeTelemedicina(sesiones, proveedor, turnos, servicioDeUsuarios,
+                        mock(jakarta.enterprise.event.Event.class));
         // El contexto de llamada lo pone el contenedor con @Resource, como en ServicioDeTurnos.
         inyectar(telemedicina, "contexto", contexto);
         return new SalaAlConfirmar(telemedicina);

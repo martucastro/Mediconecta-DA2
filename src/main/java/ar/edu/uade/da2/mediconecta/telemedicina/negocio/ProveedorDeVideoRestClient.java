@@ -94,6 +94,36 @@ public class ProveedorDeVideoRestClient implements ProveedorDeVideoAdapter {
         }
     }
 
+    /**
+     * DELETE {url}/{salaId}. La usa CompensacionDeSala despues de un rollback
+     * (DEF-10). Un 404 es una sala que el proveedor ya no tiene: no queda nada
+     * colgado, asi que cuenta como eliminada.
+     */
+    @Override
+    public void eliminarSala(String salaId) {
+        circuito.ejecutar(() -> {
+            eliminarSalaSinProteger(salaId);
+            return null;
+        }, ProveedorDeVideoNoDisponibleException.class,
+                () -> new ProveedorDeVideoNoDisponibleException(
+                        "El proveedor de video no está disponible por el momento. Intentá de nuevo en unos segundos."));
+    }
+
+    private void eliminarSalaSinProteger(String salaId) {
+        try (Response respuesta = cliente.target(urlBase()).path(salaId).request().delete()) {
+            int status = respuesta.getStatus();
+            if (respuesta.getStatusInfo().getFamily() != Response.Status.Family.SUCCESSFUL
+                    && status != Response.Status.NOT_FOUND.getStatusCode()) {
+                throw new ProveedorDeVideoNoDisponibleException("El proveedor de video no elimino la sala "
+                        + salaId + " (HTTP " + status + ").");
+            }
+        } catch (ProcessingException e) {
+            LOGGER.warning(() -> "No se pudo contactar al proveedor de video: " + e.getMessage());
+            throw new ProveedorDeVideoNoDisponibleException(
+                    "No se pudo contactar al proveedor de video.", e);
+        }
+    }
+
     static String urlBase() {
         return System.getProperty(PROPIEDAD_URL, URL_POR_DEFECTO);
     }
