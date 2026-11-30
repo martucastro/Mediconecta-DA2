@@ -214,6 +214,38 @@ class ServicioDePagosTest {
     }
 
     @Test
+    void unPagoInciertoDeUnaReservaAnteriorNoBloqueaLaReservaActual() {
+        // El pago no guarda el paciente: un INCIERTO de un hold que ya vencio
+        // no puede bloquear para siempre al siguiente paciente del turno.
+        Turno turno = comoElPacienteDelTurno();
+        turno.setInicioHold(LocalDateTime.now().minusMinutes(2));
+        Pago deLaReservaAnterior = pago(EstadoPago.INCIERTO, null);
+        deLaReservaAnterior.setFecha(LocalDateTime.now().minusHours(1));
+        when(pagoDAO.listarPorTurno(TURNO)).thenReturn(List.of(deLaReservaAnterior));
+        when(pasarela.cobrar(any(), any(), any()))
+                .thenReturn(new ResultadoPasarela(EstadoPago.APROBADO, "tx-41"));
+        when(pagoDAO.actualizar(any())).thenAnswer(i -> i.getArgument(0));
+
+        Pago pago = servicio.cobrar(cobro("tok_visa_demo"));
+
+        assertEquals(EstadoPago.APROBADO, pago.getEstado());
+        verify(pasarela).cobrar(any(), any(), any());
+    }
+
+    @Test
+    void unPagoInciertoDeLaReservaActualBloqueaElReintento() {
+        Turno turno = comoElPacienteDelTurno();
+        turno.setInicioHold(LocalDateTime.now().minusMinutes(2));
+        Pago deEstaReserva = pago(EstadoPago.INCIERTO, null);
+        deEstaReserva.setFecha(LocalDateTime.now().minusMinutes(1));
+        when(pagoDAO.listarPorTurno(TURNO)).thenReturn(List.of(deEstaReserva));
+
+        assertThrows(ConflictoDeNegocioException.class,
+                () -> servicio.cobrar(cobro("tok_visa_demo")));
+        verify(pasarela, never()).cobrar(any(), any(), any());
+    }
+
+    @Test
     void conPagosPreviosRechazadosOPendientesSeCobraNormalmente() {
         // Un rechazo o una pasarela caida (PENDIENTE) no cobraron: reintentar
         // sigue permitido.
@@ -623,7 +655,7 @@ class ServicioDePagosTest {
         when(servicioDeUsuarios.obtenerPorEmail(otro.getEmail())).thenReturn(otro);
     }
 
-    private void comoElPacienteDelTurno() {
+    private Turno comoElPacienteDelTurno() {
         Usuario paciente = new Usuario("Paciente", "paciente@mediconecta.com",
                 ServicioDeUsuarios.ROL_PACIENTE, "hash");
         paciente.setId(1L);
@@ -635,6 +667,7 @@ class ServicioDePagosTest {
         when(servicioDeTurnos.obtenerTurno(TURNO)).thenReturn(turno);
         when(contexto.getCallerPrincipal()).thenReturn(principal);
         when(servicioDeUsuarios.obtenerPorEmail(paciente.getEmail())).thenReturn(paciente);
+        return turno;
     }
 
     // IDENTITY asigna el id al persistir: el mock lo simula, uno por cobro.
