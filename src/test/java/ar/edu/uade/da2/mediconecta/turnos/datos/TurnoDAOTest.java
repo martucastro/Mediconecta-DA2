@@ -40,22 +40,22 @@ class TurnoDAOTest {
     private TurnoDAO dao;
 
     @Test
-    void buscarParaActualizarReleeElTurnoDespuesDeTomarElLock() {
+    void buscarParaActualizarTomaElLockAlReleerElTurno() {
         Turno turno = new Turno();
-        when(em.find(Turno.class, 1L, LockModeType.PESSIMISTIC_WRITE)).thenReturn(turno);
+        when(em.find(Turno.class, 1L)).thenReturn(turno);
 
         assertSame(turno, dao.buscarParaActualizar(1L));
 
         InOrder orden = inOrder(em);
-        orden.verify(em).find(Turno.class, 1L, LockModeType.PESSIMISTIC_WRITE);
-        orden.verify(em).refresh(turno);
+        orden.verify(em).find(Turno.class, 1L);
+        orden.verify(em).refresh(turno, LockModeType.PESSIMISTIC_WRITE);
     }
 
     @Test
     void unTurnoInexistenteNoSeRelee() {
         assertNull(dao.buscarParaActualizar(2L));
 
-        verify(em, never()).refresh(any());
+        verify(em, never()).refresh(any(), any(LockModeType.class));
     }
 
     @Test

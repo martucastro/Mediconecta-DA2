@@ -36,11 +36,20 @@ public class SeedDeAfiliaciones {
     private static final String DNI = "30333444";
     private static final String NUMERO_AFILIADO = "OS-2002";
 
-    @Inject
-    private AfiliacionDAO afiliacionDAO;
+    private final AfiliacionDAO afiliacionDAO;
+
+    private final ServicioDeUsuariosLocal servicioDeUsuarios;
 
     @Inject
-    private ServicioDeUsuariosLocal servicioDeUsuarios;
+    public SeedDeAfiliaciones(AfiliacionDAO afiliacionDAO, ServicioDeUsuariosLocal servicioDeUsuarios) {
+        this.afiliacionDAO = afiliacionDAO;
+        this.servicioDeUsuarios = servicioDeUsuarios;
+    }
+
+    // La vista sin interfaz del EJB es un proxy que necesita un constructor sin argumentos.
+    protected SeedDeAfiliaciones() {
+        this(null, null);
+    }
 
     @PostConstruct
     @TransactionAttribute(TransactionAttributeType.REQUIRES_NEW)

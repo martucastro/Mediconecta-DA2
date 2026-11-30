@@ -26,11 +26,20 @@ import jakarta.ws.rs.core.UriInfo;
 @RequestScoped
 public class TelemedicinaResource {
 
-    @Inject
-    private ServicioDeTelemedicinaLocal servicio;
+    private final ServicioDeTelemedicinaLocal servicio;
 
     @Context
     private UriInfo uriInfo;
+
+    @Inject
+    public TelemedicinaResource(ServicioDeTelemedicinaLocal servicio) {
+        this.servicio = servicio;
+    }
+
+    // El proxy del alcance de request necesita un constructor sin argumentos; no atiende pedidos.
+    protected TelemedicinaResource() {
+        this(null);
+    }
 
     /**
      * Crea la sala del turno (o devuelve la que ya tiene) y responde con el

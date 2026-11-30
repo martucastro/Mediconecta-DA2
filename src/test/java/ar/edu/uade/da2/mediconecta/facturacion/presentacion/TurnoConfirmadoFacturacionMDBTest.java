@@ -107,4 +107,10 @@ class TurnoConfirmadoFacturacionMDBTest {
 
         verify(servicio, never()).registrarReclamo(anyLong());
     }
+
+    // Sin el constructor publico sin argumentos WildFly no despliega el MDB (WFLYEJB0127).
+    @Test
+    void tieneElConstructorPublicoSinArgumentosQuePideElContenedor() {
+        assertDoesNotThrow(() -> TurnoConfirmadoFacturacionMDB.class.getConstructor().newInstance());
+    }
 }

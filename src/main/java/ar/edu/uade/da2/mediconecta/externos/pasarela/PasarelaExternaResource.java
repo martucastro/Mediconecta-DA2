@@ -38,17 +38,17 @@ public class PasarelaExternaResource {
     @Produces(MediaType.APPLICATION_JSON)
     public Response cobrar(PagoExternoRequest solicitud) {
         LOGGER.info(() -> "Pasarela externa: solicitud de cobro por "
-                + (solicitud == null ? "null" : solicitud.getAmount() + " " + solicitud.getCurrency()));
+                + (solicitud == null ? "null" : solicitud.amount() + " " + solicitud.currency()));
 
         // Simula una caida de la pasarela: permite probar el comportamiento ante
         // un sistema externo no disponible (503 -> PasarelaNoDisponibleException).
-        if (solicitud != null && solicitud.getCardToken() != null
-                && solicitud.getCardToken().startsWith("caer")) {
+        if (solicitud != null && solicitud.cardToken() != null
+                && solicitud.cardToken().startsWith("caer")) {
             return Response.status(Response.Status.SERVICE_UNAVAILABLE).build();
         }
 
-        if (solicitud == null || solicitud.getCardToken() == null
-                || solicitud.getCardToken().startsWith("rechazar")) {
+        if (solicitud == null || solicitud.cardToken() == null
+                || solicitud.cardToken().startsWith("rechazar")) {
             return Response.ok(new PagoExternoResponse(PagoExternoResponse.REJECTED, null)).build();
         }
 

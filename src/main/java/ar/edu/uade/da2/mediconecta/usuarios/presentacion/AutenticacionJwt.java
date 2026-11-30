@@ -49,8 +49,17 @@ public class AutenticacionJwt implements HttpAuthenticationMechanism {
     private static final String ENCABEZADO_PEDIDO_AJAX = "X-Requested-With";
     private static final String VALOR_PEDIDO_AJAX = "XMLHttpRequest";
 
+    private final TokenJwt tokenJwt;
+
     @Inject
-    private TokenJwt tokenJwt;
+    public AutenticacionJwt(TokenJwt tokenJwt) {
+        this.tokenJwt = tokenJwt;
+    }
+
+    // El proxy del alcance de aplicacion necesita un constructor sin argumentos; no atiende pedidos.
+    protected AutenticacionJwt() {
+        this(null);
+    }
 
     @Override
     public AuthenticationStatus validateRequest(HttpServletRequest request, HttpServletResponse response,

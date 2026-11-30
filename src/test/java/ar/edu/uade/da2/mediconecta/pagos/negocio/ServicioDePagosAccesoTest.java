@@ -11,9 +11,9 @@ import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.LocalDateTime;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -49,8 +49,12 @@ class ServicioDePagosAccesoTest {
     @Mock
     private ServicioDeTurnos servicioDeTurnos;
 
-    @InjectMocks
     private ServicioDePagos servicio;
+
+    @BeforeEach
+    void crearServicio() {
+        servicio = new ServicioDePagos(pagoDAO, pasarela, servicioDeUsuarios, servicioDeTurnos, null, contexto);
+    }
 
     @Test
     void unPagoInexistenteYUnoAjenoDanElMismoRechazo() {

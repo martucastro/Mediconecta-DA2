@@ -19,7 +19,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -64,7 +63,6 @@ class ServicioDeTurnosPrecondicionesTest {
     @Mock
     private JMSProducer productor;
 
-    @InjectMocks
     private ServicioDeTurnos servicio;
 
     private final EventoSincronico<TurnoEnConfirmacion> eventoConfirmacion = new EventoSincronico<>();
@@ -80,9 +78,11 @@ class ServicioDeTurnosPrecondicionesTest {
         paciente = usuario(1L, "paciente@mediconecta.com");
         otroPaciente = usuario(3L, "otro@mediconecta.com");
         profesional = usuario(2L, "profesional@mediconecta.com");
-        inyectar(servicio, "eventoReserva", new EventoSincronico<TurnoEnReserva>());
-        inyectar(servicio, "eventoConfirmacion", eventoConfirmacion);
-        inyectar(servicio, "eventoCancelacion", eventoCancelacion);
+        servicio = new ServicioDeTurnos(turnoDAO, expirador, servicioDeUsuarios,
+                new EventoSincronico<TurnoEnReserva>(), eventoConfirmacion, eventoCancelacion, jmsContext);
+        // Los @Resource los inyecta el contenedor despues del constructor.
+        inyectar(servicio, "contexto", contexto);
+        inyectar(servicio, "topicoTurnoConfirmado", topicoTurnoConfirmado);
         eventoConfirmacion.observadoPor(evento -> confirmacionesAvisadas++);
     }
 

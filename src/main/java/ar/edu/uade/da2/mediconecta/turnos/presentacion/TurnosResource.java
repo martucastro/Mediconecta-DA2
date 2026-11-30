@@ -42,11 +42,20 @@ public class TurnosResource {
     // incluso tras un restart del servidor, algo que @SessionScoped no daría por
     // sí solo. La expiración del hold la gestiona el contenedor a través de
     // ExpiradorDeHolds, que es un @Singleton con TimerService.
-    @Inject
-    private ServicioDeTurnosLocal servicio;
+    private final ServicioDeTurnosLocal servicio;
+
+    private final ServicioDeIdempotencia idempotencia;
 
     @Inject
-    private ServicioDeIdempotencia idempotencia;
+    public TurnosResource(ServicioDeTurnosLocal servicio, ServicioDeIdempotencia idempotencia) {
+        this.servicio = servicio;
+        this.idempotencia = idempotencia;
+    }
+
+    // El proxy del alcance de request necesita un constructor sin argumentos; no atiende pedidos.
+    protected TurnosResource() {
+        this(null, null);
+    }
 
     // SCRUM-141. El nombre del primero es el del borrador de la IETF
     // (draft-ietf-httpapi-idempotency-key-header); el segundo avisa que la

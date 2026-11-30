@@ -2,7 +2,6 @@ package ar.edu.uade.da2.mediconecta.facturacion.presentacion;
 
 import static ar.edu.uade.da2.mediconecta.mensajeria.BrokerArtemis.COLA_RECLAMOS;
 import static ar.edu.uade.da2.mediconecta.mensajeria.BrokerArtemis.COLA_RECLAMOS_DLQ;
-import static ar.edu.uade.da2.mediconecta.mensajeria.BrokerArtemis.inyectar;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -78,8 +77,7 @@ class ReclamoMDBIntegracionTest {
     }
 
     private void suscribir(ServicioDeFacturacionLocal servicio) throws JMSException {
-        ReclamoMDB mdb = new ReclamoMDB();
-        inyectar(mdb, "servicio", servicio);
+        ReclamoMDB mdb = new ReclamoMDB(servicio);
         suscripcion = broker.suscribirACola(COLA_RECLAMOS, mensaje -> {
             // Se cuenta al terminar, para que "entregas" implique "ya se proceso".
             try {
@@ -137,9 +135,7 @@ class ReclamoMDBIntegracionTest {
         CanalDeReclamos canal = mock(CanalDeReclamos.class);
         when(canal.presentarReclamo(any(), any(), any(), any()))
                 .thenThrow(new CanalDeReclamosNoDisponibleException("timeout"));
-        ServicioDeFacturacion servicio = new ServicioDeFacturacion();
-        inyectar(servicio, "reclamoDAO", dao);
-        inyectar(servicio, "canal", canal);
+        ServicioDeFacturacion servicio = new ServicioDeFacturacion(dao, null, canal, null);
         suscribir(servicio);
 
         broker.publicarEnCola(COLA_RECLAMOS, "reclamoId", 33L);

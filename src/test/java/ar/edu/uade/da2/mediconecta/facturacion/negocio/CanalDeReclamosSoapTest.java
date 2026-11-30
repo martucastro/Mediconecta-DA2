@@ -70,4 +70,11 @@ class CanalDeReclamosSoapTest {
 
         assertSame(caida, e.getCause());
     }
+
+    @Test
+    void elConstructorDelProxyNoTieneDependencias() {
+        CanalDeReclamosSoap proxy = new CanalDeReclamosSoap();
+
+        assertThrows(NullPointerException.class, () -> proxy.presentarReclamo(1L, 1L, "AUT-1", null));
+    }
 }

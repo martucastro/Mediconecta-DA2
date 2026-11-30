@@ -84,8 +84,7 @@ class TurnoConfirmadoFacturacionMDBIntegracionTest {
     }
 
     private void suscribir(ServicioDeFacturacionLocal servicio) throws JMSException {
-        TurnoConfirmadoFacturacionMDB mdb = new TurnoConfirmadoFacturacionMDB();
-        inyectar(mdb, "servicio", servicio);
+        TurnoConfirmadoFacturacionMDB mdb = new TurnoConfirmadoFacturacionMDB(servicio);
         suscripcion = broker.suscribirATopico(TOPICO_TURNO_CONFIRMADO,
                 TurnoConfirmadoFacturacionMDB.CLIENT_ID, TurnoConfirmadoFacturacionMDB.SUBSCRIPTION_NAME,
                 mensaje -> {
@@ -129,10 +128,8 @@ class TurnoConfirmadoFacturacionMDBIntegracionTest {
             return null;
         }).when(dao).guardar(any(Reclamo.class));
         contextoDelServicio = broker.fabrica().createContext();
-        ServicioDeFacturacion servicio = new ServicioDeFacturacion();
-        inyectar(servicio, "servicioDeTurnos", turnos);
-        inyectar(servicio, "reclamoDAO", dao);
-        inyectar(servicio, "jmsContext", contextoDelServicio);
+        ServicioDeFacturacion servicio = new ServicioDeFacturacion(dao, turnos, null, contextoDelServicio);
+        // La cola la pone el contenedor con @Resource (campo, no constructor).
         inyectar(servicio, "colaReclamos", contextoDelServicio.createQueue(COLA_RECLAMOS));
         suscribir(servicio);
 

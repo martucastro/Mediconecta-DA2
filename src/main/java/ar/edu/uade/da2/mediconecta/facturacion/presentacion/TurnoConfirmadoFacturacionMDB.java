@@ -66,8 +66,18 @@ public class TurnoConfirmadoFacturacionMDB implements MessageListener {
 
     private static final Logger LOG = Logger.getLogger(TurnoConfirmadoFacturacionMDB.class.getName());
 
+    private final ServicioDeFacturacionLocal servicio;
+
     @Inject
-    private ServicioDeFacturacionLocal servicio;
+    public TurnoConfirmadoFacturacionMDB(ServicioDeFacturacionLocal servicio) {
+        this.servicio = servicio;
+    }
+
+    // El EJB y WildFly (WFLYEJB0127) exigen un constructor publico sin argumentos;
+    // la instancia real la arma CDI (Weld) con el constructor @Inject.
+    public TurnoConfirmadoFacturacionMDB() {
+        this(null);
+    }
 
     @Override
     public void onMessage(Message mensaje) {

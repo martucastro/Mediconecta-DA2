@@ -52,13 +52,13 @@ public class ProveedorDeVideoExternoResource {
     @Produces(MediaType.APPLICATION_JSON)
     public Response crearSala(SalaExternaRequest solicitud) {
         LOGGER.info(() -> "Proveedor de video externo: solicitud de sala para "
-                + (solicitud == null ? "null" : solicitud.getReference()));
+                + (solicitud == null ? "null" : solicitud.reference()));
 
         if (Boolean.getBoolean(PROPIEDAD_SIMULAR_CAIDA) || (solicitud != null
-                && solicitud.getReference() != null && solicitud.getReference().startsWith("caer"))) {
+                && solicitud.reference() != null && solicitud.reference().startsWith("caer"))) {
             return Response.status(Response.Status.SERVICE_UNAVAILABLE).build();
         }
-        if (solicitud == null || solicitud.getReference() == null || solicitud.getReference().isBlank()) {
+        if (solicitud == null || solicitud.reference() == null || solicitud.reference().isBlank()) {
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity(Map.of("error", "reference is required"))
                     .build();

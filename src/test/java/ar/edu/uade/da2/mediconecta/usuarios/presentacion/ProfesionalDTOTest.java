@@ -11,6 +11,7 @@ import jakarta.json.bind.annotation.JsonbNillable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -27,7 +28,10 @@ class ProfesionalDTOTest {
     void soloTieneLosCamposIdNombreYEspecialidad() {
         Set<String> campos = new TreeSet<>();
         for (Field campo : ProfesionalDTO.class.getDeclaredFields()) {
-            campos.add(campo.getName());
+            // Los campos estaticos o sinteticos los agregan las herramientas de cobertura y JSON-B no los publica.
+            if (!campo.isSynthetic() && !Modifier.isStatic(campo.getModifiers())) {
+                campos.add(campo.getName());
+            }
         }
         assertEquals(Set.of("id", "nombre", "especialidad"), campos);
     }

@@ -23,8 +23,17 @@ import jakarta.transaction.Transactional.TxType;
 @ApplicationScoped
 public class SalaAlCancelar {
 
+    private final ServicioDeTelemedicinaLocal servicioDeTelemedicina;
+
     @Inject
-    private ServicioDeTelemedicinaLocal servicioDeTelemedicina;
+    public SalaAlCancelar(ServicioDeTelemedicinaLocal servicioDeTelemedicina) {
+        this.servicioDeTelemedicina = servicioDeTelemedicina;
+    }
+
+    // El proxy del alcance de aplicacion necesita un constructor sin argumentos; no atiende eventos.
+    protected SalaAlCancelar() {
+        this(null);
+    }
 
     @Transactional(TxType.MANDATORY)
     public void alCancelar(

@@ -39,8 +39,18 @@ public class ReclamoMDB implements MessageListener {
 
     private static final Logger LOG = Logger.getLogger(ReclamoMDB.class.getName());
 
+    private final ServicioDeFacturacionLocal servicio;
+
     @Inject
-    private ServicioDeFacturacionLocal servicio;
+    public ReclamoMDB(ServicioDeFacturacionLocal servicio) {
+        this.servicio = servicio;
+    }
+
+    // El EJB y WildFly (WFLYEJB0127) exigen un constructor publico sin argumentos;
+    // la instancia real la arma CDI (Weld) con el constructor @Inject.
+    public ReclamoMDB() {
+        this(null);
+    }
 
     @Override
     public void onMessage(Message mensaje) {

@@ -30,11 +30,20 @@ import jakarta.ws.rs.core.UriInfo;
 @RequestScoped
 public class AfiliacionesResource {
 
-    @Inject
-    private ServicioDeObrasSocialesLocal servicio;
+    private final ServicioDeObrasSocialesLocal servicio;
 
     @Context
     private UriInfo uriInfo;
+
+    @Inject
+    public AfiliacionesResource(ServicioDeObrasSocialesLocal servicio) {
+        this.servicio = servicio;
+    }
+
+    // El proxy del alcance de request necesita un constructor sin argumentos; no atiende pedidos.
+    protected AfiliacionesResource() {
+        this(null);
+    }
 
     /**
      * Registra o corrige la afiliación de un paciente. Responde 200 en los dos

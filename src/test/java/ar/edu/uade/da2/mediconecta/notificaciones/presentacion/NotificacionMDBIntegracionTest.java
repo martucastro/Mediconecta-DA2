@@ -2,7 +2,6 @@ package ar.edu.uade.da2.mediconecta.notificaciones.presentacion;
 
 import static ar.edu.uade.da2.mediconecta.mensajeria.BrokerArtemis.DLQ_GENERAL;
 import static ar.edu.uade.da2.mediconecta.mensajeria.BrokerArtemis.TOPICO_TURNO_CONFIRMADO;
-import static ar.edu.uade.da2.mediconecta.mensajeria.BrokerArtemis.inyectar;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -71,8 +70,7 @@ class NotificacionMDBIntegracionTest {
     }
 
     private void suscribir(ServicioDeNotificacionesLocal servicio) throws JMSException {
-        NotificacionMDB mdb = new NotificacionMDB();
-        inyectar(mdb, "servicio", servicio);
+        NotificacionMDB mdb = new NotificacionMDB(servicio);
         suscripcion = broker.suscribirATopico(TOPICO_TURNO_CONFIRMADO, NotificacionMDB.CLIENT_ID,
                 NotificacionMDB.SUBSCRIPTION_NAME, mensaje -> {
                     // Se cuenta al terminar, para que "entregas" implique "ya se proceso".
@@ -105,8 +103,7 @@ class NotificacionMDBIntegracionTest {
         when(dao.existePorTurno(anyLong())).thenAnswer(i -> notificados.contains(i.<Long>getArgument(0)));
         org.mockito.Mockito.doAnswer(i -> notificados.add(i.<Notificacion>getArgument(0).getTurnoId()))
                 .when(dao).guardar(any(Notificacion.class));
-        ServicioDeNotificaciones servicio = new ServicioDeNotificaciones();
-        inyectar(servicio, "notificacionDAO", dao);
+        ServicioDeNotificaciones servicio = new ServicioDeNotificaciones(dao, null);
         suscribir(servicio);
 
         broker.publicarEnTopico(TOPICO_TURNO_CONFIRMADO,

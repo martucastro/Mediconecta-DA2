@@ -24,10 +24,10 @@ class ProveedorDeVideoExternoResourceTest {
 
         assertEquals(200, respuesta.getStatus());
         SalaExternaResponse sala = (SalaExternaResponse) respuesta.getEntity();
-        assertTrue(sala.getRoomId().startsWith("MediConecta-"));
-        assertTrue(sala.getHostUrl().contains(sala.getRoomId()));
-        assertTrue(sala.getGuestUrl().contains(sala.getRoomId()));
-        assertNotEquals(sala.getHostUrl(), sala.getGuestUrl());
+        assertTrue(sala.roomId().startsWith("MediConecta-"));
+        assertTrue(sala.hostUrl().contains(sala.roomId()));
+        assertTrue(sala.guestUrl().contains(sala.roomId()));
+        assertNotEquals(sala.hostUrl(), sala.guestUrl());
     }
 
     @Test
@@ -37,7 +37,7 @@ class ProveedorDeVideoExternoResourceTest {
         SalaExternaResponse b = (SalaExternaResponse) proveedor
                 .crearSala(new SalaExternaRequest("turno-7", null)).getEntity();
 
-        assertNotEquals(a.getRoomId(), b.getRoomId());
+        assertNotEquals(a.roomId(), b.roomId());
     }
 
     @Test

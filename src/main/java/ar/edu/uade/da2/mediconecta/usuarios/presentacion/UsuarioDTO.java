@@ -2,52 +2,14 @@ package ar.edu.uade.da2.mediconecta.usuarios.presentacion;
 
 import ar.edu.uade.da2.mediconecta.usuarios.datos.Usuario;
 
-public class UsuarioDTO {
-
-    private Long id;
-    private String nombre;
-    private String email;
-    private String rol;
-
-    public UsuarioDTO() {
-    }
+/**
+ * Vista de un usuario sin su hash de contraseña. Record: JSON-B lo serializa
+ * igual que el DTO con getters de antes (mismas claves, en orden
+ * lexicografico, y los null omitidos).
+ */
+public record UsuarioDTO(Long id, String nombre, String email, String rol) {
 
     public UsuarioDTO(Usuario usuario) {
-        this.id = usuario.getId();
-        this.nombre = usuario.getNombre();
-        this.email = usuario.getEmail();
-        this.rol = usuario.getRol();
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getNombre() {
-        return nombre;
-    }
-
-    public void setNombre(String nombre) {
-        this.nombre = nombre;
-    }
-
-    public String getEmail() {
-        return email;
-    }
-
-    public void setEmail(String email) {
-        this.email = email;
-    }
-
-    public String getRol() {
-        return rol;
-    }
-
-    public void setRol(String rol) {
-        this.rol = rol;
+        this(usuario.getId(), usuario.getNombre(), usuario.getEmail(), usuario.getRol());
     }
 }

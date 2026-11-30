@@ -47,20 +47,34 @@ public class ServicioDeTelemedicina implements ServicioDeTelemedicinaLocal {
     static final String ROL_EN_SALA_PACIENTE = "PACIENTE";
     static final String ROL_EN_SALA_PROFESIONAL = "PROFESIONAL";
 
-    @Inject
-    private SesionVideoDAO sesionDAO;
+    private final SesionVideoDAO sesionDAO;
 
-    @Inject
-    private ProveedorDeVideoAdapter proveedor;
+    private final ProveedorDeVideoAdapter proveedor;
 
-    @Inject
-    private ServicioDeTurnosLocal servicioDeTurnos;
+    private final ServicioDeTurnosLocal servicioDeTurnos;
 
-    @Inject
-    private ServicioDeUsuariosLocal servicioDeUsuarios;
+    private final ServicioDeUsuariosLocal servicioDeUsuarios;
 
     @Resource
     private SessionContext contexto;
+
+    @Inject
+    public ServicioDeTelemedicina(SesionVideoDAO sesionDAO, ProveedorDeVideoAdapter proveedor,
+                                  ServicioDeTurnosLocal servicioDeTurnos,
+                                  ServicioDeUsuariosLocal servicioDeUsuarios) {
+        this(sesionDAO, proveedor, servicioDeTurnos, servicioDeUsuarios, null);
+    }
+
+    // Para las pruebas: un contexto de llamada propio.
+    ServicioDeTelemedicina(SesionVideoDAO sesionDAO, ProveedorDeVideoAdapter proveedor,
+                           ServicioDeTurnosLocal servicioDeTurnos, ServicioDeUsuariosLocal servicioDeUsuarios,
+                           SessionContext contexto) {
+        this.sesionDAO = sesionDAO;
+        this.proveedor = proveedor;
+        this.servicioDeTurnos = servicioDeTurnos;
+        this.servicioDeUsuarios = servicioDeUsuarios;
+        this.contexto = contexto;
+    }
 
     /**
      * Crea la sala de video del turno, o devuelve la que ya tiene.

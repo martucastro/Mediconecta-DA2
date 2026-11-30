@@ -66,21 +66,29 @@ public class ServicioDeIdempotencia {
     @Resource
     private SessionContext contexto;
 
-    @Inject
-    private ClaveDeIdempotenciaDAO claveDAO;
+    private final ClaveDeIdempotenciaDAO claveDAO;
 
     // final: un @Stateless no guarda estado modificable, porque el contenedor
     // reparte sus instancias entre pedidos (Sonar java:S8983). Los tests pasan
     // un reloj fijo por el constructor de paquete.
     private final Clock reloj;
 
-    // El que usa el contenedor.
-    public ServicioDeIdempotencia() {
-        this(Clock.systemDefaultZone());
+    @Inject
+    public ServicioDeIdempotencia(ClaveDeIdempotenciaDAO claveDAO) {
+        this(claveDAO, Clock.systemDefaultZone(), null);
     }
 
-    ServicioDeIdempotencia(Clock reloj) {
+    // La vista sin interfaz de un EJB es un proxy que extiende esta clase y
+    // necesita un constructor sin argumentos; no atiende llamadas.
+    protected ServicioDeIdempotencia() {
+        this(null);
+    }
+
+    // Para las pruebas: un reloj fijo y un contexto de llamada propios.
+    ServicioDeIdempotencia(ClaveDeIdempotenciaDAO claveDAO, Clock reloj, SessionContext contexto) {
+        this.claveDAO = claveDAO;
         this.reloj = reloj;
+        this.contexto = contexto;
     }
 
     /**

@@ -2,9 +2,11 @@ package ar.edu.uade.da2.mediconecta.pagos.negocio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -19,19 +21,23 @@ import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
 import ar.edu.uade.da2.mediconecta.pagos.datos.EstadoPago;
 import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.client.Client;
+import jakarta.ws.rs.client.Entity;
 import jakarta.ws.rs.client.Invocation;
 import jakarta.ws.rs.client.WebTarget;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 /**
- * La traduccion de lo que contesta la pasarela al dominio. La llamada HTTP en
- * si se verifica contra el servidor desplegado (deploy/smoke-test.sh), igual
- * que ProveedorDeVideoRestClientTest.
+ * La traduccion de lo que contesta la pasarela al dominio, con un Client de
+ * JAX-RS doble (el classpath de test no tiene un cliente HTTP de JAX-RS ni
+ * JSON-B). La llamada HTTP real se verifica contra el servidor desplegado
+ * (deploy/smoke-test.sh), igual que ProveedorDeVideoRestClientTest.
  */
 class PasarelaDePagoRestClientTest {
 
@@ -164,6 +170,139 @@ class PasarelaDePagoRestClientTest {
         }
     }
 
+    @Test
+    void unCobroAprobadoMandaElContratoDelPartnerYDevuelveElId() throws Exception {
+        Invocation.Builder pedido = mock(Invocation.Builder.class);
+        when(pedido.post(any())).thenAnswer(invocacion -> ok(PagoExternoResponse.APPROVED, "tx_9"));
+        conCliente(pedido);
+
+        ResultadoPasarela resultado = cobrar();
+
+        assertEquals(EstadoPago.APROBADO, resultado.getEstado());
+        assertEquals("tx_9", resultado.getIdTransaccionExterna());
+        ArgumentCaptor<Entity<?>> cuerpo = ArgumentCaptor.forClass(Entity.class);
+        verify(pedido).post(cuerpo.capture());
+        assertEquals(MediaType.APPLICATION_JSON_TYPE, cuerpo.getValue().getMediaType());
+        assertEquals(new PagoExternoRequest(new BigDecimal("6000.00"), "ARS", "tok_visa_demo"),
+                cuerpo.getValue().getEntity());
+    }
+
+    @Test
+    void unCobroRechazadoPorElPartnerEsRechazadoSinId() throws Exception {
+        Invocation.Builder pedido = mock(Invocation.Builder.class);
+        when(pedido.post(any())).thenAnswer(invocacion -> ok(PagoExternoResponse.REJECTED, null));
+        conCliente(pedido);
+
+        ResultadoPasarela resultado = cobrar();
+
+        assertEquals(EstadoPago.RECHAZADO, resultado.getEstado());
+        assertNull(resultado.getIdTransaccionExterna());
+    }
+
+    @Test
+    void unReembolsoConfirmadoVaAlRecursoDeLaTransaccion() throws Exception {
+        Invocation.Builder pedido = mock(Invocation.Builder.class);
+        when(pedido.post(any())).thenAnswer(invocacion -> ok(PagoExternoResponse.REFUNDED, "tx_1"));
+        conCliente(pedido);
+
+        ResultadoPasarela resultado = adaptador.reembolsar("tx_1");
+
+        assertEquals(EstadoPago.REEMBOLSADO, resultado.getEstado());
+        assertEquals("tx_1", resultado.getIdTransaccionExterna());
+        InOrder orden = inOrder(destino);
+        orden.verify(destino).path("tx_1");
+        orden.verify(destino).path("reembolsos");
+    }
+
+    @Test
+    void unaRespuestaVaciaOSinStatusEsPasarelaNoDisponible() {
+        PasarelaNoDisponibleException vacia = assertThrows(PasarelaNoDisponibleException.class,
+                () -> PasarelaDePagoRestClient.traducir(null));
+        assertEquals("La pasarela devolvió una respuesta vacía.", vacia.getMessage());
+        assertThrows(PasarelaNoDisponibleException.class,
+                () -> PasarelaDePagoRestClient.traducir(new PagoExternoResponse(null, "tx_1")));
+    }
+
+    @Test
+    void unStatusDesconocidoEsPasarelaNoDisponible() {
+        PasarelaNoDisponibleException e = assertThrows(PasarelaNoDisponibleException.class,
+                () -> PasarelaDePagoRestClient.traducir(new PagoExternoResponse("pending", "tx_1")));
+        assertEquals("La pasarela devolvió un status desconocido: pending.", e.getMessage());
+    }
+
+    @Test
+    void unCuerpoVacioConHttp200EsPasarelaNoDisponible() throws Exception {
+        Invocation.Builder pedido = mock(Invocation.Builder.class);
+        when(pedido.post(any())).thenAnswer(invocacion -> respuesta(200, null));
+        conCliente(pedido);
+
+        assertThrows(PasarelaNoDisponibleException.class, this::cobrar);
+    }
+
+    @Test
+    void unCobroSinRespuestaSaleIncierto() throws Exception {
+        Invocation.Builder pedido = mock(Invocation.Builder.class);
+        when(pedido.post(any())).thenThrow(new ProcessingException(new SocketTimeoutException("Read timed out")));
+        conCliente(pedido);
+
+        assertThrows(CobroInciertoException.class, this::cobrar);
+    }
+
+    @Test
+    void unReembolsoSinRespuestaEsPasarelaNoDisponibleYNoIncierto() throws Exception {
+        Invocation.Builder pedido = mock(Invocation.Builder.class);
+        when(pedido.post(any())).thenThrow(new ProcessingException(new SocketTimeoutException("Read timed out")));
+        conCliente(pedido);
+
+        PasarelaNoDisponibleException e = assertThrows(PasarelaNoDisponibleException.class,
+                () -> adaptador.reembolsar("tx_1"));
+        assertEquals(PasarelaNoDisponibleException.class, e.getClass());
+        assertEquals("No se pudo contactar a la pasarela de pago.", e.getMessage());
+    }
+
+    @Test
+    void losCobrosSinRespuestaTambienAbrenElCircuito() throws Exception {
+        Invocation.Builder pedido = mock(Invocation.Builder.class);
+        when(pedido.post(any())).thenThrow(new ProcessingException(new SocketTimeoutException("Read timed out")));
+        conCliente(pedido);
+
+        for (int i = 0; i < 3; i++) {
+            assertThrows(CobroInciertoException.class, this::cobrar);
+        }
+        // Abierto: falla al instante sin salir, asi que ya no es incierto.
+        PasarelaNoDisponibleException e = assertThrows(PasarelaNoDisponibleException.class, this::cobrar);
+        assertEquals(PasarelaNoDisponibleException.class, e.getClass());
+        verify(pedido, times(3)).post(any());
+    }
+
+    @Test
+    void unaRespuestaValidaReiniciaLaCuentaDeFallas() throws Exception {
+        Invocation.Builder pedido = mock(Invocation.Builder.class);
+        when(pedido.post(any()))
+                .thenAnswer(invocacion -> respuesta(503, null))
+                .thenAnswer(invocacion -> respuesta(503, null))
+                .thenAnswer(invocacion -> ok(PagoExternoResponse.APPROVED, "tx_2"))
+                .thenAnswer(invocacion -> respuesta(503, null));
+        conCliente(pedido);
+
+        assertThrows(PasarelaNoDisponibleException.class, this::cobrar);
+        assertThrows(PasarelaNoDisponibleException.class, this::cobrar);
+        assertEquals(EstadoPago.APROBADO, cobrar().getEstado());
+        assertThrows(PasarelaNoDisponibleException.class, this::cobrar);
+        assertThrows(PasarelaNoDisponibleException.class, this::cobrar);
+        // Dos fallas despues del exito: el circuito sigue cerrado y la quinta sale.
+        verify(pedido, times(5)).post(any());
+    }
+
+    @Test
+    void cerrarLiberaElCliente() throws Exception {
+        conCliente(mock(Invocation.Builder.class));
+
+        adaptador.cerrar();
+
+        verify(cliente).close();
+    }
+
     // ---- ayudas ---------------------------------------------------------------
 
     /** Como org.apache.http.conn.ConnectTimeoutException, que no esta en el classpath de test. */
@@ -177,10 +316,13 @@ class PasarelaDePagoRestClientTest {
         return adaptador.cobrar(new BigDecimal("6000.00"), "ARS", "tok_visa_demo");
     }
 
+    private Client cliente;
+    private WebTarget destino;
+
     /** El Client se arma en @PostConstruct; aca se reemplaza por un doble. */
     private void conCliente(Invocation.Builder pedido) throws Exception {
-        Client cliente = mock(Client.class);
-        WebTarget destino = mock(WebTarget.class);
+        cliente = mock(Client.class);
+        destino = mock(WebTarget.class);
         when(cliente.target(anyString())).thenReturn(destino);
         when(destino.path(anyString())).thenReturn(destino);
         when(destino.request(MediaType.APPLICATION_JSON)).thenReturn(pedido);
@@ -188,5 +330,20 @@ class PasarelaDePagoRestClientTest {
         Field campo = PasarelaDePagoRestClient.class.getDeclaredField("cliente");
         campo.setAccessible(true);
         campo.set(adaptador, cliente);
+    }
+
+    /** Un 200 de la pasarela con el cuerpo ya leido como JSON. */
+    private static Response ok(String status, String transactionId) {
+        return respuesta(200, new PagoExternoResponse(status, transactionId));
+    }
+
+    private static Response respuesta(int status, PagoExternoResponse cuerpo) {
+        Response respuesta = mock(Response.class);
+        when(respuesta.getStatus()).thenReturn(status);
+        when(respuesta.getStatusInfo()).thenReturn(Response.Status.fromStatusCode(status));
+        if (status == 200) {
+            when(respuesta.readEntity(PagoExternoResponse.class)).thenReturn(cuerpo);
+        }
+        return respuesta;
     }
 }

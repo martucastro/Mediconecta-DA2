@@ -1,6 +1,8 @@
 package ar.edu.uade.da2.mediconecta.telemedicina.negocio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
@@ -65,5 +67,13 @@ class SalaAlCancelarTest {
         turno.setId(id);
         TurnoTestSupport.forzarEstado(turno, EstadoTurno.CANCELADO);
         return turno;
+    }
+
+    @Test
+    void elProxyDeCdiTieneUnConstructorSinArgumentosNoPrivado() throws Exception {
+        // Sin el, el contenedor no puede armar el proxy y el despliegue falla.
+        var constructor = SalaAlCancelar.class.getDeclaredConstructor();
+        assertFalse(java.lang.reflect.Modifier.isPrivate(constructor.getModifiers()));
+        assertNotNull(new SalaAlCancelar());
     }
 }

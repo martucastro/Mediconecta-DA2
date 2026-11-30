@@ -29,7 +29,6 @@ import jakarta.ejb.SessionContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -49,7 +48,6 @@ class ServicioDeUsuariosTest {
     @Mock
     private SessionContext contexto;
 
-    @InjectMocks
     private ServicioDeUsuarios servicio;
 
     private Usuario paciente;
@@ -57,6 +55,7 @@ class ServicioDeUsuariosTest {
 
     @BeforeEach
     void prepararUsuarios() {
+        servicio = new ServicioDeUsuarios(usuarioDAO, new LimitadorDeIntentos(), contexto);
         paciente = new Usuario("Ana Perez", "ana@test.com", "PACIENTE", "hash");
         paciente.setId(ID_PACIENTE);
         otro = new Usuario("Luis Gomez", "luis@test.com", "PACIENTE", "hash");

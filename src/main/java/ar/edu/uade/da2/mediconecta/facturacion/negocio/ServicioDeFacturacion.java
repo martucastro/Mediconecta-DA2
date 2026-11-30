@@ -45,24 +45,36 @@ public class ServicioDeFacturacion implements ServicioDeFacturacionLocal {
     // del cual ya no quedan reintentos de Artemis y hay que dejar de relanzar.
     public static final int MAX_INTENTOS = 5;
 
-    @Inject
-    private ReclamoDAO reclamoDAO;
+    private final ReclamoDAO reclamoDAO;
 
-    @Inject
-    private ServicioDeTurnosLocal servicioDeTurnos;
+    private final ServicioDeTurnosLocal servicioDeTurnos;
 
-    @Inject
-    private CanalDeReclamos canal;
+    private final CanalDeReclamos canal;
 
     // JMSContext inyectado por el contenedor: participa de la misma
     // transaccion JTA que registrarReclamo, igual que en
     // ServicioDeTurnos.publicarTurnoConfirmado. Si el metodo hace rollback, el
     // mensaje nunca sale.
-    @Inject
-    private JMSContext jmsContext;
+    private final JMSContext jmsContext;
 
     @Resource(lookup = "java:/jms/queue/ReclamosFacturacion")
     private Queue colaReclamos;
+
+    @Inject
+    public ServicioDeFacturacion(ReclamoDAO reclamoDAO, ServicioDeTurnosLocal servicioDeTurnos,
+            CanalDeReclamos canal, JMSContext jmsContext) {
+        this(reclamoDAO, servicioDeTurnos, canal, jmsContext, null);
+    }
+
+    // Para las pruebas: la cola que el contenedor inyecta con @Resource.
+    ServicioDeFacturacion(ReclamoDAO reclamoDAO, ServicioDeTurnosLocal servicioDeTurnos,
+            CanalDeReclamos canal, JMSContext jmsContext, Queue colaReclamos) {
+        this.reclamoDAO = reclamoDAO;
+        this.servicioDeTurnos = servicioDeTurnos;
+        this.canal = canal;
+        this.jmsContext = jmsContext;
+        this.colaReclamos = colaReclamos;
+    }
 
     /**
      * Registra el reclamo de un turno recien confirmado, si corresponde.

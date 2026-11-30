@@ -62,10 +62,10 @@ class UsuariosResourceTest {
 
         assertEquals(200, respuesta.getStatus());
         SesionDTO sesion = (SesionDTO) respuesta.getEntity();
-        assertEquals("paciente@mediconecta.com", sesion.getEmail());
-        assertEquals("PACIENTE", sesion.getRol());
-        assertEquals("un.jwt.emitido", sesion.getToken());
-        assertEquals(1_700_003_600L, sesion.getExpiraEn());
+        assertEquals("paciente@mediconecta.com", sesion.email());
+        assertEquals("PACIENTE", sesion.rol());
+        assertEquals("un.jwt.emitido", sesion.token());
+        assertEquals(1_700_003_600L, sesion.expiraEn());
     }
 
     // ---- Errores en Problem Details (SCRUM-132 / SCRUM-137) -------------------

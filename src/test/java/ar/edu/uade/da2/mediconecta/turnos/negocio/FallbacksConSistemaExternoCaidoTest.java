@@ -22,7 +22,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -99,7 +98,6 @@ class FallbacksConSistemaExternoCaidoTest {
     @Mock
     private JMSProducer productor;
 
-    @InjectMocks
     private ServicioDeTurnos servicio;
 
     private final EventoSincronico<TurnoEnReserva> eventoReserva = new EventoSincronico<>();
@@ -113,9 +111,11 @@ class FallbacksConSistemaExternoCaidoTest {
     void preparar() throws Exception {
         paciente = usuario(1L, "paciente@mediconecta.com", ServicioDeUsuarios.ROL_PACIENTE);
         profesional = usuario(2L, "profesional@mediconecta.com", ServicioDeUsuarios.ROL_PROFESIONAL);
-        inyectar(servicio, "eventoReserva", eventoReserva);
-        inyectar(servicio, "eventoConfirmacion", eventoConfirmacion);
-        inyectar(servicio, "eventoCancelacion", eventoCancelacion);
+        servicio = new ServicioDeTurnos(turnoDAO, expirador, servicioDeUsuarios, eventoReserva,
+                eventoConfirmacion, eventoCancelacion, jmsContext);
+        // Los @Resource los inyecta el contenedor despues del constructor.
+        inyectar(servicio, "contexto", contexto);
+        inyectar(servicio, "topicoTurnoConfirmado", topicoTurnoConfirmado);
 
         Principal principal = paciente::getEmail;
         when(contexto.getCallerPrincipal()).thenReturn(principal);
@@ -339,36 +339,24 @@ class FallbacksConSistemaExternoCaidoTest {
     }
 
     /** La reserva real: CoberturaEnLaReserva -> ServicioDeObrasSociales -> adaptador SOAP (doble). */
-    private CoberturaEnLaReserva observadorDeCobertura(SistemaDeObraSocial legado, AutorizacionDAO autorizaciones)
-            throws Exception {
+    private CoberturaEnLaReserva observadorDeCobertura(SistemaDeObraSocial legado, AutorizacionDAO autorizaciones) {
         AfiliacionDAO afiliaciones = mock(AfiliacionDAO.class);
         when(afiliaciones.buscarPorPaciente(paciente.getId()))
                 .thenReturn(new AfiliacionDePaciente(paciente.getId(), "30333444", "OS-2002"));
         ServicioDeUsuariosLocal usuarios = mock(ServicioDeUsuariosLocal.class);
         when(usuarios.obtenerUsuario(paciente.getId())).thenReturn(paciente);
 
-        ServicioDeObrasSociales obrasSociales = new ServicioDeObrasSociales();
-        inyectar(obrasSociales, "obraSocial", legado);
-        inyectar(obrasSociales, "afiliacionDAO", afiliaciones);
-        inyectar(obrasSociales, "autorizacionDAO", autorizaciones);
-        inyectar(obrasSociales, "servicioDeUsuarios", usuarios);
-
-        CoberturaEnLaReserva observador = new CoberturaEnLaReserva();
-        inyectar(observador, "obrasSociales", obrasSociales);
-        return observador;
+        ServicioDeObrasSociales obrasSociales =
+                new ServicioDeObrasSociales(legado, afiliaciones, autorizaciones, usuarios, null);
+        return new CoberturaEnLaReserva(obrasSociales);
     }
 
-    private static CoberturaAlConfirmar observadorDeRevalidacion(ServicioDeObrasSocialesLocal obrasSociales)
-            throws Exception {
-        CoberturaAlConfirmar observador = new CoberturaAlConfirmar();
-        inyectar(observador, "obrasSociales", obrasSociales);
-        return observador;
+    private static CoberturaAlConfirmar observadorDeRevalidacion(ServicioDeObrasSocialesLocal obrasSociales) {
+        return new CoberturaAlConfirmar(obrasSociales);
     }
 
-    private static CobroAlConfirmar observadorDeCobro(ServicioDePagosLocal pagos) throws Exception {
-        CobroAlConfirmar observador = new CobroAlConfirmar();
-        inyectar(observador, "servicioDePagos", pagos);
-        return observador;
+    private static CobroAlConfirmar observadorDeCobro(ServicioDePagosLocal pagos) {
+        return new CobroAlConfirmar(pagos);
     }
 
     /** La confirmacion real: SalaAlConfirmar -> ServicioDeTelemedicina -> proveedor de video (doble). */
@@ -378,16 +366,11 @@ class FallbacksConSistemaExternoCaidoTest {
                 mock(ar.edu.uade.da2.mediconecta.turnos.negocio.ServicioDeTurnosLocal.class);
         when(turnos.obtenerTurnoParaActualizar(TURNO_ID)).thenReturn(turno);
 
-        ServicioDeTelemedicina telemedicina = new ServicioDeTelemedicina();
-        inyectar(telemedicina, "sesionDAO", sesiones);
-        inyectar(telemedicina, "proveedor", proveedor);
-        inyectar(telemedicina, "servicioDeTurnos", turnos);
-        inyectar(telemedicina, "servicioDeUsuarios", servicioDeUsuarios);
+        ServicioDeTelemedicina telemedicina =
+                new ServicioDeTelemedicina(sesiones, proveedor, turnos, servicioDeUsuarios);
+        // El contexto de llamada lo pone el contenedor con @Resource, como en ServicioDeTurnos.
         inyectar(telemedicina, "contexto", contexto);
-
-        SalaAlConfirmar observador = new SalaAlConfirmar();
-        inyectar(observador, "servicioDeTelemedicina", telemedicina);
-        return observador;
+        return new SalaAlConfirmar(telemedicina);
     }
 
     private static Usuario usuario(Long id, String email, String rol) {

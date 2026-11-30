@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Limite de intentos fallidos de login por email (SCRUM-127).
  *
- * Con MAXIMO_FALLOS fallos dentro de VENTANA, ese email queda rechazado hasta
+ * Con MAXIMO_FALLOS fallos dentro de VENTANA_POR_DEFECTO, ese email queda rechazado hasta
  * que la ventana vence, aunque despues llegue la contraseña correcta: si no,
  * el intento que acierta seguiria entrando y el limite no frenaria nada.
  *
@@ -34,7 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class LimitadorDeIntentos {
 
     static final int MAXIMO_FALLOS = 5;
-    static final Duration VENTANA = Duration.ofMinutes(15);
+    static final Duration VENTANA_POR_DEFECTO = Duration.ofMinutes(15);
 
     // ponytail: sin tope, rociar emails inventados haria crecer el mapa sin
     // limite. Al llegar al tope se descartan los vencidos y, si no alcanza, se
@@ -63,7 +63,7 @@ public class LimitadorDeIntentos {
     }
 
     LimitadorDeIntentos(Clock reloj) {
-        this(MAXIMO_FALLOS, VENTANA, reloj);
+        this(MAXIMO_FALLOS, VENTANA_POR_DEFECTO, reloj);
     }
 
     LimitadorDeIntentos(int maximo, Duration ventana, Clock reloj) {
