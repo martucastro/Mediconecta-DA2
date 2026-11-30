@@ -26,6 +26,17 @@ export default defineConfig({
     baseURL: BASE_URL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // El backend corre siempre en America/Argentina/Buenos_Aires
+    // (JAVA_TOOL_OPTIONS en docker-compose.yml) y manda fechas sin zona
+    // horaria (LocalDateTime, ver el comentario de fechas.ts): el frontend
+    // asume que el navegador esta en esa misma zona para interpretarlas. En
+    // un runner de CI en UTC (GitHub Actions), un hold recien creado se leia
+    // como si ya hubiera vencido 3 horas antes (ver docs mas abajo). No es
+    // un bug de la app: es un supuesto de entorno ya documentado en
+    // fechas.ts ("servidor y navegador estan en la misma zona en el entorno
+    // del TP"); el navegador de las pruebas tiene que cumplirlo igual que
+    // cualquier maquina real desplegada con este mismo docker-compose.yml.
+    timezoneId: 'America/Argentina/Buenos_Aires',
   },
   projects: [
     {

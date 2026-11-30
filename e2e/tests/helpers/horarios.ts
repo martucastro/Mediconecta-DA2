@@ -2,6 +2,30 @@ function dosDigitos(n: number): string {
   return String(n).padStart(2, '0')
 }
 
+const ZONA_SERVIDOR = 'America/Argentina/Buenos_Aires'
+
+/**
+ * El día de "mañana", calculado en la zona del servidor (ver el comentario
+ * de horarioDeManana), no en la del proceso de Node que corre Playwright.
+ * new Date().getDate() lee la zona LOCAL del proceso: en un runner de CI en
+ * UTC, de noche en Argentina (UTC-3) esa lectura ya cae en el día
+ * siguiente, y "mañana" termina siendo un día de más. Se leen año/mes/día
+ * con Intl en la zona del servidor y se les suma un día en UTC (sin
+ * reinterpretarlos en ninguna zona local), para que el resultado no dependa
+ * de en qué zona corra el proceso de pruebas.
+ */
+function fechaDeManana(): { anio: number; mes: number; dia: number } {
+  const formato = new Intl.DateTimeFormat('en-CA', {
+    timeZone: ZONA_SERVIDOR,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  })
+  const [anio, mes, dia] = formato.format(new Date()).split('-').map(Number)
+  const masUnDia = new Date(Date.UTC(anio, mes - 1, dia + 1))
+  return { anio: masUnDia.getUTCFullYear(), mes: masUnDia.getUTCMonth() + 1, dia: masUnDia.getUTCDate() }
+}
+
 export interface Horario {
   /** AAAA-MM-DD, para el input de fecha de la agenda. */
   fecha: string
@@ -31,8 +55,7 @@ export interface Horario {
  * sus agendas ya son independientes.
  */
 export function horarioDeManana(offsetDeMinutos = 0): Horario {
-  const ahora = new Date()
-  const manana = new Date(ahora.getTime() + 24 * 60 * 60 * 1000)
+  const { anio, mes, dia } = fechaDeManana()
 
   const base = Math.floor(Math.random() * 720)
   const indice = (((base + offsetDeMinutos) % 720) + 720) % 720
@@ -40,8 +63,8 @@ export function horarioDeManana(offsetDeMinutos = 0): Horario {
   const minuto = indice % 60
 
   return {
-    fecha: `${manana.getFullYear()}-${dosDigitos(manana.getMonth() + 1)}-${dosDigitos(manana.getDate())}`,
+    fecha: `${anio}-${dosDigitos(mes)}-${dosDigitos(dia)}`,
     hora: `${dosDigitos(hora)}:${dosDigitos(minuto)}`,
-    diaDelMes: manana.getDate(),
+    diaDelMes: dia,
   }
 }
