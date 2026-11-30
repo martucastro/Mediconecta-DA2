@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  broker.xml del Artemis de los *IntegracionTest de mensajeria. La imagen
+  apache/activemq-artemis copia lo que haya en etc-override sobre su etc/, asi
+  que este archivo reemplaza al broker.xml por defecto (no se fusiona).
+
+  Reproduce la politica de redelivery de deploy/mediconecta-setup.cli con los
+  mismos maximos de entrega, pero sin demora entre reintentos para que los
+  tests no esperen segundos:
+    - TurnoConfirmado (topico): 10 intentos y despues a DLQ (paso 4 del cli).
+    - ReclamosFacturacion (cola): 5 intentos y despues a
+      ReclamosFacturacionDLQ (paso 5 del cli).
+  Sin persistencia ni seguridad: es un broker descartable de test.
+-->
+<configuration xmlns="urn:activemq"
+               xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+               xsi:schemaLocation="urn:activemq /schema/artemis-configuration.xsd">
+   <core xmlns="urn:activemq:core">
+      <name>mediconecta-test</name>
+      <persistence-enabled>false</persistence-enabled>
+      <security-enabled>false</security-enabled>
+      <acceptors>
+         <acceptor name="artemis">tcp://0.0.0.0:61616?protocols=CORE</acceptor>
+      </acceptors>
+      <address-settings>
+         <address-setting match="#">
+            <dead-letter-address>DLQ</dead-letter-address>
+            <expiry-address>ExpiryQueue</expiry-address>
+            <redelivery-delay>0</redelivery-delay>
+            <auto-create-queues>true</auto-create-queues>
+            <auto-create-addresses>true</auto-create-addresses>
+         </address-setting>
+         <address-setting match="TurnoConfirmado">
+            <dead-letter-address>DLQ</dead-letter-address>
+            <max-delivery-attempts>10</max-delivery-attempts>
+            <redelivery-delay>0</redelivery-delay>
+         </address-setting>
+         <address-setting match="ReclamosFacturacion">
+            <dead-letter-address>ReclamosFacturacionDLQ</dead-letter-address>
+            <max-delivery-attempts>5</max-delivery-attempts>
+            <redelivery-delay>0</redelivery-delay>
+         </address-setting>
+      </address-settings>
+      <addresses>
+         <address name="DLQ">
+            <anycast><queue name="DLQ"/></anycast>
+         </address>
+         <address name="ExpiryQueue">
+            <anycast><queue name="ExpiryQueue"/></anycast>
+         </address>
+         <address name="TurnoConfirmado">
+            <multicast/>
+         </address>
+         <address name="ReclamosFacturacion">
+            <anycast><queue name="ReclamosFacturacion"/></anycast>
+         </address>
+         <address name="ReclamosFacturacionDLQ">
+            <anycast><queue name="ReclamosFacturacionDLQ"/></anycast>
+         </address>
+      </addresses>
+   </core>
+</configuration>
