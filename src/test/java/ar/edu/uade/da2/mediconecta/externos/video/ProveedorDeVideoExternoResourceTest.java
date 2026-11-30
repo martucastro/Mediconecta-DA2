@@ -53,4 +53,25 @@ class ProveedorDeVideoExternoResourceTest {
         System.setProperty(ProveedorDeVideoExternoResource.PROPIEDAD_SIMULAR_CAIDA, "true");
         assertEquals(503, proveedor.crearSala(new SalaExternaRequest("turno-7", null)).getStatus());
     }
+
+    @Test
+    void eliminaUnaSalaQueCreoCon204() {
+        SalaExternaResponse sala = (SalaExternaResponse) proveedor
+                .crearSala(new SalaExternaRequest("turno-7", null)).getEntity();
+
+        assertEquals(204, proveedor.eliminarSala(sala.roomId()).getStatus());
+    }
+
+    @Test
+    void unaSalaDesconocidaEs404() {
+        assertEquals(404, proveedor.eliminarSala("otra-sala").getStatus());
+        assertEquals(404, proveedor.eliminarSala("MediConecta-no-es-un-uuid").getStatus());
+    }
+
+    @Test
+    void eliminarTambienSimulaLaCaida() {
+        System.setProperty(ProveedorDeVideoExternoResource.PROPIEDAD_SIMULAR_CAIDA, "true");
+
+        assertEquals(503, proveedor.eliminarSala("MediConecta-" + java.util.UUID.randomUUID()).getStatus());
+    }
 }

@@ -97,7 +97,7 @@ Evidencia: [adr/README.md](adr/README.md), [documento-final.md](documento-final.
 
 **A4. ¿Cómo registran los defectos y cumplen el criterio de salida?**
 
-- 24 defectos registrados: 23 cerrados y 1 abierto (DEF-10, Menor).
+- 24 defectos registrados, todos cerrados.
 - Criterio de salida de la cátedra: 0 bloqueantes, 0 críticos, ≤ 3 mayores con workaround. Hoy no hay
   ningún mayor abierto.
 - Cada defecto tiene severidad, pasos, esperado contra obtenido, causa raíz (si está cerrado) y

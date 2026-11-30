@@ -38,6 +38,7 @@ import ar.edu.uade.da2.mediconecta.usuarios.negocio.ServicioDeUsuariosLocal;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ejb.EJBAccessException;
 import jakarta.ejb.SessionContext;
+import jakarta.enterprise.event.Event;
 
 @ExtendWith(MockitoExtension.class)
 class ServicioDeTelemedicinaTest {
@@ -55,6 +56,8 @@ class ServicioDeTelemedicinaTest {
     private ServicioDeUsuariosLocal servicioDeUsuarios;
     @Mock
     private SessionContext contexto;
+    @Mock
+    private Event<SalaCreada> salaCreada;
 
     private ServicioDeTelemedicina servicio;
 
@@ -64,7 +67,8 @@ class ServicioDeTelemedicinaTest {
 
     @BeforeEach
     void preparar() {
-        servicio = new ServicioDeTelemedicina(sesionDAO, proveedor, servicioDeTurnos, servicioDeUsuarios, contexto);
+        servicio = new ServicioDeTelemedicina(sesionDAO, proveedor, servicioDeTurnos, servicioDeUsuarios, salaCreada,
+                contexto);
         paciente = usuario(1L, "paciente@mediconecta.com");
         profesional = usuario(2L, "profesional@mediconecta.com");
         otroPaciente = usuario(3L, "otro@mediconecta.com");
@@ -332,6 +336,33 @@ class ServicioDeTelemedicinaTest {
 
         assertThrows(EJBAccessException.class, () -> servicio.crearSesion(99L));
         assertThrows(EJBAccessException.class, () -> servicio.obtenerEnlace(99L));
+    }
+
+    // ---- DEF-10: la sala creada se avisa para compensarla si la TX revierte -----
+
+    @Test
+    void alCrearLaSalaAvisaElTurnoYLaSalaParaCompensarlaSiLaTransaccionRevierte() {
+        Turno turno = turno(10L, ModalidadTurno.TELEMEDICINA, EstadoTurno.CONFIRMADO, paciente);
+        autenticadoComo(paciente);
+        when(servicioDeTurnos.obtenerTurnoParaActualizar(10L)).thenReturn(turno);
+        when(proveedor.crearSala(10L, turno.getFechaHora())).thenReturn(SALA);
+
+        servicio.crearSesion(10L);
+
+        verify(salaCreada).fire(new SalaCreada(10L, "sala-1"));
+    }
+
+    @Test
+    void siElProveedorNoCreaLaSalaNoHayNadaQueCompensar() {
+        Turno turno = turno(17L, ModalidadTurno.TELEMEDICINA, EstadoTurno.CONFIRMADO, paciente);
+        autenticadoComo(paciente);
+        when(servicioDeTurnos.obtenerTurnoParaActualizar(17L)).thenReturn(turno);
+        when(proveedor.crearSala(anyLong(), any()))
+                .thenThrow(new ProveedorDeVideoNoDisponibleException("timeout"));
+
+        servicio.crearSesion(17L);
+
+        verify(salaCreada, never()).fire(any());
     }
 
     // ---- obtenerEnlace ---------------------------------------------------------

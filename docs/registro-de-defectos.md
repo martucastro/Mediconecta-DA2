@@ -26,13 +26,13 @@ conocido (condición G9).
 
 | Estado | Bloqueante | Crítica | Mayor | Menor | Total |
 |---|---|---|---|---|---|
-| Cerrado | 1 | 2 | 12 | 8 | 23 |
-| Abierto | 0 | 0 | 0 | 1 | 1 |
+| Cerrado | 1 | 2 | 12 | 9 | 24 |
+| Abierto | 0 | 0 | 0 | 0 | 0 |
 | **Total** | **1** | **2** | **12** | **9** | **24** |
 
 **Frente a los criterios de salida:** 0 bloqueantes abiertos, 0 críticos abiertos, 0 mayores
-abiertos. DEF-22 se cerró con el PR #103, DEF-19 y DEF-24 con el PR #111, y DEF-11 y DEF-23 con la
-rama `fix/def-23-pago-incierto`. Queda abierto DEF-10 (Menor). DEF-16, DEF-18 y DEF-21 se cerraron al
+abiertos. DEF-22 se cerró con el PR #103, DEF-19 y DEF-24 con el PR #111, DEF-11 y DEF-23 con el
+PR #114, y DEF-10 con la rama `fix/def-10-sala-huerfana`. No queda ningún defecto abierto. DEF-16, DEF-18 y DEF-21 se cerraron al
 mergear el PR #101.
 
 DEF-12 a DEF-24 se registraron el 29/11/2026. Salvo DEF-17, DEF-19, DEF-23 y DEF-24, se encontraron y corrigieron ese mismo
@@ -51,7 +51,7 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 | DEF-07 | Cancelar un turno confirmado soltaba al paciente → pago con 403 | Mayor | Cerrado | commit `3110a28` |
 | DEF-08 | Errores del contenedor (401/403/404) no salían en JSON | Mayor | Cerrado | PR #71 (SCRUM-132) |
 | DEF-09 | Franja a más de 2 años → 500 (timestamp out of range) | Menor | Cerrado | commit `839c212` |
-| DEF-10 | Sala de video huérfana si la TX revierte tras crearla | Menor | Abierto | — |
+| DEF-10 | Sala de video huérfana si la TX revierte tras crearla | Menor | Cerrado | — |
 | DEF-11 | Temporizador viejo puede liberar un hold nuevo con >1 instancia | Mayor | Cerrado | ADR 0001 (SCRUM-364) |
 | DEF-12 | El SDK de IA pasaba toda la API de JSON-B a Jackson | Mayor | Cerrado | PR #97 (SCRUM-144) |
 | DEF-13 | Los tests del frontend de IA dependían de `sessionStorage` de Node 25 | Menor | Cerrado | PR #97 (SCRUM-144), commit `464e4e1` |
@@ -172,7 +172,7 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 - **Causa raíz:** faltaba un tope de agenda. Se agregó el límite de 2 años en `abrirDisponibilidad`.
 - **Evidencia:** commit `839c212`. `ServicioDeTurnosTest`.
 
-### DEF-10 — Sala de video huérfana si la TX revierte tras crearla · Menor · Abierto
+### DEF-10 — Sala de video huérfana si la TX revierte tras crearla · Menor · Cerrado
 
 - **Reproducir:** confirmar un turno de telemedicina donde la sala se crea en el proveedor y luego un
   paso posterior hace rollback de la transacción.
@@ -183,6 +183,11 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
   datos ni en el usuario.
 - **Workaround:** ninguno necesario; la sala huérfana queda inutilizada. Documentado en el
   [diagrama de confirmar turno](diagramas/confirmar-turno.md).
+- **Corrección:** `ServicioDeTelemedicina` dispara `SalaCreada` apenas el proveedor crea la sala, y
+  `CompensacionDeSala` la borra (`DELETE /externo/salas/{id}`) solo si la transacción termina en
+  rollback (`AFTER_FAILURE`), igual que `CompensacionDeCobro` con los cobros. `ReintentoDeSalas`, que
+  corre sin transacción, borra la sala si no la pudo guardar. Si el borrado falla, queda un WARNING con
+  el turno y la sala para conciliar a mano.
 
 ### DEF-11 — Temporizador viejo puede liberar un hold nuevo (con >1 instancia) · Mayor · Cerrado
 

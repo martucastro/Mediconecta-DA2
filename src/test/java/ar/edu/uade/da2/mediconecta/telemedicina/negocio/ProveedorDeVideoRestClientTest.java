@@ -210,6 +210,68 @@ class ProveedorDeVideoRestClientTest {
         verify(cliente).close();
     }
 
+    // ---- eliminarSala (DEF-10) ----------------------------------------------
+
+    @Test
+    void eliminarSalaHaceDeleteSobreLaSalaYCierraLaRespuesta() throws Exception {
+        Invocation.Builder pedido = mock(Invocation.Builder.class);
+        Response sinContenido = respuestaHttp(204, null);
+        when(pedido.delete()).thenReturn(sinContenido);
+        WebTarget base = mock(WebTarget.class);
+        ProveedorDeVideoRestClient adaptador = conClienteParaEliminar(base, pedido);
+
+        adaptador.eliminarSala("MediConecta-r1");
+
+        verify(base).path("MediConecta-r1");
+        verify(pedido).delete();
+        verify(sinContenido).close();
+    }
+
+    @Test
+    void unaSalaQueElProveedorYaNoTieneCuentaComoEliminada() throws Exception {
+        Invocation.Builder pedido = mock(Invocation.Builder.class);
+        when(pedido.delete()).thenAnswer(invocacion -> respuestaHttp(404, null));
+        ProveedorDeVideoRestClient adaptador = conClienteParaEliminar(mock(WebTarget.class), pedido);
+
+        adaptador.eliminarSala("MediConecta-r1");
+
+        verify(pedido).delete();
+    }
+
+    @Test
+    void siElProveedorNoEliminaLaSalaEsProveedorNoDisponible() throws Exception {
+        Invocation.Builder pedido = mock(Invocation.Builder.class);
+        when(pedido.delete()).thenAnswer(invocacion -> respuestaHttp(503, null));
+        ProveedorDeVideoRestClient adaptador = conClienteParaEliminar(mock(WebTarget.class), pedido);
+
+        assertThrows(ProveedorDeVideoNoDisponibleException.class, () -> adaptador.eliminarSala("MediConecta-r1"));
+    }
+
+    @Test
+    void unTimeoutAlEliminarEsProveedorNoDisponibleConLaCausa() throws Exception {
+        Invocation.Builder pedido = mock(Invocation.Builder.class);
+        ProcessingException timeout = new ProcessingException(new SocketTimeoutException("Read timed out"));
+        when(pedido.delete()).thenThrow(timeout);
+        ProveedorDeVideoRestClient adaptador = conClienteParaEliminar(mock(WebTarget.class), pedido);
+
+        ProveedorDeVideoNoDisponibleException e = assertThrows(ProveedorDeVideoNoDisponibleException.class,
+                () -> adaptador.eliminarSala("MediConecta-r1"));
+
+        assertSame(timeout, e.getCause());
+    }
+
+    private static ProveedorDeVideoRestClient conClienteParaEliminar(WebTarget base, Invocation.Builder pedido)
+            throws Exception {
+        Client cliente = mock(Client.class);
+        WebTarget sala = mock(WebTarget.class);
+        when(cliente.target(anyString())).thenReturn(base);
+        when(base.path(anyString())).thenReturn(sala);
+        when(sala.request()).thenReturn(pedido);
+        ProveedorDeVideoRestClient adaptador = new ProveedorDeVideoRestClient();
+        inyectarCliente(adaptador, cliente);
+        return adaptador;
+    }
+
     private static Response respuestaHttp(int status, SalaExternaResponse cuerpo) {
         Response respuesta = mock(Response.class);
         when(respuesta.getStatus()).thenReturn(status);

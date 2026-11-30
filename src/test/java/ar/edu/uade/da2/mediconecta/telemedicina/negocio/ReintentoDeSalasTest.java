@@ -65,6 +65,63 @@ class ReintentoDeSalasTest {
     }
 
     @Test
+    void conElProveedorDeVueltaNoSeBorraLaSalaGuardada() {
+        Turno turno = turno(5L, 1L, EstadoTurno.CONFIRMADO);
+        when(sesionDAO.listarPendientes()).thenReturn(List.of(pendiente(5L, 1L)));
+        when(servicioDeTurnos.obtenerTurnoDelSistema(5L)).thenReturn(turno);
+        when(proveedor.crearSala(5L, turno.getFechaHora())).thenReturn(SALA);
+        when(sesionDAO.completarSiPendiente(any(), any(), any(), any(), any())).thenReturn(true);
+
+        reintento.reintentarPendientes();
+
+        verify(proveedor, never()).eliminarSala(any());
+    }
+
+    @Test
+    void unaSesionQueYaNoEstabaPendienteBorraLaSalaRecienCreada() {
+        // DEF-10: la sala recien creada no la usa nadie; se borra del proveedor.
+        Turno turno = turno(5L, 1L, EstadoTurno.EN_HOLD);
+        when(sesionDAO.listarPendientes()).thenReturn(List.of(pendiente(5L, 1L)));
+        when(servicioDeTurnos.obtenerTurnoDelSistema(5L)).thenReturn(turno);
+        when(proveedor.crearSala(5L, turno.getFechaHora())).thenReturn(SALA);
+        when(sesionDAO.completarSiPendiente(any(), any(), any(), any(), any())).thenReturn(false);
+
+        reintento.reintentarPendientes();
+
+        verify(proveedor).eliminarSala("sala-9");
+    }
+
+    @Test
+    void siNoSePuedeGuardarLaSalaSeBorraDelProveedor() {
+        // DEF-10: si falla el UPDATE, la sala ya creada quedaria huerfana.
+        Turno turno = turno(5L, 1L, EstadoTurno.CONFIRMADO);
+        when(sesionDAO.listarPendientes()).thenReturn(List.of(pendiente(5L, 1L)));
+        when(servicioDeTurnos.obtenerTurnoDelSistema(5L)).thenReturn(turno);
+        when(proveedor.crearSala(5L, turno.getFechaHora())).thenReturn(SALA);
+        when(sesionDAO.completarSiPendiente(any(), any(), any(), any(), any()))
+                .thenThrow(new IllegalStateException("base caida"));
+
+        reintento.reintentarPendientes();
+
+        verify(proveedor).eliminarSala("sala-9");
+    }
+
+    @Test
+    void siTampocoSePuedeBorrarLaSalaNoSeDetieneLaPasada() {
+        Turno turno = turno(5L, 1L, EstadoTurno.EN_HOLD);
+        when(sesionDAO.listarPendientes()).thenReturn(List.of(pendiente(5L, 1L)));
+        when(servicioDeTurnos.obtenerTurnoDelSistema(5L)).thenReturn(turno);
+        when(proveedor.crearSala(5L, turno.getFechaHora())).thenReturn(SALA);
+        when(sesionDAO.completarSiPendiente(any(), any(), any(), any(), any())).thenReturn(false);
+        org.mockito.Mockito.doThrow(new ProveedorDeVideoNoDisponibleException("caido"))
+                .when(proveedor).eliminarSala("sala-9");
+
+        reintento.reintentarPendientes();
+
+        verify(proveedor).eliminarSala("sala-9");
+    }
+
+    @Test
     void conElProveedorTodaviaCaidoCortaLaPasadaYLaSesionSigueSinTocarse() {
         when(sesionDAO.listarPendientes())
                 .thenReturn(List.of(pendiente(5L, 1L), pendiente(6L, 1L)));
