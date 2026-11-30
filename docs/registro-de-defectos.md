@@ -316,7 +316,11 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
   la restricción sale del catálogo de PostgreSQL, escapado con comillas dobles. Ningún dato llega del
   usuario: no hay inyección posible. DDL no admite parámetros enlazados para identificadores.
 - **Corrección:** aunque no era explotable, PR #85 (SCRUM-146, commit `35abe6e`) reemplazó la
-  concatenación por sentencias literales, así que SonarCloud deja de marcarlo.
+  concatenación por sentencias literales en `permitirSesionesSinSala`. Quedaba la de
+  `quitarRestriccionesDesactualizadas` (línea 123, vulnerabilidad abierta en SonarCloud desde el 17/11,
+  la que bajaba la seguridad a C): el 30/11 se reemplazó por un `SELECT` y un `DROP CONSTRAINT`
+  literales por tabla. Una restricción desactualizada con otro nombre ya no se quita: queda un WARNING
+  para quitarla a mano.
 
 ### DEF-21 — Dos tests sin aserciones · Menor · Cerrado (PR #101)
 

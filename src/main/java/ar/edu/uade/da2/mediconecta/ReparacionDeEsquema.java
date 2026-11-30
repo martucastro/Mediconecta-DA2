@@ -57,6 +57,22 @@ public class ReparacionDeEsquema {
             "pagos", EstadoPago.class,
             "sesiones_video", EstadoSesionVideo.class);
 
+    // SQL literal por tabla (DEF-20, java:S2077): el DDL no admite parametros enlazados para
+    // identificadores, asi que las tablas y el nombre de la restriccion quedan fijos aca en vez de
+    // concatenarse. El nombre es el que PostgreSQL le da al CHECK que genera Hibernate.
+    private static final Map<String, String> CHECKS_DE_LA_TABLA = Map.of(
+            "reclamos", "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint "
+                    + "WHERE conrelid = to_regclass('reclamos') AND contype = 'c'",
+            "pagos", "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint "
+                    + "WHERE conrelid = to_regclass('pagos') AND contype = 'c'",
+            "sesiones_video", "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint "
+                    + "WHERE conrelid = to_regclass('sesiones_video') AND contype = 'c'");
+    private static final Map<String, String> QUITAR_CHECK_DE_ESTADO = Map.of(
+            "reclamos", "ALTER TABLE reclamos DROP CONSTRAINT IF EXISTS \"reclamos_estado_check\"",
+            "pagos", "ALTER TABLE pagos DROP CONSTRAINT IF EXISTS \"pagos_estado_check\"",
+            "sesiones_video",
+            "ALTER TABLE sesiones_video DROP CONSTRAINT IF EXISTS \"sesiones_video_estado_check\"");
+
     // 1 si no hay nada que hacer (la tabla no existe todavia, o ya hay un indice
     // unico solo sobre turnoid, el que crea Hibernate en una base nueva o el
     // propio de este bean); 0 si hay que crearlo.
@@ -116,13 +132,18 @@ public class ReparacionDeEsquema {
             List<String> quitadas = new ArrayList<>();
             for (Map.Entry<String, Class<? extends Enum<?>>> estado : ESTADOS.entrySet()) {
                 String tabla = estado.getKey();
-                for (Object fila : em.createNativeQuery(checksDe(tabla)).getResultList()) {
+                for (Object fila : em.createNativeQuery(CHECKS_DE_LA_TABLA.get(tabla)).getResultList()) {
                     Object[] columnas = (Object[]) fila;
                     String nombre = (String) columnas[0];
-                    if (desactualizada((String) columnas[1], estado.getValue())) {
-                        em.createNativeQuery("ALTER TABLE " + tabla + " DROP CONSTRAINT IF EXISTS \""
-                                + nombre.replace("\"", "\"\"") + "\"").executeUpdate();
+                    if (!desactualizada((String) columnas[1], estado.getValue())) {
+                        continue;
+                    }
+                    if ((tabla + "_estado_check").equals(nombre)) {
+                        em.createNativeQuery(QUITAR_CHECK_DE_ESTADO.get(tabla)).executeUpdate();
                         quitadas.add(tabla + "." + nombre);
+                    } else {
+                        LOGGER.warning("Esquema: la restriccion desactualizada " + tabla + "." + nombre
+                                + " no tiene el nombre esperado; quitarla a mano.");
                     }
                 }
             }
@@ -178,11 +199,6 @@ public class ReparacionDeEsquema {
 
     // to_regclass devuelve null si la tabla todavia no existe: cero filas. La
     // tabla sale de ESTADOS, nunca de un dato externo.
-    private static String checksDe(String tabla) {
-        return "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint "
-                + "WHERE conrelid = to_regclass('" + tabla + "') AND contype = 'c'";
-    }
-
     private static boolean desactualizada(String definicion, Class<? extends Enum<?>> estados) {
         return definicion.contains("estado") && !Arrays.stream(estados.getEnumConstants())
                 .allMatch(valor -> definicion.contains("'" + valor.name() + "'"));
