@@ -23,3 +23,7 @@ frontend/node_modules/
 e2e/node_modules/
 e2e/playwright-report/
 e2e/test-results/
+
+# Reportes de las pruebas de API y de contrato (se suben como artifact del CI)
+postman/reportes/
+contract/reportes/

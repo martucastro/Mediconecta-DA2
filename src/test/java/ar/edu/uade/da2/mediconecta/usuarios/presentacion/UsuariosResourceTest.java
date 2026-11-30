@@ -144,4 +144,10 @@ class UsuariosResourceTest {
 
         assertEquals(201, recurso.registrar(datos).getStatus());
     }
+
+    @Test
+    void obtenerSinIdEsUnPedidoInvalido() {
+        // Un id en blanco llega como null; antes el EJB lo rechazaba y la API devolvia 500.
+        assertThrows(DatosInvalidosException.class, () -> recurso.obtener(null));
+    }
 }

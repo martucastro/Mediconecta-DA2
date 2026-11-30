@@ -6089,6 +6089,1668 @@
           }
         }
       ]
+    },
+    {
+      "name": "11 - Cobertura de endpoints (exito y error de cada operacion)",
+      "description": "Completa la matriz del eje B: cada endpoint de la API REST y cada operacion SOAP tiene al menos un caso de exito y uno de error entre las carpetas 01 a 11. Corre despues de 00, 02, 03, 05 y 09 (usa sus tokens e ids).",
+      "item": [
+        {
+          "name": "POST /usuarios - sin datos (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/usuarios",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "POST /usuarios - email ya registrado (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/usuarios",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Duplicado\",\n  \"email\": \"{{pacienteA_email}}\",\n  \"rol\": \"PACIENTE\",\n  \"contrasena\": \"cambiar123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /usuarios/profesionales?especialidad - filtro valido (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Es un arreglo', () => pm.expect(pm.response.json()).to.be.an('array'));",
+                  "pm.test('Todos son de CARDIOLOGIA', () => pm.response.json().forEach(p => pm.expect(p.especialidad).to.eql('CARDIOLOGIA')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/usuarios/profesionales?especialidad=CARDIOLOGIA",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "profesionales"
+              ],
+              "query": [
+                {
+                  "key": "especialidad",
+                  "value": "CARDIOLOGIA"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET /usuarios/profesionales?especialidad - especialidad inexistente (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/usuarios/profesionales?especialidad=INEXISTENTE",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "usuarios",
+                "profesionales"
+              ],
+              "query": [
+                {
+                  "key": "especialidad",
+                  "value": "INEXISTENTE"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET /turnos?profesionalId - franjas del profesional (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Es un arreglo', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos?profesionalId={{profesional_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos"
+              ],
+              "query": [
+                {
+                  "key": "profesionalId",
+                  "value": "{{profesional_id}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET /turnos?profesionalId - id no numerico (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos?profesionalId=abc",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos"
+              ],
+              "query": [
+                {
+                  "key": "profesionalId",
+                  "value": "abc"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET /turnos/{id} - PACIENTE_A ve su turno con ETag (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Trae ETag', () => pm.expect(pm.response.headers.get('ETag')).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos/{{turno_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{turno_id}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET /turnos/{id} - anonimo (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos/{{turno_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{turno_id}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET /turnos/{id} - PACIENTE_B ajeno al turno (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/turnos/{{turno_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "turnos",
+                "{{turno_id}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "POST /historias/paciente/{id} - PACIENTE_A no abre historias (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "POST /historias/paciente/{id}/entradas - PROFESIONAL agrega un antecedente (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Es un ANTECEDENTE', () => pm.expect(pm.response.json().tipo).to.eql('ANTECEDENTE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}/entradas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}",
+                "entradas"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"ANTECEDENTE\",\n  \"profesionalId\": {{profesional_id}},\n  \"tipoAntecedente\": \"ALERGIA\",\n  \"detalle\": \"Penicilina\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /historias/paciente/{id}/entradas - PACIENTE_A no agrega entradas (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}/entradas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}",
+                "entradas"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"ANTECEDENTE\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /historias/paciente/{id}/entradas - PROFESIONAL lista las entradas (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Es un arreglo', () => pm.expect(pm.response.json()).to.be.an('array'));",
+                  "pm.test('Incluye el antecedente', () => pm.expect(pm.response.json().some(e => e.tipo === 'ANTECEDENTE')).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{profesional_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}/entradas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}",
+                "entradas"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET /historias/paciente/{id}/entradas - PACIENTE_B ajeno (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/historias/paciente/{{pacienteA_id}}/entradas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "historias",
+                "paciente",
+                "{{pacienteA_id}}",
+                "entradas"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "POST /ia/especialidad - sintomas de pecho (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Sugiere una especialidad', () => { const s = pm.response.json(); pm.expect(s.especialidad).to.be.a('string'); pm.expect(s.fuente).to.be.oneOf(['IA','RESPALDO']); pm.expect(s.urgente).to.be.a('boolean'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/ia/especialidad",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ia",
+                "especialidad"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sintomas\": \"dolor de pecho y falta de aire\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /ia/especialidad - sin sintomas (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/ia/especialidad",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ia",
+                "especialidad"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "POST /ia/especialidad - anonimo (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/ia/especialidad",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "ia",
+                "especialidad"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sintomas\": \"tos\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /notificaciones/mias - ADMINISTRADOR (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/notificaciones/mias",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notificaciones",
+                "mias"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET /notificaciones/mias - anonimo (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/notificaciones/mias",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "notificaciones",
+                "mias"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET /reclamos - PACIENTE_A (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/reclamos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reclamos"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET /reclamos - anonimo (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/reclamos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reclamos"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET /afiliaciones/mia - PACIENTE_B sin obra social (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteB_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/afiliaciones/mia",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "afiliaciones",
+                "mia"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "POST /afiliaciones - anonimo (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/afiliaciones",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "afiliaciones"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pacienteId\": 1,\n  \"dni\": \"1\",\n  \"numeroAfiliado\": \"OS-1\"\n}"
+            }
+          }
+        },
+        {
+          "name": "GET /pagos/{id} - ADMINISTRADOR ve el cobro del turno async (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Pago APROBADO', () => pm.expect(pm.response.json().estado).to.eql('APROBADO'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/pagos/{{pago_id_async}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pagos",
+                "{{pago_id_async}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET /pagos/{id} - id inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/pagos/999999999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pagos",
+                "999999999"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "GET /pagos?turnoId - anonimo (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/pagos?turnoId=1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pagos"
+              ],
+              "query": [
+                {
+                  "key": "turnoId",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "PUT /pagos/{id}/reembolso - id inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/pagos/999999999/reembolso",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pagos",
+                "999999999",
+                "reembolso"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "PUT /pagos/{id}/reembolso - PACIENTE_A (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('El error viene en Problem Details', function () {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    pm.expect(pm.response.json().detail).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{pacienteA_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/pagos/{{pago_id_async}}/reembolso",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "pagos",
+                "{{pago_id_async}}",
+                "reembolso"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "POST /externo/pagos - token valido (200, approved)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('approved con transactionId', () => { const r = pm.response.json(); pm.expect(r.status).to.eql('approved'); pm.expect(r.transactionId).to.be.a('string'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/externo/pagos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "externo",
+                "pagos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 100,\n  \"currency\": \"ARS\",\n  \"cardToken\": \"tok_visa_demo\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /externo/pagos - token rechazar_demo (200, rejected)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('rejected', () => pm.expect(pm.response.json().status).to.eql('rejected'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/externo/pagos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "externo",
+                "pagos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 100,\n  \"currency\": \"ARS\",\n  \"cardToken\": \"rechazar_demo\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /externo/pagos - token caer_demo (503, pasarela caida)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('503', function () {",
+                  "    pm.response.to.have.status(503);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/externo/pagos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "externo",
+                "pagos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 100,\n  \"currency\": \"ARS\",\n  \"cardToken\": \"caer_demo\"\n}"
+            }
+          }
+        },
+        {
+          "name": "POST /externo/pagos/{tx}/reembolsos - (200, refunded)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('refunded', () => pm.expect(pm.response.json().status).to.eql('refunded'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/externo/pagos/tx_demo/reembolsos",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "externo",
+                "pagos",
+                "tx_demo",
+                "reembolsos"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "POST /externo/salas - sin reference (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Explica el error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/externo/salas",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "externo",
+                "salas"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "SOAP autorizarPrestacion - guarda el numero de autorizacion (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const r = xml2Json(pm.response.text());",
+                  "const cuerpo = r['soap:Envelope']['soap:Body'];",
+                  "const resp = cuerpo[Object.keys(cuerpo)[0]].respuesta;",
+                  "pm.test('trae numeroAutorizacion', () => { pm.expect(resp.numeroAutorizacion).to.be.a('string'); pm.collectionVariables.set('soap_autorizacion', resp.numeroAutorizacion); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:os=\"http://legado.obrasocial.example/\">\n  <soapenv:Body>\n    <os:autorizarPrestacion>\n      <dni>30111222</dni>\n      <numeroAfiliado>OS-1001</numeroAfiliado>\n      <codigoPrestacion>CONSULTA</codigoPrestacion>\n    </os:autorizarPrestacion>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{soap_url}}",
+              "host": [
+                "{{soap_url}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "SOAP autorizarPrestacion - afiliado inexistente (500, Fault Client)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('500', () => pm.response.to.have.status(500));",
+                  "pm.test('Fault Client con PedidoInvalido', () => { pm.expect(pm.response.text()).to.match(/<faultcode[^>]*>[^<]*Client</); pm.expect(pm.response.text()).to.include('PedidoInvalido'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:os=\"http://legado.obrasocial.example/\">\n  <soapenv:Body>\n    <os:autorizarPrestacion>\n      <dni>11111111</dni>\n      <numeroAfiliado>OS-9999</numeroAfiliado>\n      <codigoPrestacion>CONSULTA</codigoPrestacion>\n    </os:autorizarPrestacion>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{soap_url}}",
+              "host": [
+                "{{soap_url}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "SOAP presentarReclamo - con la autorizacion vigente (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const r = xml2Json(pm.response.text());",
+                  "const cuerpo = r['soap:Envelope']['soap:Body'];",
+                  "const resp = cuerpo[Object.keys(cuerpo)[0]].respuesta;",
+                  "pm.test('trae numeroPresentacion', () => pm.expect(resp.numeroPresentacion).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:os=\"http://legado.obrasocial.example/\">\n  <soapenv:Body>\n    <os:presentarReclamo>\n      <dni>30111222</dni>\n      <numeroAfiliado>OS-1001</numeroAfiliado>\n      <numeroAutorizacion>{{soap_autorizacion}}</numeroAutorizacion>\n    </os:presentarReclamo>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{soap_url}}",
+              "host": [
+                "{{soap_url}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "SOAP presentarReclamo - autorizacion que no es del afiliado (500, Fault Client)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('500', () => pm.response.to.have.status(500));",
+                  "pm.test('Fault Client con PedidoInvalido', () => { pm.expect(pm.response.text()).to.match(/<faultcode[^>]*>[^<]*Client</); pm.expect(pm.response.text()).to.include('PedidoInvalido'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/xml; charset=utf-8"
+              },
+              {
+                "key": "SOAPAction",
+                "value": "\"\""
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:os=\"http://legado.obrasocial.example/\">\n  <soapenv:Body>\n    <os:presentarReclamo>\n      <dni>30111222</dni>\n      <numeroAfiliado>OS-1001</numeroAfiliado>\n      <numeroAutorizacion>AUT-INEXISTENTE</numeroAutorizacion>\n    </os:presentarReclamo>\n  </soapenv:Body>\n</soapenv:Envelope>",
+              "options": {
+                "raw": {
+                  "language": "xml"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{soap_url}}",
+              "host": [
+                "{{soap_url}}"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
     }
   ]
 }
