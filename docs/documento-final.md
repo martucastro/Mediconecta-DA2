@@ -204,7 +204,7 @@ sequenceDiagram
         SA->>PV: POST /api/externo/salas (3 s y 5 s)
         alt proveedor caído
             Note over SA,PV: SesionVideo PENDIENTE, la confirmación sigue (SCRUM-146)
-            ST-->>P: 200, CONFIRMADO; ReintentoDeSalas crea la sala después
+            ST-->>P: 200, CONFIRMADO. ReintentoDeSalas crea la sala después
         else sala o commit fallan
             SA--xP: rollback, 500: el turno sigue EN_HOLD
             Note over PV,CC: AFTER_FAILURE, fuera de la TX
