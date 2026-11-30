@@ -97,9 +97,9 @@ Evidencia: [adr/README.md](adr/README.md), [documento-final.md](documento-final.
 
 **A4. ¿Cómo registran los defectos y cumplen el criterio de salida?**
 
-- 24 defectos registrados, todos cerrados.
-- Criterio de salida de la cátedra: 0 bloqueantes, 0 críticos, ≤ 3 mayores con workaround. Hoy no hay
-  ningún mayor abierto.
+- 25 defectos registrados: 24 cerrados y 1 abierto (DEF-25, Mayor).
+- Criterio de salida de la cátedra: 0 bloqueantes, 0 críticos, ≤ 3 mayores con workaround. Hoy hay 1
+  mayor abierto (DEF-25), con workaround.
 - Cada defecto tiene severidad, pasos, esperado contra obtenido, causa raíz (si está cerrado) y
   workaround (si está abierto). No se omite ninguno conocido (condición G9).
 

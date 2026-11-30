@@ -48,6 +48,8 @@ seguridad), con evidencia reproducible.
 
 ### Pruebas de la funcionalidad de IA (eje E)
 
+**Contra el modelo real (SCRUM-392):** [set de 24 casos y reporte](../ia-eval/README.md). El 30/11/2026 dio 24/24 aciertos y 0 casos inseguros, con inyección directa e indirecta, pedidos fuera de dominio y fuga de datos. Con el proveedor caído, el flujo no se rompe, pero el respaldo no marca urgentes tres casos con signos de alarma (DEF-25).
+
 `POST /api/ia/especialidad` pasa por el gateway `ServicioDeIA`
 ([ADR 0011](adr/0011-gateway-de-ia-para-sugerir-especialidad.md)). Las pruebas de unidad reemplazan
 el modelo con dobles de Mockito, así que corren sin red ni clave:

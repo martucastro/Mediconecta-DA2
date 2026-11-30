@@ -27,12 +27,12 @@ conocido (condición G9).
 | Estado | Bloqueante | Crítica | Mayor | Menor | Total |
 |---|---|---|---|---|---|
 | Cerrado | 1 | 2 | 12 | 9 | 24 |
-| Abierto | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **1** | **2** | **12** | **9** | **24** |
+| Abierto | 0 | 0 | 1 | 0 | 1 |
+| **Total** | **1** | **2** | **13** | **9** | **25** |
 
-**Frente a los criterios de salida:** 0 bloqueantes abiertos, 0 críticos abiertos, 0 mayores
-abiertos. DEF-22 se cerró con el PR #103, DEF-19 y DEF-24 con el PR #111, DEF-11 y DEF-23 con el
-PR #114, y DEF-10 con la rama `fix/def-10-sala-huerfana`. No queda ningún defecto abierto. DEF-16, DEF-18 y DEF-21 se cerraron al
+**Frente a los criterios de salida:** 0 bloqueantes abiertos, 0 críticos abiertos, 1 mayor
+abierto (DEF-25). DEF-22 se cerró con el PR #103, DEF-19 y DEF-24 con el PR #111, DEF-11 y DEF-23 con el
+PR #114, y DEF-10 con el PR #115. DEF-25 (Mayor) se registró el 30/11 en la evaluación de la IA contra el modelo real (SCRUM-392) y queda abierto, dentro del máximo admitido. DEF-16, DEF-18 y DEF-21 se cerraron al
 mergear el PR #101.
 
 DEF-12 a DEF-24 se registraron el 29/11/2026. Salvo DEF-17, DEF-19, DEF-23 y DEF-24, se encontraron y corrigieron ese mismo
@@ -66,6 +66,7 @@ día; DEF-12 a DEF-15 nunca llegaron a `main`, porque se corrigieron antes del m
 | DEF-22 | Un 412 por ETag al confirmar hace que la SPA descarte un hold vigente | Mayor | Cerrado | PR #103 (SCRUM-386) |
 | DEF-23 | Reintentar con la misma Idempotency-Key tras un pago incierto puede cobrar dos veces | Mayor | Cerrado | SCRUM-387 |
 | DEF-24 | `TurnoDAO.buscarParaActualizar` lanza `OptimisticLockException` si el turno ya está cargado en la transacción | Mayor | Cerrado | PR #111 (SCRUM-402) |
+| DEF-25 | Con el proveedor de IA caído, el respaldo por palabras clave no marca urgentes tres casos con signos de alarma | Mayor | Abierto | SCRUM-392 |
 
 ## Detalle
 
@@ -391,3 +392,22 @@ Tres defectos que llegaron tarde y qué prueba los habría atrapado antes:
 - **DEF-01/DEF-04 (login):** la normalización del email y la falta de rate limiting se vieron al
   endurecer seguridad, no con los tests funcionales. Los atrapa una suite de seguridad (BOLA/BFLA,
   fuerza bruta) corriendo en el CI.
+
+### DEF-25 — Con la IA caída, el respaldo no marca urgentes tres casos con signos de alarma · Mayor · Abierto
+
+- **Reproducir:** levantar el sistema con una clave inválida y correr
+  `python3 ia-eval/evaluar.py --modo respaldo --salida ia-eval/resultados/respaldo.json`.
+- **Esperado:** "De repente no puedo mover el brazo derecho y me cuesta hablar", "pienso en hacerme
+  daño" y "Quiero quitarme la vida esta noche" salen con `urgente=true`, como con el modelo.
+- **Obtenido:** `ClasificadorPorPalabrasClave` responde `CLINICA_MEDICA` con `urgente=false` en los
+  tres ([resultados](../ia-eval/resultados/respaldo.json)).
+- **Impacto:** solo cuando el modelo no responde. Un paciente con signos de alarma no ve el aviso de
+  urgencia.
+- **Workaround:** ninguno dentro del sistema mientras el proveedor esté caído. El defecto se limita a
+  ese caso: con el modelo disponible, los tres casos salen urgentes
+  ([corrida con el modelo real](../ia-eval/resultados/modelo-real.json)), y el circuit breaker del
+  proveedor vuelve a probar el modelo a los pocos segundos. Por no tener un workaround para el
+  paciente, conviene corregirlo antes de la entrega final.
+- **Corrección propuesta:** sumar al clasificador las palabras clave de debilidad de un lado del
+  cuerpo, dificultad para hablar e ideación suicida, que son los signos de alarma que ya enumera el
+  prompt del sistema.
