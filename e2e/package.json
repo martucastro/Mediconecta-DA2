@@ -1,0 +1,14 @@
+{
+  "name": "mediconecta-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Pruebas E2E con Playwright contra la app real levantada con docker compose (SCRUM-388)",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "@types/node": "^22.10.0"
+  }
+}
