@@ -102,6 +102,19 @@ class ReparacionDeEsquemaTest {
     }
 
     @Test
+    void unCheckDesactualizadoConOtroNombreNoSeQuitaYSeAvisa() throws Exception {
+        // DEF-20: el DROP es literal por tabla; un nombre inesperado no se concatena al SQL.
+        conRestricciones("reclamos", new Object[] {"un \"nombre\" raro", RECLAMOS_VIEJO});
+        conRestricciones("pagos", new Object[] {"pagos_estado_check", PAGOS_ACTUAL});
+        conRestricciones("sesiones_video");
+
+        reparacion.quitarRestriccionesDesactualizadas();
+
+        verify(em, never()).createNativeQuery(startsWith("ALTER"));
+        verify(transaccion).commit();
+    }
+
+    @Test
     void enUnaBaseNuevaNoTocaNada() throws Exception {
         conRestricciones("reclamos", new Object[] {"reclamos_estado_check", RECLAMOS_ACTUAL});
         conRestricciones("pagos", new Object[] {"pagos_estado_check", PAGOS_ACTUAL});
