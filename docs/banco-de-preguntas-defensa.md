@@ -97,9 +97,9 @@ Evidencia: [adr/README.md](adr/README.md), [documento-final.md](documento-final.
 
 **A4. ¿Cómo registran los defectos y cumplen el criterio de salida?**
 
-- 11 defectos registrados: 9 cerrados y 2 abiertos (DEF-10, Menor, y DEF-11, Mayor).
-- Criterio de salida de la cátedra: 0 bloqueantes, 0 críticos, ≤ 3 mayores con workaround. Hoy hay 1
-  mayor abierto, con workaround.
+- 24 defectos registrados: 23 cerrados y 1 abierto (DEF-10, Menor).
+- Criterio de salida de la cátedra: 0 bloqueantes, 0 críticos, ≤ 3 mayores con workaround. Hoy no hay
+  ningún mayor abierto.
 - Cada defecto tiene severidad, pasos, esperado contra obtenido, causa raíz (si está cerrado) y
   workaround (si está abierto). No se omite ninguno conocido (condición G9).
 
@@ -829,8 +829,8 @@ Evidencia: [ADR 0005](adr/0005-jwt-en-vez-de-http-basic.md), consecuencias negat
 **T5. "¿Escala a varias instancias sin problemas?"**
 
 Respuesta honesta: el hold sí (vive en la base, y la carga con dos nodos subió el throughput entre 76
-y 93 %). Pero hay estado por instancia: el temporizador del hold (DEF-11, Mayor, abierto: un timer
-viejo puede liberar antes de tiempo un hold nuevo), el circuit breaker, el limitador de login y
+y 93 %). Pero hay estado por instancia: el temporizador del hold (DEF-11, Mayor, cerrado: el timer
+guarda el `inicioHold` de su hold y no libera uno nuevo), el circuit breaker, el limitador de login y
 Artemis, que está embebido en cada WildFly.
 
 Evidencia: [registro-de-defectos.md](registro-de-defectos.md) (DEF-11),
