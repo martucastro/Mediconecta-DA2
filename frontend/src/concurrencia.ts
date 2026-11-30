@@ -24,7 +24,10 @@ import { type TurnoDTO } from './turnoEnHold'
  * misma clave y otro cuerpo el backend responderia 422.
  *
  * Despues de un error tambien se reusa: el backend no guarda las respuestas con
- * error (no dejaron ningun efecto), asi que el reintento se vuelve a ejecutar.
+ * error, asi que el reintento se vuelve a ejecutar. La clave no evita un doble
+ * cobro: si la confirmacion respondio 502 porque la pasarela no contesto, el
+ * pago queda INCIERTO y el backend rechaza (409) volver a confirmar ese turno
+ * hasta que un administrador lo concilie.
  */
 export class ClavesDeIdempotencia {
   private readonly claves = new Map<string, string>()

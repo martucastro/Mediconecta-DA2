@@ -31,16 +31,20 @@ import jakarta.inject.Inject;
  *
  * Un cliente que no sabe si su pedido llego (se corto la red, vencio el
  * timeout) lo reintenta con la misma clave. Si la clave ya se uso con el mismo
- * pedido, se devuelve la respuesta guardada sin volver a ejecutar: no se
- * reserva dos veces ni se cobra dos veces el copago. Si se uso con otro
- * pedido, 422.
+ * pedido y la operacion habia salido bien, se devuelve la respuesta guardada
+ * sin volver a ejecutar: no se reserva dos veces ni se cobra dos veces el
+ * copago. Si se uso con otro pedido, 422.
  *
  * Todo pasa en UNA transaccion, la misma de la operacion: se inserta la clave,
  * se ejecuta la operacion (ServicioDeTurnos se une a esta transaccion) y se
  * guarda la respuesta. Por eso:
  * - si la operacion falla, el rollback se lleva tambien la clave y el
- *   reintento la vuelve a ejecutar. Solo se guardan las respuestas exitosas: un
- *   error no dejo ningun efecto que haya que proteger de una repeticion;
+ *   reintento la vuelve a ejecutar. Solo se guardan las respuestas exitosas.
+ *   Un error puede haber dejado un efecto fuera de la transaccion: si la
+ *   pasarela no respondio al cobro (502), el pago queda INCIERTO y puede
+ *   haberse cobrado. La clave no protege ese caso; lo protege ServicioDePagos,
+ *   que rechaza (409) confirmar un turno con un pago INCIERTO hasta que un
+ *   administrador lo concilie (DEF-23);
  * - no hay una ventana entre "la operacion se hizo" y "la clave se guardo"
  *   donde una caida del servidor deje la operacion hecha y la clave sin guardar;
  * - dos pedidos simultaneos con la misma clave no ejecutan los dos: el segundo

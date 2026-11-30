@@ -19,7 +19,9 @@ public interface ServicioDePagosLocal {
      * Cobra un turno contra la pasarela externa y registra el pago. Falla con
      * DatosInvalidosException si el pedido es inválido y con
      * PasarelaNoDisponibleException si la pasarela no responde. Un rechazo de la
-     * pasarela no es una excepción: devuelve el Pago en estado RECHAZADO.
+     * pasarela no es una excepción: devuelve el Pago en estado RECHAZADO. Si
+     * el turno ya tiene un pago INCIERTO, falla con ConflictoDeNegocioException
+     * sin llamar a la pasarela (DEF-23).
      */
     Pago cobrar(CobroDTO datos);
 

@@ -543,7 +543,7 @@ con JWT (`Authorization: Bearer <token>`, SCRUM-145): el token se obtiene con
 | `GET` | `/turnos/{id}` | su paciente, su profesional, ADMINISTRADOR | Un turno con su `ETag`; con `If-None-Match` responde `304` |
 | `GET` | `/turnos/mios?fecha=YYYY-MM-DD` | PACIENTE, PROFESIONAL | Turnos del usuario autenticado: el paciente ve sus `EN_HOLD` y `CONFIRMADO`; el profesional, toda su agenda (`fecha` opcional filtra un día) |
 
-**Reintentos y versiones (SCRUM-141).** Con `Idempotency-Key`, reintentar el mismo pedido devuelve la misma respuesta (con `Idempotent-Replayed: true`) sin volver a reservar ni a cobrar; la misma clave con otro pedido responde `422`. Las respuestas de turnos traen `ETag: "<versión>"`; confirmar y cancelar con un `If-Match` que ya no es la versión vigente responden `412` sin cambiar nada. El detalle está en el documento final, §6.
+**Reintentos y versiones (SCRUM-141).** Con `Idempotency-Key`, reintentar un pedido que salió bien devuelve la misma respuesta (con `Idempotent-Replayed: true`) sin volver a reservar ni a cobrar. Las respuestas con error no se guardan y el reintento se vuelve a ejecutar; por eso, si la confirmación respondió `502` porque la pasarela no contestó al cobro, el pago queda `INCIERTO` y volver a confirmar ese turno responde `409` hasta que un administrador lo concilie. La misma clave con otro pedido responde `422`. Las respuestas de turnos traen `ETag: "<versión>"`; confirmar y cancelar con un `If-Match` que ya no es la versión vigente responden `412` sin cambiar nada. El detalle está en el documento final, §6.
 
 `POST /turnos/disponibilidad` acepta `modalidad` (`PRESENCIAL` o
 `TELEMEDICINA`, por defecto `PRESENCIAL`) y, solo para las presenciales,
