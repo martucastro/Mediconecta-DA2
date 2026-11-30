@@ -20,6 +20,8 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class FormaDeEmailTest {
 
+    // La regex anterior con backtracking se conserva a proposito como oraculo de la prueba; no corre en produccion.
+    @SuppressWarnings("java:S8786")
     private static final Pattern EXPRESION_ANTERIOR = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
 
     @ParameterizedTest
