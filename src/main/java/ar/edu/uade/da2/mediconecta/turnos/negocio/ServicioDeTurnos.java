@@ -349,7 +349,7 @@ public class ServicioDeTurnos implements ServicioDeTurnosLocal {
         turnoDAO.sincronizar();
 
         this.turnoEnCursoId = turnoId;
-        expirador.programar(turnoId, ExpiradorDeHolds.DURACION_HOLD_MS);
+        expirador.programar(turnoId, turno.getInicioHold(), ExpiradorDeHolds.DURACION_HOLD_MS);
 
         return turno;
     }

@@ -146,7 +146,7 @@ class FallbacksConSistemaExternoCaidoTest {
         assertEquals(Prestacion.CONSULTA.getArancel(), reservado.getCopago());
         assertNull(reservado.getNumeroAutorizacion());
         verify(autorizaciones, never()).guardar(any());
-        verify(expirador).programar(TURNO_ID, ExpiradorDeHolds.DURACION_HOLD_MS);
+        verify(expirador).programar(TURNO_ID, reservado.getInicioHold(), ExpiradorDeHolds.DURACION_HOLD_MS);
     }
 
     @Test

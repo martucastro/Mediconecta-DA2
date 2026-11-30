@@ -281,7 +281,7 @@ class ServicioDeTurnosTest {
         assertEquals(EstadoTurno.DISPONIBLE, turno.getEstado());
         assertNull(turno.getCopago());
         verify(turnoDAO, never()).actualizar(any());
-        verify(expirador, never()).programar(anyLong(), anyLong());
+        verify(expirador, never()).programar(anyLong(), any(), anyLong());
     }
 
     @Test
@@ -296,7 +296,7 @@ class ServicioDeTurnosTest {
         assertEquals(EstadoTurno.DISPONIBLE, turno.getEstado());
         assertNull(turno.getPaciente());
         assertTrue(eventoReserva.disparados().isEmpty());
-        verify(expirador, never()).programar(anyLong(), anyLong());
+        verify(expirador, never()).programar(anyLong(), any(), anyLong());
     }
 
     @Test
@@ -327,7 +327,7 @@ class ServicioDeTurnosTest {
         assertEquals(EstadoTurno.DISPONIBLE, turno.getEstado());
         assertNull(turno.getPaciente());
         assertTrue(eventoReserva.disparados().isEmpty(), "No se pide otra autorizacion al legado");
-        verify(expirador, never()).programar(anyLong(), anyLong());
+        verify(expirador, never()).programar(anyLong(), any(), anyLong());
     }
 
     @Test
@@ -357,7 +357,7 @@ class ServicioDeTurnosTest {
 
         assertEquals(EstadoTurno.DISPONIBLE, turno.getEstado());
         verify(turnoDAO, never()).actualizar(any());
-        verify(expirador, never()).programar(anyLong(), anyLong());
+        verify(expirador, never()).programar(anyLong(), any(), anyLong());
     }
 
     @Test
@@ -853,7 +853,7 @@ class ServicioDeTurnosTest {
         servicio.reservarTurno(5L);
 
         assertEquals(5L, servicio.getTurnoEnCursoId());
-        verify(expirador).programar(5L, ExpiradorDeHolds.DURACION_HOLD_MS);
+        verify(expirador).programar(5L, turno.getInicioHold(), ExpiradorDeHolds.DURACION_HOLD_MS);
     }
 
     @Test
@@ -864,7 +864,7 @@ class ServicioDeTurnosTest {
         when(turnoDAO.listarPorPaciente(paciente.getId())).thenReturn(List.of(otro));
 
         assertThrows(ConflictoDeNegocioException.class, () -> servicio.reservarTurno(5L));
-        verify(expirador, never()).programar(anyLong(), anyLong());
+        verify(expirador, never()).programar(anyLong(), any(), anyLong());
     }
 
     @Test
